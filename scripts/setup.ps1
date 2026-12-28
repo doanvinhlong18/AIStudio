@@ -48,7 +48,14 @@ function Install-RequiredPackage([string]$PackageId) {
 $pythonExe=Find-Python311
 if($InstallPrerequisites -and !$Check) {
     if(!$pythonExe){Install-RequiredPackage 'Python.Python.3.11'; $pythonExe=Find-Python311}
-    if(!(Get-Command node -ErrorAction SilentlyContinue) -or !(Get-Command npm -ErrorAction SilentlyContinue)){
+    $nodeReady=$false
+    $nodeCommand=Get-Command node -ErrorAction SilentlyContinue
+    if($nodeCommand){
+        $nodeVersion=& $nodeCommand.Source --version
+        $nodeMajor=[int](($nodeVersion.TrimStart('v') -split '\.')[0])
+        $nodeReady=$LASTEXITCODE -eq 0 -and $nodeMajor -ge 22 -and $nodeMajor -lt 27
+    }
+    if(!$nodeReady -or !(Get-Command npm -ErrorAction SilentlyContinue)){
         Install-RequiredPackage 'OpenJS.NodeJS.LTS'
     }
     if(!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)){
