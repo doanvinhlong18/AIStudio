@@ -1,0 +1,158 @@
+# Mầm — AI Animation Studio
+
+Studio hoạt hình chibi 2D: **ý tưởng → kịch bản → duyệt → storyboard → dựng → QA → duyệt video**. Nhân vật SVG, giọng Việt local và cache giúp dùng lại tài nguyên giữa các tập. Dashboard tiếng Việt, một người dùng, một series.
+
+## Cài trên máy Windows mới
+
+Mở PowerShell và chạy:
+
+```powershell
+git clone https://github.com/doanvinhlong18/AIStudio.git
+cd AIStudio
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -InstallPrerequisites
+```
+
+Nếu chưa có Git, cài bằng `winget install --id Git.Git --exact`, rồi mở lại PowerShell trước khi clone. Tham số `-InstallPrerequisites` cài những công cụ còn thiếu qua WinGet; trình cài có thể yêu cầu quyền admin hoặc xác nhận điều khoản. Nếu đã có đủ công cụ, chỉ cần `scripts/setup.ps1`.
+
+**Một lệnh setup thực hiện:**
+
+1. Kiểm tra Python **3.11**, Node.js **22–26** (khuyến nghị **24**), npm, FFmpeg và ffprobe.
+2. Tạo `.venv` riêng; cài Python theo `requirements-build.lock` và `requirements.lock`.
+3. Chạy `npm ci` theo `package-lock.json`, bao gồm Codex CLI **0.169.0** trong dự án.
+4. Sinh hợp đồng TypeScript từ Pydantic; tải Chrome Headless Shell cho Remotion.
+5. Tải giọng Việt Piper khoảng **63 MB**, kiểm tra kích thước và SHA-256 theo `models/voice-manifest.json`.
+6. Tạo `.env` nếu chưa có, build dashboard và chạy kiểm tra công cụ cơ bản.
+
+Cần Internet ở lần cài đầu; các nguồn tải là PyPI, npm, Hugging Face và máy chủ Chrome của Remotion. Piper chạy CPU, không yêu cầu GPU. Không cần tải model vào Git hay cài Codex global.
+
+### Chọn cách kết nối Codex
+
+**9Router — mặc định:** mở `.env` và điền endpoint, key riêng của máy đó và model alias có thật trong 9Router:
+
+```dotenv
+STUDIO_RUNTIME=router
+STUDIO_ROUTER_URL=http://127.0.0.1:20128/v1
+STUDIO_ROUTER_KEY=your-own-key
+STUDIO_CODEX_MODEL=cx/gpt-6.3-astra
+```
+
+Model trên là ví dụ; dùng đúng alias gateway của bạn cung cấp. Nếu 9Router đã được cài trên cùng máy, có thể dùng:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/connect_router.py --list
+.\.venv\Scripts\python.exe scripts/connect_router.py --model cx/gpt-6.3-astra
+```
+
+Công cụ đọc một key đang tồn tại, đang bật và không bị hạn chế trong dữ liệu 9Router của tài khoản Windows hiện tại; chỉ ghi `.env` của studio, không in key và không thay đổi 9Router. Không chạy tự động trong setup.
+
+**Đăng nhập Codex trực tiếp — không cần 9Router:**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -Runtime native
+npm exec -- codex login
+```
+
+Việc đăng nhập do bạn hoàn tất trên máy mới. Setup không sao chép tài khoản, API key hoặc token từ máy khác và không chạy tác vụ AI tính quota. Chế độ router/native được chọn rõ ràng; hệ thống không tự fallback.
+
+### Khởi động và sử dụng
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Production
+```
+
+- Dashboard: **http://127.0.0.1:3100**
+- API và tài liệu REST: **http://127.0.0.1:8000/docs**
+- Dừng: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop.ps1`
+- Chạy dev: bỏ `-Production`; đổi cổng web bằng `-WebPort 3101` nếu cần.
+- Log: `.runtime/api.log`, `.runtime/worker.log`, `.runtime/web.log` và các file `.error.log`.
+
+`ExecutionPolicy Bypass` ở trên chỉ áp dụng cho tiến trình PowerShell đó; không thay đổi policy toàn hệ thống. `start.ps1` chạy API, worker và web trong ba tiến trình riêng, lưu PID cùng thời điểm khởi tạo. `stop.ps1` kiểm tra cả hai trước khi dừng.
+
+Trong dashboard, mở **Series & giọng kể**, tạo và nghe mẫu giọng, xem toàn bộ thư viện rồi duyệt bộ khởi tạo. Tạo một tập phim và bắt đầu sản xuất. Hệ thống dừng để bạn duyệt kịch bản, tài nguyên mới nếu có và video cuối. Kết quả gồm MP4, SRT, thumbnail và metadata; đăng kênh thủ công.
+
+## Chạy lại setup hoặc cập nhật
+
+Dừng ứng dụng trước khi cài lại dependency:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop.ps1
+git pull --ff-only
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Production
+```
+
+Setup giữ nguyên `.env` đang có và dữ liệu sản xuất; file model đã kiểm tra đúng được dùng lại. Nếu cài bị gián đoạn, sửa lỗi mạng/công cụ được báo rồi chạy lại cùng lệnh. Không tự xóa môi trường Python khác phiên bản hoặc dữ liệu của người dùng.
+
+Các lựa chọn:
+
+```powershell
+# Chỉ kiểm tra công cụ, không cài và không sửa file
+.\scripts\setup.ps1 -Check
+# Dành cho CI/dev; chưa đủ để dựng video nếu bỏ model/browser
+.\scripts\setup.ps1 -SkipModel -SkipBrowser -SkipBuild
+# Kiểm tra model đã tải, không truy cập mạng
+.\.venv\Scripts\python.exe scripts/download_voice.py --check
+```
+
+## Linux/macOS
+
+Phần bootstrap Python dùng được ngoài Windows khi máy đã có Python 3.11, Node.js 24/npm và FFmpeg trong PATH:
+
+```sh
+git clone https://github.com/doanvinhlong18/AIStudio.git
+cd AIStudio
+python3.11 scripts/setup.py --runtime native
+npm exec -- codex login
+```
+
+Mở ba terminal trong thư mục repo và chạy từng dịch vụ:
+
+```sh
+.venv/bin/python -m uvicorn studio.api:app --host 127.0.0.1 --port 8000
+.venv/bin/python -m studio.worker
+npm run start --workspace @studio/web -- --port 3100
+```
+
+Windows là nền tảng đã kiểm thử thực tế. Workflow CI kiểm tra code trên Windows/Ubuntu; macOS và render media trên Linux cần kiểm thử thêm. Script WinGet và start/stop PowerShell dành cho Windows.
+
+## Kiểm thử
+
+```powershell
+npm test
+node scripts/run_python.mjs -m ruff check backend scripts tests
+npm run contracts
+npm run typecheck
+npm run build
+npm run doctor -- --voice
+npm run doctor -- --live
+```
+
+`--voice` tạo 20 câu thử local. `--live` gọi Codex thật, tiêu thụ quota, kiểm tra JSON Schema, ảnh và đọc file. Kết quả lưu `data/doctor.json`; QA ảnh chỉ bật khi bài nhận ảnh thành công. Probe shell có thể bị policy của môi trường chặn; các vai trò sản xuất trả JSON, Python thực thi media.
+
+Tạo video mẫu kiểm tra media:
+
+```powershell
+node scripts/run_python.mjs scripts/render_fixture.py --name pilot-fixture
+```
+
+Fixture là truyện gốc về An, Bình và chậu cây; database riêng, không tạo duyệt giả trong series sản xuất. Metadata ghi `fixture: true`, `human_approved: false`. Kiểm tra ffprobe xác nhận H.264/yuv420p, AAC 48 kHz, 1080×1920, 30 fps và 60–90 giây. Báo cáo lần triển khai ban đầu: [docs/VALIDATION.md](docs/VALIDATION.md).
+
+## Dữ liệu và kiến trúc
+
+- `backend/studio`: FastAPI, Pydantic, SQLite WAL, Codex runtime, workflow, worker và media.
+- `apps/web`: Next.js/React; REST + SSE; proxy API tới localhost:8000.
+- `packages/renderer`: Remotion và rig SVG; sáu động tác, sáu biểu cảm, camera và phụ đề.
+- `contracts/schema.json`, `packages/contracts/index.d.ts`: sinh bằng `npm run contracts`.
+- `skills`: hướng dẫn và schema đầu ra cho bốn vai trò Creative, Art, Production và Quality.
+- `models/voice-manifest.json`: nguồn, revision, kích thước và checksum; **không chứa weights**.
+- `data/`: database, nhân vật tùy chỉnh, model, audio, video và cache local; **không nằm trong Git**.
+
+Clone repo tạo bộ nhân vật khởi tạo mới; không mang theo các tập và tài nguyên tùy chỉnh trong database của máy cũ. Muốn chuyển công việc đang làm, dừng app rồi sao lưu/chuyển `data/` riêng; giữ key và token ngoài Git.
+
+SQLite là nguồn trạng thái chính. Worker claim công việc có transaction, owner và lease; hết lease sẽ thu hồi sau gián đoạn. Mặc định tối đa hai Codex, một TTS, một render trong worker. Phiên bản tài nguyên được giữ bất biến; sửa cảnh giữ lại những cảnh không đổi và cache theo đầu vào. Các thay đổi ảnh hưởng nội dung sẽ hủy hiệu lực duyệt tương ứng.
+
+MVP chỉ có một series, một giọng kể và rig chính diện. Codex cần mạng; media xử lý local. Muse, nhiều người dùng, lip-sync nhiều giọng và tự đăng kênh nằm ngoài bản này.
+
+## Nguồn tài nguyên
+
+SVG khởi tạo được tạo riêng cho dự án. Giọng `rhasspy/piper-voices`, `vi_VN/vais1000/medium`, revision `e929968c3761f1c281875787685a745863db838d`; model card ghi dữ liệu VAIS-1000 theo **CC BY 4.0**. Nguồn, checksum và model card được lưu cùng model khi tải; metadata video có ghi nguồn. Piper, Remotion và các dependency có giấy phép riêng của upstream.

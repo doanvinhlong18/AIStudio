@@ -1,0 +1,117 @@
+import asyncio
+import signal
+import time
+import uuid
+from .assets import seed
+from .db import Conflict, Database, PausedConflict
+from .media import Media
+from .models import Status
+from .pipeline import Pipeline
+from .runtime import CodexRuntime, RetryableError
+from .settings import settings
+
+
+async def run_worker():
+    cfg = settings()
+    db = Database(cfg.data_dir / "studio.sqlite3")
+    seed(db)
+    pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), Media(cfg, db))
+    owner = uuid.uuid4().hex
+    for _ in range(8):
+        if db.acquire_worker(owner):
+            break
+        await asyncio.sleep(2)
+    else:
+        raise RuntimeError(
+            "Một studio worker khác đang hoạt động. Chỉ chạy một worker để giữ giới hạn tài nguyên."
+        )
+    stopping = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, stopping.set)
+        except NotImplementedError:
+            signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stopping.set))
+
+    async def execute(job):
+        started = time.perf_counter()
+        db.event("job.started", {"job": job.id, "stage": job.stage}, job.episode_id)
+        task = asyncio.create_task(pipeline.execute(job, owner))
+        try:
+            while not task.done():
+                done, _ = await asyncio.wait([task], timeout=2)
+                if done:
+                    break
+                ep = db.episode(job.episode_id)
+                valid = db.heartbeat(job.id, owner, cfg.lease_seconds)
+                if (
+                    stopping.is_set()
+                    or ep.status == Status.PAUSED
+                    or ep.revision != job.revision
+                    or not valid
+                ):
+                    task.cancel()
+            ep = await task
+            db.finish(job.id, owner)
+            db.event(
+                "job.completed",
+                {"job": job.id, "stage": job.stage, "seconds": round(time.perf_counter() - started, 2)},
+                job.episode_id,
+            )
+            if ep.status == Status.RUNNING:
+                pipeline.schedule(ep)
+        except asyncio.CancelledError:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            db.finish(job.id, owner, "queued")
+        except PausedConflict:
+            db.finish(job.id, owner, "queued")
+        except Conflict:
+            db.finish(job.id, owner, "cancelled")
+        except Exception as exc:
+            error = pipeline.runtime.redact(str(exc))
+            retry = isinstance(exc, RetryableError) and job.attempts < 2
+            db.finish(
+                job.id,
+                owner,
+                "queued" if retry else "failed",
+                error,
+                getattr(exc, "delay", 0) if retry else 0,
+            )
+            if not retry:
+                ep = db.episode(job.episode_id)
+                if ep.revision == job.revision and ep.status != Status.PAUSED:
+                    ep.status, ep.error = Status.ATTENTION, error
+                    db.save_episode(ep, expected_revision=job.revision)
+            db.event("job.error", {"job": job.id, "error": error, "retry": retry}, job.episode_id)
+
+    active = set()
+    print("Studio worker started. Ctrl+C stops safely.", flush=True)
+    while not stopping.is_set():
+        if not db.acquire_worker(owner):
+            stopping.set()
+            break
+        # Recover the gap between committing a stage result and queueing its successor.
+        for body in db.list("episodes"):
+            if body["status"] == "running":
+                pipeline.schedule(db.episode(body["id"]))
+        while len(active) < cfg.codex_concurrency + 2:
+            job = db.claim(owner, cfg.lease_seconds)
+            if not job:
+                break
+            task = asyncio.create_task(execute(job))
+            active.add(task)
+            task.add_done_callback(active.discard)
+        try:
+            await asyncio.wait_for(stopping.wait(), 1)
+        except TimeoutError:
+            pass
+    for task in list(active):
+        task.cancel()
+    await asyncio.gather(*active, return_exceptions=True)
+    if db.capability("worker").get("owner") == owner:
+        db.capability("worker", {"owner": owner, "heartbeat": 0})
+
+
+if __name__ == "__main__":
+    asyncio.run(run_worker())

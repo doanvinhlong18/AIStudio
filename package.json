@@ -1,0 +1,33 @@
+{
+  "name": "ai-animation-studio",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/renderer",
+    "packages/contracts"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @studio/web",
+    "build": "npm run build --workspace @studio/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "contracts": "node scripts/run_python.mjs scripts/export_contracts.py && json2ts -i contracts/schema.json -o packages/contracts/index.d.ts",
+    "renderer:browser": "remotion browser ensure",
+    "setup": "node scripts/run_python.mjs scripts/setup.py",
+    "doctor": "node scripts/run_python.mjs scripts/doctor.py",
+    "test": "node scripts/run_python.mjs -m pytest -q"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "json-schema-to-typescript": "17.0.2",
+    "typescript": "7.1.2"
+  },
+  "dependencies": {
+    "@openai/codex": "0.169.0"
+  },
+  "engines": {
+    "node": ">=22 <27"
+  }
+}

@@ -1,0 +1,34 @@
+from functools import lru_cache
+from pathlib import Path
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="STUDIO_", env_file=ROOT / ".env", extra="ignore")
+    data_dir: Path = ROOT / "data"
+    runtime: str = "router"
+    codex_model: str = ""
+    codex_bin: str = "codex"
+    router_url: str = "http://127.0.0.1:20128/v1"
+    router_key: str = ""
+    codex_concurrency: int = Field(default=2, ge=1, le=4)
+    task_timeout: int = 900
+    lease_seconds: int = 60
+    piper_model: Path = ROOT / "data/models/vi_VN-vais1000-medium.onnx"
+    piper_model_revision: str = "e929968c3761f1c281875787685a745863db838d"
+
+    def prepare(self):
+        self.data_dir = (ROOT / self.data_dir).resolve()
+        self.piper_model = (ROOT / self.piper_model).resolve()
+        for sub in ("artifacts", "models", "jobs", "library", "runtime"):
+            (self.data_dir / sub).mkdir(parents=True, exist_ok=True)
+
+
+@lru_cache
+def settings():
+    value = Settings()
+    value.prepare()
+    return value

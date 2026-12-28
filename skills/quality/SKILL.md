@@ -1,0 +1,7 @@
+# Quality Control
+Review the original Vietnamese script, structured timeline and technical issues. Return QAReport JSON.
+Check scene IDs, continuity, unsupported references, readable captions (at most two lines), age-appropriate content for the configured audience and consistency of versioned character references.
+Any technical issue in the input is a blocking issue. List concrete defects in issues; use notes for observations.
+When visual_input_available is false, do not claim to have inspected rendered images. State this limitation in notes.
+When a rendered image is attached, inspect layout, clipping and visibility. Human final approval is always required.
+Do not reject a video solely for limited animation or a front-facing SVG style; those are the intended format.

@@ -1,0 +1,56 @@
+import React from 'react';
+import {AbsoluteFill, Audio, Composition, Sequence, interpolate, registerRoot, useCurrentFrame, useVideoConfig} from 'remotion';
+import type {Timeline, ScenePlan} from '@studio/contracts';
+import {Character, extract} from './Character';
+
+export type Props = {timeline:Timeline;assetBase:string;sceneIndex?:number};
+function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;assetBase:string}) {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const background = timeline.parts.find(p=>p.id===scene.background.id && p.version===scene.background.version);
+  if (!background) throw new Error(`Missing background ${scene.background.id}`);
+  const zoom = scene.camera === 'push' ? interpolate(frame,[0,scene.duration_frames],[1,1.1]) : 1;
+  const pan = scene.camera === 'pan' ? interpolate(frame,[0,scene.duration_frames],[-20,20]) : 0;
+  const opacity = scene.transition === 'fade' ? interpolate(frame,[0,10],[0,1],{extrapolateRight:'clamp'}) : 1;
+  const cue = scene.cues.find(c=>frame/fps>=c.start && frame/fps<c.end);
+  let audioOffset = 0;
+  return <AbsoluteFill style={{background:'#eee7e2',opacity}}>
+    <AbsoluteFill style={{transform:`scale(${zoom}) translateX(${pan}px)`}}>
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" style={{position:'absolute',width:'100%',height:'100%'}} dangerouslySetInnerHTML={{__html:extract(background.svg)}}/>
+      <div style={{position:'absolute',top:160,left:80,right:80,fontSize:24,fontFamily:'Arial, sans-serif',letterSpacing:5,color:'#39374788',fontWeight:700}}>{timeline.series_name.toLocaleUpperCase('vi')}</div>
+      {scene.actors.map((actor,i)=>{
+        const c=timeline.characters.find(c=>c.id===actor.character.id && c.version===actor.character.version);
+        if (!c) throw new Error(`Missing character ${actor.character.id}`);
+        const size=800*actor.scale*c.scale;
+        return <div key={i} style={{position:'absolute',width:size,height:size,left:actor.x*1080-size/2,top:660}}>
+          <Character character={c} parts={timeline.parts} expression={actor.expression} motion={actor.motion} frame={frame} fps={fps}/>
+        </div>;
+      })}
+      {scene.props.map((ref,i)=>{
+        const part=timeline.parts.find(p=>p.id===ref.id && p.version===ref.version);
+        if (!part) throw new Error(`Missing prop ${ref.id}`);
+        return <svg key={i} viewBox="0 0 1000 1000" style={{position:'absolute',width:300,height:300,left:80+i*280,top:1160}} dangerouslySetInnerHTML={{__html:extract(part.svg)}}/>;
+      })}
+    </AbsoluteFill>
+    {scene.audio.map((audio,i)=>{
+      const from=audioOffset;
+      audioOffset+=Math.ceil(audio.duration*fps);
+      return <Sequence key={i} from={from} durationInFrames={Math.max(1,Math.ceil(audio.duration*fps))} layout="none"><Audio src={`${assetBase}/${audio.path}`}/></Sequence>;
+    })}
+    {cue && <div style={{position:'absolute',left:90,right:90,bottom:240,textAlign:'center',display:'flex',justifyContent:'center'}}>
+      <div style={{fontFamily:'Arial, sans-serif',fontWeight:700,fontSize:48,lineHeight:1.35,color:'#fff',background:'#302e40e8',padding:'22px 32px',borderRadius:26,whiteSpace:'pre-line',maxWidth:'100%',boxShadow:'0 8px 35px #20202a15'}}>{cue.text}</div>
+    </div>}
+  </AbsoluteFill>;
+}
+export function Film({timeline,assetBase,sceneIndex}:Props) {
+  let cursor=0;
+  const scenes=sceneIndex === undefined ? timeline.scenes : [timeline.scenes[sceneIndex]];
+  return <AbsoluteFill>{scenes.map(scene=>{
+    const from=cursor; cursor+=scene.duration_frames;
+    return <Sequence key={scene.id} from={from} durationInFrames={scene.duration_frames}><Scene scene={scene} timeline={timeline} assetBase={assetBase}/></Sequence>;
+  })}</AbsoluteFill>;
+}
+const defaults:Props={timeline:{series_name:'Chuyện nhỏ mỗi ngày',width:1080,height:1920,fps:30,scenes:[],parts:[],characters:[]},assetBase:''};
+const Root=()=> <Composition id="Studio" component={Film} width={1080} height={1920} fps={30} durationInFrames={300} defaultProps={defaults}
+  calculateMetadata={({props})=>({durationInFrames:Math.max(1,props.sceneIndex === undefined ? props.timeline.scenes.reduce((n,s)=>n+s.duration_frames,0) : props.timeline.scenes[props.sceneIndex].duration_frames)})}/>;
+registerRoot(Root);

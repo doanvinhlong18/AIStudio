@@ -1,0 +1,277 @@
+import asyncio
+import json
+import math
+import sys
+import wave
+from pathlib import Path
+from .assets import digest
+from .models import AudioSegment, Cue
+from .process import run_process
+from .settings import ROOT
+
+
+def atomic_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(path.suffix + ".tmp")
+    partial.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+    partial.replace(path)
+
+
+def narration_chunks(text, width=30):
+    # One audio file per subtitle cue provides actual timestamps without word-level estimation.
+    words, chunks, lines, line = text.split(), [], [], ""
+    for word in words:
+        if len(word) > width:
+            raise ValueError("Một từ trong lời kể quá dài để hiển thị phụ đề")
+        if len(line) + len(word) + bool(line) > width:
+            lines.append(line)
+            line = ""
+            if len(lines) == 2:
+                chunks.append("\n".join(lines))
+                lines = []
+        line += (" " if line else "") + word
+    if line:
+        lines.append(line)
+    if lines:
+        chunks.append("\n".join(lines))
+    return chunks
+
+
+def audio_duration(path):
+    with wave.open(str(path), "rb") as reader:
+        return reader.getnframes() / reader.getframerate()
+
+
+class Media:
+    def __init__(self, config, db):
+        self.config, self.db = config, db
+        self.tts_slots = asyncio.Semaphore(1)
+        self.render_slots = asyncio.Semaphore(1)
+
+    async def speak(self, text):
+        cfg = self.config
+        if not cfg.piper_model.is_file() or not Path(str(cfg.piper_model) + ".json").is_file():
+            raise ValueError("Chưa có model Piper. Chạy scripts/download_voice.py trước.")
+        fingerprint = {
+            "revision": cfg.piper_model_revision,
+            "size": cfg.piper_model.stat().st_size,
+            "mtime": cfg.piper_model.stat().st_mtime_ns,
+            "config": Path(str(cfg.piper_model) + ".json").read_text(encoding="utf-8"),
+        }
+        key = digest({"text": text, "voice": fingerprint, "engine": "piper-v1"})
+        cached = self.db.cache_get(key)
+        if cached:
+            return AudioSegment(**cached["metadata"])
+        async with self.tts_slots:
+            path = cfg.data_dir / "artifacts" / f"{key}.wav"
+            partial = path.with_suffix(".partial.wav")
+            await run_process(
+                [sys.executable, "-m", "piper", "--model", cfg.piper_model, "--output_file", partial],
+                stdin=text.replace("\n", " "),
+                timeout=180,
+            )
+            duration = audio_duration(partial)
+            if duration < 0.05:
+                raise ValueError("TTS trả âm thanh rỗng")
+            partial.replace(path)
+            result = AudioSegment(
+                text=text, path=path.relative_to(cfg.data_dir).as_posix(), duration=duration, cache_key=key
+            )
+            self.db.cache_put(key, "audio", path, result.model_dump())
+            return result
+
+    async def narrate(self, text):
+        return [await self.speak(chunk) for chunk in narration_chunks(text)]
+
+    async def render(self, timeline, episode_id, revision):
+        async with self.render_slots:
+            cfg = self.config
+            version = (
+                (ROOT / "package-lock.json").read_text(encoding="utf-8")
+                if (ROOT / "package-lock.json").exists()
+                else "dev"
+            )
+            source = "".join(
+                p.read_text(encoding="utf-8") for p in sorted((ROOT / "packages/renderer/src").glob("*.tsx"))
+            )
+            source += (ROOT / "packages/renderer/render.mjs").read_text(encoding="utf-8")
+            engine = digest({"source": source, "lock": version})
+            payload = timeline.model_dump(mode="json")
+            input_path = cfg.data_dir / "jobs" / f"{episode_id}-{revision}-timeline.json"
+            atomic_json(input_path, payload)
+            segments = []
+            for i, scene in enumerate(timeline.scenes):
+                characters = [
+                    c
+                    for c in payload["characters"]
+                    if any(
+                        a.character.id == c["id"] and a.character.version == c["version"]
+                        for a in scene.actors
+                    )
+                ]
+                needed = {(scene.background.id, scene.background.version)} | {
+                    (p.id, p.version) for p in scene.props
+                }
+                for c in characters:
+                    needed |= {(c[k]["id"], c[k]["version"]) for k in ("body", "hair", "outfit")}
+                needed |= {(f"expression-{a.expression}", 1) for a in scene.actors}
+                used_parts = [p for p in payload["parts"] if (p["id"], p["version"]) in needed]
+                key = digest(
+                    {
+                        "scene": scene.model_dump(),
+                        "characters": characters,
+                        "parts": used_parts,
+                        "engine": engine,
+                    }
+                )
+                cached = self.db.cache_get(key)
+                path = Path(cached["path"]) if cached else cfg.data_dir / "artifacts" / f"{key}.mp4"
+                if not cached:
+
+                    def progress(line):
+                        try:
+                            item = json.loads(line)
+                            self.db.event(
+                                "render.progress",
+                                {"scene": scene.id, "progress": item.get("progress", 0)},
+                                episode_id,
+                            )
+                        except ValueError:
+                            pass
+
+                    await run_process(
+                        [
+                            "node",
+                            ROOT / "packages/renderer/render.mjs",
+                            input_path,
+                            path,
+                            cfg.data_dir,
+                            "video",
+                            str(i),
+                        ],
+                        cwd=ROOT,
+                        timeout=1800,
+                        on_line=progress,
+                    )
+                    self.db.cache_put(key, "scene", path, {"scene": scene.id})
+                segments.append(path)
+            output_dir = cfg.data_dir / "artifacts" / episode_id / str(revision)
+            output_dir.mkdir(parents=True, exist_ok=True)
+            manifest = output_dir / "concat.txt"
+            manifest.write_text(
+                "\n".join("file '" + p.as_posix().replace("'", "'\\''") + "'" for p in segments),
+                encoding="utf-8",
+            )
+            partial, final = output_dir / "film.partial.mp4", output_dir / "film.mp4"
+            await run_process(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-v",
+                    "error",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    manifest,
+                    "-vf",
+                    "scale=out_range=tv,format=yuv420p",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "fast",
+                    "-crf",
+                    "20",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-color_range",
+                    "tv",
+                    "-colorspace",
+                    "bt709",
+                    "-color_trc",
+                    "bt709",
+                    "-color_primaries",
+                    "bt709",
+                    "-af",
+                    "loudnorm=I=-16:TP=-1:LRA=11",
+                    "-ar",
+                    "48000",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "160k",
+                    "-movflags",
+                    "+faststart",
+                    partial,
+                ],
+                timeout=600,
+            )
+            partial.replace(final)
+            thumbnail = output_dir / "thumbnail.png"
+            await run_process(
+                ["node", ROOT / "packages/renderer/render.mjs", input_path, thumbnail, cfg.data_dir, "still"],
+                cwd=ROOT,
+                timeout=300,
+            )
+            srt = output_dir / "subtitles.srt"
+            cues, offset = [], 0
+            for scene in timeline.scenes:
+                for cue in scene.cues:
+                    cues.append(
+                        f"{len(cues) + 1}\n{timestamp(offset + cue.start)} --> {timestamp(offset + cue.end)}\n{cue.text}\n"
+                    )
+                offset += scene.duration_frames / timeline.fps
+            srt.write_text("\n".join(cues), encoding="utf-8-sig")
+            atomic_json(output_dir / "timeline.json", payload)
+            return {
+                name: path.relative_to(cfg.data_dir).as_posix()
+                for name, path in {
+                    "video": final,
+                    "thumbnail": thumbnail,
+                    "subtitles": srt,
+                    "timeline": output_dir / "timeline.json",
+                }.items()
+            }
+
+
+def scene_timing(audio, fps=30):
+    cues, cursor = [], 0
+    for segment in audio:
+        frames = max(1, math.ceil(segment.duration * fps))
+        cues.append(Cue(text=segment.text, start=cursor / fps, end=(cursor + frames) / fps))
+        cursor += frames
+    return cues, cursor
+
+
+def timestamp(value):
+    ms = round(value * 1000)
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+async def probe(path):
+    return json.loads(
+        await run_process(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path])
+    )
+
+
+def validate_media(report, target_duration):
+    issues = []
+    video = next((s for s in report["streams"] if s["codec_type"] == "video"), {})
+    audio = next((s for s in report["streams"] if s["codec_type"] == "audio"), {})
+    if (video.get("width"), video.get("height"), video.get("codec_name"), video.get("pix_fmt")) != (
+        1080,
+        1920,
+        "h264",
+        "yuv420p",
+    ):
+        issues.append("Sai định dạng hình ảnh 1080×1920 H.264 yuv420p")
+    if video.get("r_frame_rate") != "30/1":
+        issues.append("Video không đạt 30 fps")
+    if audio.get("codec_name") != "aac" or audio.get("sample_rate") != "48000":
+        issues.append("Sai định dạng âm thanh AAC 48 kHz")
+    if abs(float(report["format"]["duration"]) - target_duration) > 0.4:
+        issues.append("Thời lượng video lệch timeline")
+    if not 60 <= target_duration <= 90:
+        issues.append("Thời lượng không nằm trong 60–90 giây")
+    return issues

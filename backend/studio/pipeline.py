@@ -1,0 +1,335 @@
+import asyncio
+import time
+import uuid
+from .assets import catalog, store_character, store_part, validate_character
+from .db import Conflict
+from .media import atomic_json, probe, scene_timing, validate_media
+from .models import (
+    ArtPlan,
+    CharacterDefinition,
+    EpisodeSpec,
+    ProductionPlan,
+    QAReport,
+    ScenePlan,
+    Script,
+    Series,
+    Status,
+    Timeline,
+)
+
+
+class Pipeline:
+    def __init__(self, config, db, runtime, media):
+        self.config, self.db, self.runtime, self.media = config, db, runtime, media
+
+    def create(self, idea):
+        ep = EpisodeSpec(id=uuid.uuid4().hex[:12], idea=idea, created_at=time.time())
+        self.db.save_episode(ep)
+        self.db.event("episode.created", {"id": ep.id}, ep.id)
+        return ep
+
+    def next_stage(self, ep):
+        return {
+            "draft": "creative",
+            "script_ready": "art",
+            "art_ready": "production",
+            "production_ready": "render",
+            "render_ready": "qa",
+        }.get(ep.checkpoint)
+
+    def action(self, id, action):
+        ep = self.db.episode(id)
+        if action == "pause":
+            ep = self.db.pause_episode(id)
+            self.db.event("episode.updated", {"status": ep.status, "revision": ep.revision}, ep.id)
+            return ep
+        elif action in {"run", "resume", "retry"}:
+            allowed = {Status.DRAFT, Status.PAUSED, Status.ATTENTION}
+            if ep.status == Status.RUNNING:
+                return ep  # Idempotent repeated click.
+            if ep.status not in allowed:
+                raise ValueError("Cần hoàn tất bước duyệt trước khi tiếp tục")
+            if not self.next_stage(ep):
+                raise ValueError("Hãy sửa cảnh có lỗi trước khi chạy lại video chưa đạt QA")
+            series = Series.model_validate(self.db.get("series", "main"))
+            if not series.voice_approved or not series.artwork_approved:
+                raise ValueError("Hãy nghe duyệt giọng và duyệt bộ nhân vật mẫu trong phần Series trước")
+            ep.status, ep.error = Status.RUNNING, None
+            with self.db.connect() as c:
+                c.execute(
+                    "UPDATE jobs SET state='queued',error=NULL,attempts=0,available_at=? "
+                    "WHERE episode_id=? AND revision=? AND state='failed'",
+                    (time.time(), ep.id, ep.revision),
+                )
+        elif action == "approve_script":
+            if ep.status != Status.SCRIPT_REVIEW or not ep.script or not 60 <= ep.duration <= 90:
+                raise ValueError("Kịch bản chưa sẵn sàng hoặc thời lượng chưa đạt 60–90 giây")
+            ep.script_approved, ep.status = True, Status.RUNNING
+        elif action == "approve_assets":
+            if ep.status != Status.ASSET_REVIEW:
+                raise ValueError("Tập phim không đang chờ duyệt tài nguyên")
+            self.resolve_assets(ep, approved=True)
+            ep.assets_approved, ep.status = True, Status.RUNNING
+        elif action == "approve_video":
+            if ep.status != Status.VIDEO_REVIEW or not ep.qa or not ep.qa.passed:
+                raise ValueError("Video chưa vượt qua kiểm tra chất lượng")
+            ep.video_approved, ep.status = True, Status.APPROVED
+        elif action == "revise":
+            if not ep.script:
+                raise ValueError("Chưa có kịch bản để sửa")
+            ep.revision += 1
+            ep.script_approved = ep.assets_approved = ep.video_approved = False
+            ep.art = ep.production = ep.timeline = ep.qa = None
+            ep.artifacts, ep.audio = {}, {}
+            ep.checkpoint, ep.status = "draft", Status.DRAFT
+        self.db.save_episode(ep)
+        self.db.event("episode.updated", {"status": ep.status, "revision": ep.revision}, ep.id)
+        if ep.status == Status.RUNNING:
+            self.schedule(ep)
+        return ep
+
+    def schedule(self, ep):
+        stage = self.next_stage(ep)
+        if stage:
+            return self.db.enqueue(ep, stage)
+
+    def edit_scene(self, id, scene_id, edit):
+        ep = self.db.episode(id)
+        expected_revision = ep.revision
+        if ep.status == Status.RUNNING:
+            raise Conflict("Tạm dừng tập phim trước khi chỉnh sửa")
+        if not ep.script:
+            raise ValueError("Chưa có kịch bản")
+        scene = next((s for s in ep.script.scenes if s.id == scene_id), None)
+        if not scene:
+            raise KeyError(scene_id)
+        fields = edit.model_dump(exclude_none=True)
+        if not fields:
+            return ep
+        for key in ("narration", "visual"):
+            if key in fields:
+                setattr(scene, key, fields[key])
+        ep.revision += 1
+        ep.video_approved = False
+        ep.qa, ep.timeline, ep.artifacts, ep.error = None, None, {}, None
+        if "narration" in fields or "visual" in fields:
+            ep.script_approved = ep.assets_approved = False
+            ep.dirty_scenes = list(dict.fromkeys(ep.dirty_scenes + [scene_id]))
+            ep.checkpoint, ep.status = "draft", Status.DRAFT
+            # Creative stage keeps the edited script and reuses unchanged per-cue audio from cache.
+        else:
+            if not ep.art or not ep.production:
+                raise ValueError("Chưa có storyboard để chỉnh diễn xuất")
+            art_scene = next(s for s in ep.art.scenes if s.id == scene_id)
+            for actor in art_scene.actors:
+                if "expression" in fields:
+                    actor.expression = fields["expression"]
+                if "motion" in fields:
+                    actor.motion = fields["motion"]
+            prod = next(s for s in ep.production.scenes if s.id == scene_id)
+            if "camera" in fields:
+                prod.camera = fields["camera"]
+            ep.checkpoint, ep.status = "production_ready", Status.DRAFT
+        self.db.save_episode(ep, expected_revision=expected_revision)
+        self.db.event("scene.edited", {"scene": scene_id, "revision": ep.revision}, ep.id)
+        return ep
+
+    def resolve_assets(self, ep, approved):
+        if not ep.art or not ep.script:
+            raise ValueError("Thiếu storyboard")
+        ids = [s.id for s in ep.script.scenes]
+        if [s.id for s in ep.art.scenes] != ids:
+            raise ValueError("Storyboard phải giữ đúng ID và thứ tự cảnh của kịch bản")
+        parts, chars = {}, {}
+
+        def part(ref, kind):
+            p = self.db.get("parts", ref.id, ref.version)
+            if p["kind"] != kind or p["rig"] != "front-v1":
+                raise ValueError(f"{ref.id} không tương thích loại {kind}")
+            if approved and not p["approved"]:
+                raise ValueError(f"Chưa duyệt tài nguyên {ref.id}@{ref.version}")
+            parts[(ref.id, ref.version)] = p
+
+        for scene in ep.art.scenes:
+            part(scene.background, "background")
+            for ref in scene.props:
+                part(ref, "prop")
+            for actor in scene.actors:
+                c = CharacterDefinition.model_validate(
+                    self.db.get("characters", actor.character.id, actor.character.version)
+                )
+                validate_character(self.db, c)
+                if approved and not c.approved:
+                    raise ValueError(f"Chưa duyệt nhân vật {c.name}")
+                chars[(c.id, c.version)] = c
+                for kind in ("body", "hair", "outfit"):
+                    part(getattr(c, kind), kind)
+                from .models import PartRef
+
+                part(PartRef(id=f"expression-{actor.expression}"), "expression")
+        return list(parts.values()), list(chars.values())
+
+    async def execute(self, job, owner=None):
+        ep = self.db.episode(job.episode_id)
+        if ep.revision != job.revision:
+            raise Conflict("Công việc thuộc phiên bản cũ")
+        series = Series.model_validate(self.db.get("series", "main"))
+        context = {"series": series.model_dump(), "idea": ep.idea, "library": catalog(self.db)}
+        if job.stage == "creative":
+            edited = ep.script is not None
+            if not ep.script:
+                ep.script = await self.runtime.run("creative", context, Script, ep.id)
+            for attempt in range(3):
+                ep.audio = {s.id: await self.media.narrate(s.narration) for s in ep.script.scenes}
+                ep.duration = sum(scene_timing(a)[1] / 30 for a in ep.audio.values())
+                if 60 <= ep.duration <= 90:
+                    break
+                if edited or attempt == 2:
+                    ep.status, ep.error = (
+                        Status.ATTENTION,
+                        f"Lời kể dài {ep.duration:.1f}s; cần sửa về 60–90s trước khi duyệt",
+                    )
+                    self.db.save_episode(ep, expected_revision=job.revision)
+                    raise ValueError(f"Lời kể dài {ep.duration:.1f}s; cần sửa về 60–90s trước khi duyệt")
+                ep.script = await self.runtime.run(
+                    "creative",
+                    {
+                        **context,
+                        "previous_script": ep.script.model_dump(),
+                        "measured_seconds": ep.duration,
+                        "instruction": "Adjust narration length to 60–90 seconds.",
+                    },
+                    Script,
+                    ep.id,
+                )
+            ep.checkpoint, ep.status = "script_ready", Status.SCRIPT_REVIEW
+        elif job.stage == "art":
+            if not ep.script_approved:
+                raise ValueError("Kịch bản chưa được duyệt")
+            source_script = ep.script.model_dump()
+            partial = bool(ep.art and ep.dirty_scenes)
+            if partial:
+                source_script["scenes"] = [s for s in source_script["scenes"] if s["id"] in ep.dirty_scenes]
+            generated = await self.runtime.run("art", {**context, "script": source_script}, ArtPlan, ep.id)
+            if [s.id for s in generated.scenes] != [s["id"] for s in source_script["scenes"]]:
+                raise ValueError("Art plan sai ID hoặc thứ tự cảnh")
+            for p in generated.new_parts:
+                p.approved = False
+                store_part(self.db, p)
+            for c in generated.new_characters:
+                c.approved = False
+                store_character(self.db, c)
+            if partial:
+                replacements = {s.id: s for s in generated.scenes}
+                ep.art.scenes = [replacements.get(s.id, s) for s in ep.art.scenes]
+                ep.art.new_parts += generated.new_parts
+                ep.art.new_characters += generated.new_characters
+            else:
+                ep.art = generated
+            self.resolve_assets(ep, approved=False)
+            try:
+                self.resolve_assets(ep, approved=True)
+                ep.assets_approved = True
+                ep.status = Status.RUNNING
+            except ValueError:
+                ep.status = Status.ASSET_REVIEW
+            ep.checkpoint = "art_ready"
+        elif job.stage == "production":
+            if not ep.script_approved or not ep.assets_approved:
+                raise ValueError("Thiếu duyệt kịch bản hoặc tài nguyên")
+            partial = bool(ep.production and ep.dirty_scenes)
+            source_script, source_art = ep.script.model_dump(), ep.art.model_dump()
+            if partial:
+                source_script["scenes"] = [s for s in source_script["scenes"] if s["id"] in ep.dirty_scenes]
+                source_art["scenes"] = [s for s in source_art["scenes"] if s["id"] in ep.dirty_scenes]
+            generated = await self.runtime.run(
+                "production",
+                {
+                    "script": source_script,
+                    "art": source_art,
+                    "audio_durations": {k: sum(a.duration for a in v) for k, v in ep.audio.items()},
+                },
+                ProductionPlan,
+                ep.id,
+            )
+            if [s.id for s in generated.scenes] != [s["id"] for s in source_script["scenes"]]:
+                raise ValueError("Production plan sai ID hoặc thứ tự cảnh")
+            if partial:
+                replacements = {s.id: s for s in generated.scenes}
+                ep.production.scenes = [replacements.get(s.id, s) for s in ep.production.scenes]
+            else:
+                ep.production = generated
+            if [s.id for s in ep.production.scenes] != [s.id for s in ep.script.scenes]:
+                raise ValueError("Production plan sai ID hoặc thứ tự cảnh")
+            ep.checkpoint = "production_ready"
+            ep.dirty_scenes = []
+        elif job.stage == "render":
+            parts, characters = self.resolve_assets(ep, approved=True)
+            scenes = []
+            for visual, production in zip(ep.art.scenes, ep.production.scenes, strict=True):
+                audio = ep.audio[visual.id]
+                cues, frames = scene_timing(audio)
+                scenes.append(
+                    ScenePlan(
+                        **{**visual.model_dump(), "camera": production.camera},
+                        audio=audio,
+                        cues=cues,
+                        duration_frames=frames,
+                        transition=production.transition,
+                    )
+                )
+            ep.timeline = Timeline(series_name=series.name, scenes=scenes, parts=parts, characters=characters)
+            ep.artifacts = await self.media.render(ep.timeline, ep.id, ep.revision)
+            ep.checkpoint = "render_ready"
+        elif job.stage == "qa":
+            if not ep.timeline:
+                raise ValueError("Thiếu timeline")
+            report = await probe(self.config.data_dir / ep.artifacts["video"])
+            issues = validate_media(report, sum(s.duration_frames / 30 for s in ep.timeline.scenes))
+            images = (
+                [self.config.data_dir / ep.artifacts["thumbnail"]] if self.db.capability("vision") else None
+            )
+            ai = await self.runtime.run(
+                "quality",
+                {
+                    "series": series.model_dump(),
+                    "script": ep.script.model_dump(),
+                    "timeline": ep.timeline.model_dump(),
+                    "technical_issues": issues,
+                    "visual_input_available": bool(images),
+                },
+                QAReport,
+                ep.id,
+                images=images,
+            )
+            ep.qa = QAReport(
+                passed=not issues and ai.passed and not ai.issues,
+                issues=issues + ai.issues,
+                notes=ai.notes + ([] if images else ["QA ảnh tự động chưa bật; cần duyệt hình trực tiếp."]),
+            )
+            output = self.config.data_dir / ep.artifacts["video"]
+            metadata = {
+                "title": ep.script.title,
+                "description": ep.script.description,
+                "hashtags": ep.script.hashtags,
+                "revision": ep.revision,
+                "qa": ep.qa.model_dump(),
+                "voice_source": self.config.piper_model_revision,
+                "voice_attribution": "VAIS-1000 Vietnamese corpus, CC BY 4.0; Piper voice rhasspy/piper-voices",
+            }
+            atomic_json(output.parent / "metadata.json", metadata)
+            ep.artifacts["metadata"] = (
+                (output.parent / "metadata.json").relative_to(self.config.data_dir).as_posix()
+            )
+            ep.status = Status.VIDEO_REVIEW if ep.qa.passed else Status.ATTENTION
+            ep.checkpoint = "video_ready"
+            if not ep.qa.passed:
+                ep.error = "; ".join(ep.qa.issues) or "QA yêu cầu kiểm tra lại video"
+        current = self.db.episode(ep.id)
+        if current.status == Status.PAUSED:
+            raise asyncio.CancelledError()
+        self.db.save_episode(
+            ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner
+        )
+        self.db.event("episode.updated", {"status": ep.status, "stage": job.stage}, ep.id)
+        return ep

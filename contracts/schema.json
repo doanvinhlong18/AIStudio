@@ -1,0 +1,1037 @@
+{
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "properties": {
+        "character": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "expression": {
+          "default": "neutral",
+          "enum": [
+            "neutral",
+            "happy",
+            "sad",
+            "angry",
+            "surprised",
+            "thinking"
+          ],
+          "title": "Expression",
+          "type": "string"
+        },
+        "motion": {
+          "default": "idle",
+          "enum": [
+            "idle",
+            "nod",
+            "wave",
+            "point",
+            "walk",
+            "sit"
+          ],
+          "title": "Motion",
+          "type": "string"
+        },
+        "x": {
+          "default": 0.5,
+          "maximum": 0.82,
+          "minimum": 0.18,
+          "title": "X",
+          "type": "number"
+        },
+        "scale": {
+          "default": 1,
+          "maximum": 1.2,
+          "minimum": 0.6,
+          "title": "Scale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "character",
+        "expression",
+        "motion",
+        "x",
+        "scale"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ArtPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/ArtScene"
+          },
+          "title": "Scenes",
+          "type": "array"
+        },
+        "new_parts": {
+          "items": {
+            "$ref": "#/$defs/AssetPart"
+          },
+          "title": "New Parts",
+          "type": "array"
+        },
+        "new_characters": {
+          "items": {
+            "$ref": "#/$defs/CharacterDefinition"
+          },
+          "title": "New Characters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "scenes",
+        "new_parts",
+        "new_characters"
+      ],
+      "title": "ArtPlan",
+      "type": "object"
+    },
+    "ArtScene": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "background": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "actors": {
+          "items": {
+            "$ref": "#/$defs/Actor"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Actors",
+          "type": "array"
+        },
+        "props": {
+          "items": {
+            "$ref": "#/$defs/PartRef"
+          },
+          "maxItems": 3,
+          "title": "Props",
+          "type": "array"
+        },
+        "camera": {
+          "default": "static",
+          "enum": [
+            "static",
+            "push",
+            "pan"
+          ],
+          "title": "Camera",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "background",
+        "actors",
+        "props",
+        "camera"
+      ],
+      "title": "ArtScene",
+      "type": "object"
+    },
+    "Artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        }
+      },
+      "required": [
+        "key",
+        "path",
+        "kind",
+        "metadata"
+      ],
+      "title": "Artifact",
+      "type": "object"
+    },
+    "AssetPart": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "body",
+            "hair",
+            "outfit",
+            "expression",
+            "background",
+            "prop"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "rig": {
+          "default": "front-v1",
+          "title": "Rig",
+          "type": "string"
+        },
+        "viewbox": {
+          "default": "0 0 1000 1000",
+          "title": "Viewbox",
+          "type": "string"
+        },
+        "anchor": {
+          "default": [
+            500,
+            500
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Anchor",
+          "type": "array"
+        },
+        "approved": {
+          "default": false,
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "svg": {
+          "title": "Svg",
+          "type": "string"
+        },
+        "source": {
+          "default": "Original SVG created for AI Animation Studio",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name",
+        "kind",
+        "tags",
+        "rig",
+        "viewbox",
+        "anchor",
+        "approved",
+        "svg",
+        "source"
+      ],
+      "title": "AssetPart",
+      "type": "object"
+    },
+    "AudioSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "duration": {
+          "title": "Duration",
+          "type": "number"
+        },
+        "cache_key": {
+          "title": "Cache Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "path",
+        "duration",
+        "cache_key"
+      ],
+      "title": "AudioSegment",
+      "type": "object"
+    },
+    "CharacterDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "body": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "hair": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "outfit": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "skin": {
+          "default": "#f4c7ab",
+          "title": "Skin",
+          "type": "string"
+        },
+        "scale": {
+          "default": 1,
+          "maximum": 1.5,
+          "minimum": 0.5,
+          "title": "Scale",
+          "type": "number"
+        },
+        "approved": {
+          "default": false,
+          "title": "Approved",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name",
+        "body",
+        "hair",
+        "outfit",
+        "skin",
+        "scale",
+        "approved"
+      ],
+      "title": "CharacterDefinition",
+      "type": "object"
+    },
+    "Cue": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "start",
+        "end"
+      ],
+      "title": "Cue",
+      "type": "object"
+    },
+    "EpisodeSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "series_id": {
+          "default": "main",
+          "title": "Series Id",
+          "type": "string"
+        },
+        "idea": {
+          "title": "Idea",
+          "type": "string"
+        },
+        "revision": {
+          "default": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "default": "draft"
+        },
+        "checkpoint": {
+          "default": "draft",
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "script": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Script"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "art": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtPlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "production": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProductionPlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "audio": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/AudioSegment"
+            },
+            "type": "array"
+          },
+          "title": "Audio",
+          "type": "object"
+        },
+        "timeline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timeline"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "duration": {
+          "default": 0,
+          "title": "Duration",
+          "type": "number"
+        },
+        "script_approved": {
+          "default": false,
+          "title": "Script Approved",
+          "type": "boolean"
+        },
+        "assets_approved": {
+          "default": false,
+          "title": "Assets Approved",
+          "type": "boolean"
+        },
+        "video_approved": {
+          "default": false,
+          "title": "Video Approved",
+          "type": "boolean"
+        },
+        "qa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QAReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "artifacts": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Artifacts",
+          "type": "object"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "dirty_scenes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dirty Scenes",
+          "type": "array"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "series_id",
+        "idea",
+        "revision",
+        "status",
+        "checkpoint",
+        "script",
+        "art",
+        "production",
+        "audio",
+        "timeline",
+        "duration",
+        "script_approved",
+        "assets_approved",
+        "video_approved",
+        "qa",
+        "artifacts",
+        "error",
+        "dirty_scenes",
+        "created_at"
+      ],
+      "title": "EpisodeSpec",
+      "type": "object"
+    },
+    "Job": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "episode_id": {
+          "title": "Episode Id",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        },
+        "attempts": {
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "available_at": {
+          "title": "Available At",
+          "type": "number"
+        },
+        "lease_until": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lease Until"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "number"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "episode_id",
+        "revision",
+        "stage",
+        "state",
+        "attempts",
+        "available_at",
+        "lease_until",
+        "error",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Job",
+      "type": "object"
+    },
+    "PartRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "title": "PartRef",
+      "type": "object"
+    },
+    "ProductionPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/ProductionScene"
+          },
+          "title": "Scenes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "scenes"
+      ],
+      "title": "ProductionPlan",
+      "type": "object"
+    },
+    "ProductionScene": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "camera": {
+          "enum": [
+            "static",
+            "push",
+            "pan"
+          ],
+          "title": "Camera",
+          "type": "string"
+        },
+        "transition": {
+          "enum": [
+            "cut",
+            "fade"
+          ],
+          "title": "Transition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "camera",
+        "transition"
+      ],
+      "title": "ProductionScene",
+      "type": "object"
+    },
+    "QAReport": {
+      "additionalProperties": false,
+      "properties": {
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "issues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "passed",
+        "issues",
+        "notes"
+      ],
+      "title": "QAReport",
+      "type": "object"
+    },
+    "ScenePlan": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "background": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "actors": {
+          "items": {
+            "$ref": "#/$defs/Actor"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Actors",
+          "type": "array"
+        },
+        "props": {
+          "items": {
+            "$ref": "#/$defs/PartRef"
+          },
+          "maxItems": 3,
+          "title": "Props",
+          "type": "array"
+        },
+        "camera": {
+          "default": "static",
+          "enum": [
+            "static",
+            "push",
+            "pan"
+          ],
+          "title": "Camera",
+          "type": "string"
+        },
+        "duration_frames": {
+          "minimum": 1,
+          "title": "Duration Frames",
+          "type": "integer"
+        },
+        "audio": {
+          "items": {
+            "$ref": "#/$defs/AudioSegment"
+          },
+          "title": "Audio",
+          "type": "array"
+        },
+        "cues": {
+          "items": {
+            "$ref": "#/$defs/Cue"
+          },
+          "title": "Cues",
+          "type": "array"
+        },
+        "transition": {
+          "default": "cut",
+          "enum": [
+            "cut",
+            "fade"
+          ],
+          "title": "Transition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "background",
+        "actors",
+        "props",
+        "camera",
+        "duration_frames",
+        "audio",
+        "cues",
+        "transition"
+      ],
+      "title": "ScenePlan",
+      "type": "object"
+    },
+    "Script": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 1000,
+          "title": "Description",
+          "type": "string"
+        },
+        "hashtags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Hashtags",
+          "type": "array"
+        },
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/ScriptScene"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Scenes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "hashtags",
+        "scenes"
+      ],
+      "title": "Script",
+      "type": "object"
+    },
+    "ScriptScene": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "narration": {
+          "maxLength": 900,
+          "minLength": 1,
+          "title": "Narration",
+          "type": "string"
+        },
+        "visual": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Visual",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "narration",
+        "visual"
+      ],
+      "title": "ScriptScene",
+      "type": "object"
+    },
+    "Series": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "default": "main",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "default": "Chuyện nhỏ mỗi ngày",
+          "title": "Name",
+          "type": "string"
+        },
+        "audience": {
+          "default": "Người xem phổ thông",
+          "title": "Audience",
+          "type": "string"
+        },
+        "style": {
+          "default": "Chibi 2D, màu pastel, đường nét tròn, rig chính diện",
+          "title": "Style",
+          "type": "string"
+        },
+        "rules": {
+          "default": "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng.",
+          "title": "Rules",
+          "type": "string"
+        },
+        "voice": {
+          "const": "vi_VN-vais1000-medium",
+          "default": "vi_VN-vais1000-medium",
+          "title": "Voice",
+          "type": "string"
+        },
+        "voice_approved": {
+          "default": false,
+          "title": "Voice Approved",
+          "type": "boolean"
+        },
+        "artwork_approved": {
+          "default": false,
+          "title": "Artwork Approved",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "audience",
+        "style",
+        "rules",
+        "voice",
+        "voice_approved",
+        "artwork_approved"
+      ],
+      "title": "Series",
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "draft",
+        "running",
+        "script_review",
+        "asset_review",
+        "video_review",
+        "approved",
+        "paused",
+        "attention"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "Timeline": {
+      "additionalProperties": false,
+      "properties": {
+        "series_name": {
+          "default": "Chuyện nhỏ mỗi ngày",
+          "title": "Series Name",
+          "type": "string"
+        },
+        "width": {
+          "default": 1080,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "default": 1920,
+          "title": "Height",
+          "type": "integer"
+        },
+        "fps": {
+          "default": 30,
+          "title": "Fps",
+          "type": "integer"
+        },
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/ScenePlan"
+          },
+          "title": "Scenes",
+          "type": "array"
+        },
+        "characters": {
+          "items": {
+            "$ref": "#/$defs/CharacterDefinition"
+          },
+          "title": "Characters",
+          "type": "array"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/AssetPart"
+          },
+          "title": "Parts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "series_name",
+        "width",
+        "height",
+        "fps",
+        "scenes",
+        "characters",
+        "parts"
+      ],
+      "title": "Timeline",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "series": {
+      "$ref": "#/$defs/Series"
+    },
+    "part": {
+      "$ref": "#/$defs/AssetPart"
+    },
+    "character": {
+      "$ref": "#/$defs/CharacterDefinition"
+    },
+    "episode": {
+      "$ref": "#/$defs/EpisodeSpec"
+    },
+    "job": {
+      "$ref": "#/$defs/Job"
+    },
+    "artifact": {
+      "$ref": "#/$defs/Artifact"
+    }
+  },
+  "required": [
+    "series",
+    "part",
+    "character",
+    "episode",
+    "job",
+    "artifact"
+  ],
+  "title": "Contracts",
+  "type": "object"
+}

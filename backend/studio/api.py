@@ -1,0 +1,263 @@
+import asyncio
+import json
+import time
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from .assets import character_svg, seed, store_character, store_part
+from .db import Conflict, Database
+from .media import Media
+from .models import Action, AssetPart, CharacterDefinition, CreateEpisode, SceneEdit, Series
+from .pipeline import Pipeline
+from .runtime import CodexRuntime
+from .settings import settings
+
+
+def create_app(config=None):
+    cfg = config or settings()
+    cfg.prepare()
+    db = Database(cfg.data_dir / "studio.sqlite3")
+    seed(db)
+    media = Media(cfg, db)
+    pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), media)
+    app = FastAPI(title="AI Animation Studio", version="0.1.0")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+    app.state.db, app.state.pipeline, app.state.config = db, pipeline, cfg
+
+    @app.middleware("http")
+    async def local_origin(request: Request, call_next):
+        origin = request.headers.get("origin")
+        if origin and origin not in {
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "http://localhost:3100",
+            "http://127.0.0.1:3100",
+            "http://127.0.0.1:8000",
+            "http://localhost:8000",
+        }:
+            return Response("Origin not allowed", status_code=403)
+        return await call_next(request)
+
+    @app.exception_handler(KeyError)
+    async def missing(_, exc):
+        return Response(
+            json.dumps({"detail": f"Không tìm thấy: {exc}"}), status_code=404, media_type="application/json"
+        )
+
+    @app.exception_handler(ValueError)
+    async def invalid(_, exc):
+        return Response(
+            json.dumps({"detail": str(exc)}),
+            status_code=409 if isinstance(exc, Conflict) else 400,
+            media_type="application/json",
+        )
+
+    @app.get("/api/health")
+    def health():
+        worker = db.capability("worker")
+        return {
+            "ok": True,
+            "runtime": cfg.runtime,
+            "model": cfg.codex_model,
+            "router_configured": bool(cfg.router_key and cfg.codex_model),
+            "voice_installed": cfg.piper_model.is_file(),
+            "vision": bool(db.capability("vision")),
+            "worker_online": bool(worker and time.time() - worker["heartbeat"] < 10),
+            "cache": db.metrics(),
+        }
+
+    @app.get("/api/metrics")
+    def metrics():
+        return db.production_metrics()
+
+    @app.get("/api/series")
+    def get_series():
+        return db.get("series", "main")
+
+    @app.get("/api/previews")
+    def previews():
+        values = []
+        for path in (cfg.data_dir / "artifacts").glob("*/*/metadata.json"):
+            value = json.loads(path.read_text(encoding="utf-8"))
+            if value.get("fixture") and not value.get("issues"):
+                values.append(
+                    {
+                        "id": path.parent.parent.name,
+                        **value,
+                        "artifacts": {
+                            **value["artifacts"],
+                            "metadata": path.relative_to(cfg.data_dir).as_posix(),
+                        },
+                    }
+                )
+        return values
+
+    @app.put("/api/series")
+    def update_series(value: Series):
+        if value.id != "main":
+            raise ValueError("MVP hỗ trợ một series có ID main")
+        old = db.get("series", "main")
+        # Approval uses dedicated explicit actions, never an incidental settings save.
+        value.voice_approved, value.artwork_approved = old["voice_approved"], old["artwork_approved"]
+        db.put("series", value)
+        return value
+
+    @app.post("/api/series/approve-voice")
+    def approve_voice():
+        if not db.capability("voice_sample"):
+            raise ValueError("Tạo và nghe mẫu giọng trước khi duyệt")
+        series = Series.model_validate(db.get("series", "main"))
+        series.voice_approved = True
+        db.put("series", series)
+        db.event("voice.approved", {})
+        return series
+
+    @app.post("/api/voice/sample")
+    async def voice_sample():
+        text = "Xin chào, đây là giọng kể của Chuyện nhỏ mỗi ngày. Hôm nay, An và Bình cùng học cách lắng nghe và giúp đỡ nhau."
+        sample = await media.speak(text)
+        db.capability("voice_sample", sample.model_dump())
+        return sample
+
+    @app.get("/api/library/parts")
+    def parts(q: str = "", kind: str = ""):
+        return [
+            p
+            for p in db.list("parts", all_versions=True)
+            if (not kind or p["kind"] == kind)
+            and (not q or q.casefold() in json.dumps([p["name"], p["tags"]], ensure_ascii=False).casefold())
+        ]
+
+    @app.post("/api/library/parts")
+    def create_part(value: AssetPart):
+        value.approved = False
+        store_part(db, value)
+        return value
+
+    @app.get("/api/library/parts/{id}/{version}/preview")
+    def part_preview(id: str, version: int):
+        return Response(
+            db.get("parts", id, version)["svg"],
+            media_type="image/svg+xml",
+            headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"},
+        )
+
+    @app.post("/api/library/parts/{id}/{version}/approve")
+    def approve_part(id: str, version: int):
+        value = db.get("parts", id, version)
+        value["approved"] = True
+        db.put("parts", value, version)
+        db.event("part.approved", {"id": id, "version": version})
+        return value
+
+    @app.get("/api/characters")
+    def characters():
+        return db.list("characters", all_versions=True)
+
+    @app.post("/api/characters")
+    def create_character(value: CharacterDefinition):
+        value.approved = False
+        store_character(db, value)
+        return value
+
+    @app.get("/api/characters/{id}/{version}/preview")
+    def character_preview(id: str, version: int, expression: str = "neutral"):
+        char = CharacterDefinition.model_validate(db.get("characters", id, version))
+        return Response(character_svg(db, char, expression), media_type="image/svg+xml")
+
+    @app.post("/api/characters/{id}/{version}/approve")
+    def approve_character(id: str, version: int):
+        char = db.get("characters", id, version)
+        for kind in ("body", "hair", "outfit"):
+            ref = char[kind]
+            if not db.get("parts", ref["id"], ref["version"])["approved"]:
+                raise ValueError("Hãy duyệt các chi tiết của nhân vật trước")
+        char["approved"] = True
+        db.put("characters", char, version)
+        db.event("character.approved", {"id": id, "version": version})
+        return char
+
+    @app.post("/api/library/approve-seed")
+    def approve_seed():
+        manifest = db.capability("seed_manifest")
+        if not manifest:
+            raise ValueError("Không có bộ khởi tạo để duyệt")
+        for collection in ("parts", "characters"):
+            for id in manifest[collection]:
+                value = db.get(collection, id, 1)
+                value["approved"] = True
+                db.put(collection, value, 1)
+        series = Series.model_validate(db.get("series", "main"))
+        series.artwork_approved = True
+        db.put("series", series)
+        db.event("seed.approved", {})
+        return series
+
+    @app.get("/api/episodes")
+    def episodes():
+        return sorted(db.list("episodes"), key=lambda e: e["created_at"], reverse=True)
+
+    @app.post("/api/episodes")
+    def create_episode(value: CreateEpisode):
+        return pipeline.create(value.idea)
+
+    @app.get("/api/episodes/{id}")
+    def episode(id: str):
+        return db.episode(id)
+
+    @app.get("/api/episodes/{id}/versions")
+    def versions(id: str):
+        db.episode(id)
+        return [
+            json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted((cfg.data_dir / "artifacts" / id).glob("*/metadata.json"))
+        ]
+
+    @app.post("/api/episodes/{id}/actions")
+    def episode_action(id: str, value: Action):
+        return pipeline.action(id, value.action)
+
+    @app.patch("/api/episodes/{id}/scenes/{scene_id}")
+    def edit_scene(id: str, scene_id: str, value: SceneEdit):
+        return pipeline.edit_scene(id, scene_id, value)
+
+    @app.get("/api/jobs")
+    def jobs():
+        return [{k: v for k, v in j.items() if k != "owner"} for j in db.jobs()]
+
+    @app.get("/api/events/history")
+    def history(after: int = 0):
+        return db.events(after)
+
+    @app.get("/api/events")
+    async def events(request: Request, after: int = 0):
+        if request.headers.get("last-event-id"):
+            after = max(after, int(request.headers["last-event-id"]))
+
+        async def stream():
+            cursor = after
+            while not await request.is_disconnected():
+                events = db.events(cursor)
+                for event in events:
+                    cursor = event["id"]
+                    yield f"id: {cursor}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+                if not events:
+                    yield ": heartbeat\n\n"
+                await asyncio.sleep(2)
+
+        return StreamingResponse(
+            stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
+        )
+
+    @app.get("/api/files/{name:path}")
+    def file(name: str, download: bool = Query(default=False)):
+        target = (cfg.data_dir / name).resolve()
+        allowed = (cfg.data_dir / "artifacts").resolve()
+        if not target.is_relative_to(allowed) or not target.is_file():
+            raise HTTPException(404, "Không tìm thấy file")
+        return FileResponse(target, filename=target.name if download else None)
+
+    return app
+
+
+app = create_app()
