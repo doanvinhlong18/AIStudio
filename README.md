@@ -70,6 +70,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Productio
 
 Trong dashboard, mở **Series & giọng kể**, tạo và nghe mẫu giọng, xem toàn bộ thư viện rồi duyệt bộ khởi tạo. Tạo một tập phim và bắt đầu sản xuất. Hệ thống dừng để bạn duyệt kịch bản, tài nguyên mới nếu có và video cuối. Kết quả gồm MP4, SRT, thumbnail và metadata; đăng kênh thủ công.
 
+## Tạo nền đẹp hơn, không cần OpenAI API key riêng
+
+Nếu 9Router của bạn có provider ảnh Codex, có thể dùng skill **9router-image** với tài khoản đang kết nối. Đã tạo được một nền mẫu theo hướng này; [xem ảnh, prompt và hướng dẫn](docs/IMAGE_ASSETS.md). Ảnh mẫu đang chờ duyệt mỹ thuật, chưa thay nền mặc định của pipeline. Hạn mức tài khoản vẫn áp dụng.
+
 ## Chạy lại setup hoặc cập nhật
 
 Dừng ứng dụng trước khi cài lại dependency:

@@ -1,0 +1,24 @@
+{
+  "status": "art-review",
+  "approved": false,
+  "provider": "9Router / Codex",
+  "model": "cx/gpt-image-2",
+  "requested_size": "1152x2048",
+  "actual_size": [
+    1051,
+    1496
+  ],
+  "quality": "high",
+  "prompt_file": "vietnamese-room-v2.prompt.txt",
+  "generation_seconds": 35.4,
+  "openai_api_key_required": false,
+  "portrait_preview": {
+    "file": "vietnamese-room-v2-portrait.png",
+    "size": [
+      1080,
+      1920
+    ],
+    "method": "center crop and resample from original; no extra generation"
+  },
+  "usage_note": "Generated through the configured 9Router Codex provider; account limits still apply."
+}
