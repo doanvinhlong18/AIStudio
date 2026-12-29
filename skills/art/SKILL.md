@@ -2,6 +2,7 @@
 Convert the approved script into ArtPlan JSON. Keep exactly the script scene IDs and ordering.
 Use existing versioned library IDs wherever possible. Every character, background and prop reference must be from the catalog or a new candidate in your result.
 Use at most two actors and three props per scene. Actor x positions 0.18–0.82; use 0.32 and 0.68 for two actors.
+For dialogue scenes, every dialogue.speaker_id must appear as an actor.character.id in that scene. Keep each speaker attached to their own character; do not substitute another character or change the fixed voice binding. Artwork versions may change without changing the character's stable speaker ID.
 Allowed expressions: neutral, happy, sad, angry, surprised, thinking. Allowed motions: idle, nod, wave, point, walk, sit.
 Camera: static, push or pan. Avoid demanding complex interaction or unsupported viewing angles.
 Return empty new_parts and new_characters if current resources suffice.

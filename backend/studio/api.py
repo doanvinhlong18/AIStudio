@@ -15,13 +15,17 @@ from .models import (
     ArtworkImport,
     ArtworkRequest,
     CharacterDefinition,
+    DialogueTurn,
     CreateEpisode,
     SceneEdit,
+    ScriptScene,
     Series,
+    VoiceAssignment,
 )
 from .pipeline import Pipeline
 from .runtime import CodexRuntime
 from .settings import settings
+from .voices import Voices, voice_manifest
 
 
 def create_app(config=None):
@@ -32,6 +36,7 @@ def create_app(config=None):
     media = Media(cfg, db)
     pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), media)
     artwork = Artwork(cfg, db, pipeline.runtime)
+    voices = Voices(db)
     app = FastAPI(title="AI Animation Studio", version="0.1.0")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     app.state.db, app.state.pipeline, app.state.config = db, pipeline, cfg
@@ -85,7 +90,7 @@ def create_app(config=None):
 
     @app.get("/api/series")
     def get_series():
-        return db.get("series", "main")
+        return Series.model_validate(db.get("series", "main"))
 
     @app.get("/api/previews")
     def previews():
@@ -220,6 +225,45 @@ def create_app(config=None):
     def characters():
         return db.active_library("characters", all_versions=True)
 
+    @app.get("/api/voices/catalog")
+    def voice_catalog():
+        return {"presets": voice_manifest()["presets"], "installed": cfg.vieneu_python.is_file()}
+
+    @app.get("/api/character-voices")
+    def character_voices():
+        return voices.list()
+
+    @app.put("/api/characters/{id}/voice")
+    def assign_voice(id: str, value: VoiceAssignment):
+        return voices.assign(id, value)
+
+    @app.post("/api/character-voices/{id}/{version}/sample")
+    async def character_voice_sample(id: str, version: int):
+        profile = voices.get(id, version)
+        sample = (
+            await media.dialogue(
+                [
+                    ScriptScene(
+                        id="sample",
+                        dialogue=[
+                            DialogueTurn(
+                                speaker_id=id,
+                                text="Khoan đã, cái hộp này của ai mà để trước cửa thế? Để tớ xem thử nhé!",
+                            )
+                        ],
+                        visual="Mẫu giọng nhân vật",
+                    )
+                ],
+                {id: profile},
+            )
+        )["sample"][0]
+        voices.record_sample(profile, sample)
+        return sample
+
+    @app.post("/api/character-voices/{id}/{version}/approve")
+    def approve_character_voice(id: str, version: int):
+        return voices.approve(id, version)
+
     @app.post("/api/characters")
     def create_character(value: CharacterDefinition):
         value.approved = False
@@ -269,7 +313,10 @@ def create_app(config=None):
 
     @app.get("/api/episodes")
     def episodes():
-        return sorted(db.list("episodes"), key=lambda e: e["created_at"], reverse=True)
+        return [
+            db.episode(e["id"])
+            for e in sorted(db.list("episodes"), key=lambda e: e["created_at"], reverse=True)
+        ]
 
     @app.post("/api/episodes")
     def create_episode(value: CreateEpisode):

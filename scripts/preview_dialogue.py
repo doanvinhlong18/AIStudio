@@ -2,20 +2,15 @@
 
 import argparse
 import hashlib
-import importlib.metadata
 import json
-import os
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
+from vieneu_engine import CACHE, load_engine, prepare_models
 
 ROOT = Path(__file__).resolve().parents[1]
-CACHE = ROOT / ".runtime/vieneu"
-REPOSITORIES = (
-    "pnnbao-ump/VieNeu-TTS-v3-Turbo",
-    "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX",
-)
 PAIRS = {
     "natural": {"male": "Hải Đăng", "female": "Trúc Ly"},
     "playful": {"male": "Adam bựa", "female": "Ngọc Huyền"},
@@ -29,59 +24,29 @@ def write_json(path, value):
     partial.replace(path)
 
 
-def configure_cache(online=False):
-    # Configure before importing Hugging Face / VieNeu. No global cache or config changes.
-    os.environ.update(
-        HF_HOME=str(CACHE / "hf-cache"),
-        HF_HUB_CACHE=str(CACHE / "hf-cache/hub"),
-        HF_HUB_DISABLE_TELEMETRY="1",
-        HF_HUB_DISABLE_XET="1",
-        HF_HUB_OFFLINE="0" if online else "1",
-        NUMBA_CACHE_DIR=str(CACHE / "numba-cache"),
-        MPLCONFIGDIR=str(CACHE / "matplotlib"),
-    )
-
-
-def provenance():
-    import vieneu
-
-    revisions = {}
-    for repo in REPOSITORIES:
-        ref = CACHE / "hf-cache/hub" / ("models--" + repo.replace("/", "--")) / "refs/main"
-        revisions[repo] = ref.read_text(encoding="utf-8").strip()
-    presets = Path(vieneu.__file__).parent / "assets/voices_v3_turbo.json"
-    return {
-        "engine": "VieNeu-TTS v3 Turbo",
-        "package_version": importlib.metadata.version("vieneu"),
-        "backend": "onnx",
-        "precision": "fp32",
-        "sample_rate": 48000,
-        "model_revisions": revisions,
-        "preset_sha256": hashlib.sha256(presets.read_bytes()).hexdigest(),
-    }
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pair", choices=PAIRS, default="natural")
     parser.add_argument(
         "--prepare-models", action="store_true", help="Download/load models; no audition generated"
     )
+    parser.add_argument("--check-models", action="store_true", help="Check/load pinned models offline")
     args = parser.parse_args()
-    configure_cache(online=args.prepare_models)
+    if args.prepare_models:
+        prepare_models()
+        subprocess.run([sys.executable, str(Path(__file__).resolve()), "--check-models"], check=True)
+        return
     import numpy as np
     import soundfile as sf
-    from vieneu import Vieneu
 
     if not args.prepare_models and not shutil.which("ffmpeg"):
         parser.error("FFmpeg is required on PATH.")
     output = ROOT / "output/voice-review"
     output.mkdir(parents=True, exist_ok=True)
     print("Loading VieNeu-TTS v3 Turbo, ONNX fp32 on CPU...", flush=True)
-    tts = Vieneu(mode="v3turbo", backend="onnx", device="cpu", precision="fp32", threads=4)
-    identity = provenance()
+    tts, identity = load_engine()
     write_json(CACHE / "model-provenance.json", identity)
-    if args.prepare_models:
+    if args.check_models:
         print(json.dumps(identity, ensure_ascii=True), flush=True)
         return
 

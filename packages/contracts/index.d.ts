@@ -11,6 +11,7 @@ export type Audience = string;
 export type Style = string;
 export type Rules = string;
 export type Voice = "vi_VN-vais1000-medium";
+export type SpeechMode = "narration" | "dialogue";
 export type VoiceApproved = boolean;
 export type ArtworkApproved = boolean;
 export type Id1 = string;
@@ -44,9 +45,21 @@ export type Skin = string;
 export type Scale = number;
 export type Approved1 = boolean;
 export type Id4 = string;
+export type Version3 = number;
+export type Preset = string;
+export type Engine = "vieneu-v3turbo";
+export type PackageVersion = string;
+export type ModelRevision = string;
+export type CodecRevision = string;
+export type PresetSha256 = string;
+export type Approved2 = boolean;
+export type Preset1 = string;
+export type ExpectedVersion = number;
+export type Id5 = string;
 export type SeriesId = string;
 export type Idea = string;
 export type Revision = number;
+export type SpeechMode1 = "narration" | "dialogue";
 export type Status =
   "draft" | "running" | "script_review" | "asset_review" | "video_review" | "approved" | "paused" | "attention";
 export type Checkpoint = string;
@@ -264,10 +277,223 @@ export type Scenes =
       ScriptScene,
       ScriptScene
     ];
-export type Id5 = string;
-export type Narration = string;
-export type Visual = string;
 export type Id6 = string;
+export type Narration = string;
+/**
+ * @maxItems 20
+ */
+export type Dialogue =
+  | []
+  | [DialogueTurn]
+  | [DialogueTurn, DialogueTurn]
+  | [DialogueTurn, DialogueTurn, DialogueTurn]
+  | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+  | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+  | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+  | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+  | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ]
+  | [
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn,
+      DialogueTurn
+    ];
+export type SpeakerId = string;
+export type Text = string;
+export type Visual = string;
+export type Id7 = string;
 /**
  * @minItems 1
  * @maxItems 2
@@ -285,19 +511,20 @@ export type Camera = "static" | "push" | "pan";
 export type Scenes1 = ArtScene[];
 export type NewParts = AssetPart[];
 export type NewCharacters = CharacterDefinition[];
-export type Id7 = string;
+export type Id8 = string;
 export type Camera1 = "static" | "push" | "pan";
 export type Transition = "cut" | "fade";
 export type Scenes2 = ProductionScene[];
-export type Text = string;
+export type Text1 = string;
 export type Path1 = string;
 export type Duration = number;
 export type CacheKey = string;
+export type SpeakerId1 = string | null;
 export type SeriesName = string;
 export type Width1 = number;
 export type Height1 = number;
 export type Fps = number;
-export type Id8 = string;
+export type Id9 = string;
 /**
  * @minItems 1
  * @maxItems 2
@@ -310,9 +537,10 @@ export type Props1 = [] | [PartRef] | [PartRef, PartRef] | [PartRef, PartRef, Pa
 export type Camera2 = "static" | "push" | "pan";
 export type DurationFrames = number;
 export type Audio1 = AudioSegment[];
-export type Text1 = string;
+export type Text2 = string;
 export type Start = number;
 export type End = number;
+export type SpeakerId2 = string | null;
 export type Cues = Cue[];
 export type Transition1 = "cut" | "fade";
 export type Scenes3 = ScenePlan[];
@@ -328,7 +556,7 @@ export type Notes = string[];
 export type Error = string | null;
 export type DirtyScenes = string[];
 export type CreatedAt = number;
-export type Id9 = string;
+export type Id10 = string;
 export type EpisodeId = string;
 export type Revision1 = number;
 export type Stage = string;
@@ -483,10 +711,10 @@ export type Tags1 =
       string,
       string
     ];
-export type Id10 = string;
+export type Id11 = string;
 export type Name4 = string;
 export type KeyColor = "magenta" | "green";
-export type Id11 = string;
+export type Id12 = string;
 export type State1 = string;
 export type Step = string;
 export type Attempts1 = number;
@@ -498,6 +726,8 @@ export interface Contracts {
   series: Series;
   part: AssetPart;
   character: CharacterDefinition;
+  character_voice: CharacterVoice;
+  voice_assignment: VoiceAssignment;
   episode: EpisodeSpec;
   job: Job;
   artifact: Artifact;
@@ -511,6 +741,7 @@ export interface Series {
   style: Style;
   rules: Rules;
   voice: Voice;
+  speech_mode: SpeechMode;
   voice_approved: VoiceApproved;
   artwork_approved: ArtworkApproved;
 }
@@ -557,11 +788,31 @@ export interface CharacterDefinition {
   scale: Scale;
   approved: Approved1;
 }
-export interface EpisodeSpec {
+export interface CharacterVoice {
   id: Id4;
+  version: Version3;
+  preset: Preset;
+  engine: VoiceEngine;
+  approved: Approved2;
+}
+export interface VoiceEngine {
+  engine: Engine;
+  package_version: PackageVersion;
+  model_revision: ModelRevision;
+  codec_revision: CodecRevision;
+  preset_sha256: PresetSha256;
+}
+export interface VoiceAssignment {
+  preset: Preset1;
+  expected_version: ExpectedVersion;
+}
+export interface EpisodeSpec {
+  id: Id5;
   series_id: SeriesId;
   idea: Idea;
   revision: Revision;
+  speech_mode: SpeechMode1;
+  voice_cast: VoiceCast;
   status: Status;
   checkpoint: Checkpoint;
   script: Script | null;
@@ -579,6 +830,9 @@ export interface EpisodeSpec {
   dirty_scenes: DirtyScenes;
   created_at: CreatedAt;
 }
+export interface VoiceCast {
+  [k: string]: CharacterVoice;
+}
 export interface Script {
   title: Title;
   description: Description;
@@ -586,9 +840,14 @@ export interface Script {
   scenes: Scenes;
 }
 export interface ScriptScene {
-  id: Id5;
+  id: Id6;
   narration: Narration;
+  dialogue: Dialogue;
   visual: Visual;
+}
+export interface DialogueTurn {
+  speaker_id: SpeakerId;
+  text: Text;
 }
 export interface ArtPlan {
   scenes: Scenes1;
@@ -596,7 +855,7 @@ export interface ArtPlan {
   new_characters: NewCharacters;
 }
 export interface ArtScene {
-  id: Id6;
+  id: Id7;
   background: PartRef;
   actors: Actors;
   props: Props;
@@ -614,7 +873,7 @@ export interface ProductionPlan {
   scenes: Scenes2;
 }
 export interface ProductionScene {
-  id: Id7;
+  id: Id8;
   camera: Camera1;
   transition: Transition;
 }
@@ -622,10 +881,12 @@ export interface Audio {
   [k: string]: AudioSegment[];
 }
 export interface AudioSegment {
-  text: Text;
+  text: Text1;
   path: Path1;
   duration: Duration;
   cache_key: CacheKey;
+  speaker_id: SpeakerId1;
+  voice: PartRef | null;
 }
 export interface Timeline {
   series_name: SeriesName;
@@ -635,9 +896,10 @@ export interface Timeline {
   scenes: Scenes3;
   characters: Characters;
   parts: Parts;
+  voice_cast: VoiceCast1;
 }
 export interface ScenePlan {
-  id: Id8;
+  id: Id9;
   background: PartRef;
   actors: Actors1;
   props: Props1;
@@ -648,9 +910,13 @@ export interface ScenePlan {
   transition: Transition1;
 }
 export interface Cue {
-  text: Text1;
+  text: Text2;
   start: Start;
   end: End;
+  speaker_id: SpeakerId2;
+}
+export interface VoiceCast1 {
+  [k: string]: CharacterVoice;
 }
 export interface QAReport {
   passed: Passed;
@@ -661,7 +927,7 @@ export interface Artifacts {
   [k: string]: string;
 }
 export interface Job {
-  id: Id9;
+  id: Id10;
   episode_id: EpisodeId;
   revision: Revision1;
   stage: Stage;
@@ -695,11 +961,11 @@ export interface ArtworkRequest {
   key_color: KeyColor;
 }
 export interface NewCharacter {
-  id: Id10;
+  id: Id11;
   name: Name4;
 }
 export interface ArtworkJob {
-  id: Id11;
+  id: Id12;
   request: ArtworkRequest;
   state: State1;
   step: Step;

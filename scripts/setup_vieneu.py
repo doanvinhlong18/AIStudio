@@ -32,6 +32,7 @@ def main():
             "-m",
             "pip",
             "install",
+            "--quiet",
             "--disable-pip-version-check",
             "-r",
             str(ROOT / "requirements-vieneu.lock"),

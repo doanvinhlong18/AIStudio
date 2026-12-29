@@ -24,11 +24,15 @@ class Settings(BaseSettings):
     lease_seconds: int = 60
     piper_model: Path = ROOT / "data/models/vi_VN-vais1000-medium.onnx"
     piper_model_revision: str = "e929968c3761f1c281875787685a745863db838d"
+    vieneu_python: Path = (
+        ROOT / ".runtime/vieneu-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    )
 
     def prepare(self):
         self.data_dir = (ROOT / self.data_dir).resolve()
         self.piper_model = (ROOT / self.piper_model).resolve()
         self.spritegen_python = (ROOT / self.spritegen_python).resolve()
+        self.vieneu_python = (ROOT / self.vieneu_python).resolve()
         for sub in ("artifacts", "models", "jobs", "library", "runtime"):
             (self.data_dir / sub).mkdir(parents=True, exist_ok=True)
 

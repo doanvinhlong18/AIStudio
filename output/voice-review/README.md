@@ -2,6 +2,8 @@
 
 Hai bản dùng **cùng một đoạn thoại gốc, năm lượt nói** để so sánh cặp giọng:
 
+**Chưa đạt mục tiêu diễn xuất theo phản hồi nghe thử.** Không chọn hai cặp này làm mặc định. [Hướng cải thiện chất lượng thoại](../../docs/VOICE_QUALITY.md).
+
 | Bản | Giọng nam | Giọng nữ | Nghe |
 | --- | --- | --- | --- |
 | A (`natural`) | Hải Đăng | Trúc Ly | [dialogue-natural.mp3](dialogue-natural.mp3) |
@@ -27,7 +29,7 @@ Lệnh đầu tạo môi trường riêng trong `.runtime/vieneu-venv`, cài the
 
 Hai lệnh tạo mẫu chạy **offline** với cache trong `.runtime/vieneu`; thiếu model thì chạy lại setup. Mỗi lượt thoại có cache theo nội dung, preset, phiên bản engine và revision model/codec. Chạy lại không đổi đầu vào dùng lại WAV. File đang ghi chỉ trở thành kết quả sau khi ghi xong.
 
-Dependency Python được ghim phiên bản. Bước tải model sử dụng nhánh `main` upstream tại thời điểm cài; revision thực tế lưu trong metadata và tham gia khóa cache. Hai revision đã chạy thành công trong lần thử này:
+Dependency Python và revision model/codec được ghim tại `requirements-vieneu.lock` và `models/dialogue-voices.json`. Metadata ghi revision và checksum danh mục preset; chúng tham gia khóa cache. Hai revision đã chạy thành công:
 
 - VieNeu: `b5daee790bf7f94da74232259b4d8388dd2b80a7`.
 - MOSS ONNX codec: `ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae`.
@@ -36,9 +38,9 @@ Model, virtualenv, WAV cache và audio tham chiếu ở `.runtime/`, không đư
 
 ## Trạng thái tích hợp
 
-Đây là **bước nghe chọn giọng**, chưa thay engine Piper/giọng mặc định trong dashboard hoặc các tập đang có. `human_approved` và `production_changed` trong metadata vẫn là `false`.
+Đây là **bộ mẫu nghe chọn giọng**, không tự thay giọng các tập đang có. `human_approved` và `production_changed` trong metadata mẫu vẫn là `false`.
 
-Sau khi chọn cặp giọng, pipeline cần thêm lượt thoại có `speaker_id`, cấu hình giọng theo nhân vật, TTS mỗi lượt và timeline/phụ đề theo audio thật. Cần đồng bộ nhân vật đang nói và biểu cảm; engine TTS riêng không tự làm các phần này.
+Pipeline hiện đã có [lượt thoại theo người nói và hồ sơ giọng cố định theo nhân vật](../../docs/CHARACTER_VOICES.md). Dùng dashboard để gán, nghe duyệt từng giọng và chọn chế độ đối thoại cho tập mới. Các mẫu A/B không tự ghi thành hồ sơ giọng đã duyệt. Chưa có lip-sync.
 
 Hai bản `piper-caption-chunks.mp3` / `piper-continuous.mp3` và `review.json` là phép thử phụ về nhịp ngắt câu của Piper, **cùng một giọng kể**. Tạo lại bằng `.venv/Scripts/python.exe scripts/voice_review.py`; không dùng chúng để chọn cặp nam–nữ.
 

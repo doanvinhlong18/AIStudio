@@ -33,6 +33,7 @@ class Series(Model):
     style: str = STICKER_STYLE
     rules: str = "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng."
     voice: Literal["vi_VN-vais1000-medium"] = "vi_VN-vais1000-medium"
+    speech_mode: Literal["narration", "dialogue"] = "narration"
     voice_approved: bool = False
     artwork_approved: bool = False
 
@@ -112,10 +113,26 @@ class CharacterDefinition(Model):
         return self
 
 
+class DialogueTurn(Model):
+    speaker_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    text: str = Field(min_length=1, max_length=300)
+
+
 class ScriptScene(Model):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,40}$")
-    narration: str = Field(min_length=1, max_length=900)
+    narration: str = Field(default="", max_length=900)
+    dialogue: list[DialogueTurn] = Field(default_factory=list, max_length=20)
     visual: str = Field(min_length=1, max_length=600)
+
+    @model_validator(mode="after")
+    def speech_source(self):
+        if bool(self.narration.strip()) == bool(self.dialogue):
+            raise ValueError("Mỗi cảnh cần lời kể hoặc hội thoại")
+        if len({turn.speaker_id for turn in self.dialogue}) > 2:
+            raise ValueError("Mỗi cảnh hỗ trợ tối đa hai người nói")
+        if any(not turn.text.strip() for turn in self.dialogue):
+            raise ValueError("Lời thoại không được để trống")
+        return self
 
 
 class Script(Model):
@@ -169,12 +186,36 @@ class AudioSegment(Model):
     path: str
     duration: float
     cache_key: str
+    speaker_id: str | None = None
+    voice: PartRef | None = None
+
+
+class VoiceEngine(Model):
+    engine: Literal["vieneu-v3turbo"]
+    package_version: str
+    model_revision: str = Field(pattern=r"^[a-f0-9]{40}$")
+    codec_revision: str = Field(pattern=r"^[a-f0-9]{40}$")
+    preset_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class CharacterVoice(Model):
+    id: str
+    version: int = Field(ge=1)
+    preset: str
+    engine: VoiceEngine
+    approved: bool = False
+
+
+class VoiceAssignment(Model):
+    preset: str = Field(min_length=1, max_length=80)
+    expected_version: int = Field(ge=0)
 
 
 class Cue(Model):
     text: str
     start: float
     end: float
+    speaker_id: str | None = None
 
 
 class ScenePlan(ArtScene):
@@ -192,6 +233,7 @@ class Timeline(Model):
     scenes: list[ScenePlan]
     characters: list[CharacterDefinition]
     parts: list[AssetPart]
+    voice_cast: dict[str, CharacterVoice] = Field(default_factory=dict)
 
 
 class QAReport(Model):
@@ -205,6 +247,8 @@ class EpisodeSpec(Model):
     series_id: str = "main"
     idea: str
     revision: int = 1
+    speech_mode: Literal["narration", "dialogue"] = "narration"
+    voice_cast: dict[str, CharacterVoice] = Field(default_factory=dict)
     status: Status = Status.DRAFT
     checkpoint: str = "draft"
     script: Script | None = None
@@ -250,12 +294,21 @@ class CreateEpisode(Model):
 
 class Action(Model):
     action: Literal[
-        "run", "pause", "resume", "retry", "approve_script", "approve_assets", "approve_video", "revise"
+        "run",
+        "pause",
+        "resume",
+        "retry",
+        "approve_script",
+        "approve_assets",
+        "approve_video",
+        "revise",
+        "refresh_voices",
     ]
 
 
 class SceneEdit(Model):
-    narration: str | None = Field(default=None, min_length=1, max_length=900)
+    narration: str | None = Field(default=None, max_length=900)
+    dialogue: list[DialogueTurn] | None = Field(default=None, max_length=20)
     visual: str | None = Field(default=None, min_length=1, max_length=600)
     expression: Expression | None = None
     motion: Motion | None = None
@@ -313,6 +366,8 @@ class Contracts(Model):
     series: Series
     part: AssetPart
     character: CharacterDefinition
+    character_voice: CharacterVoice
+    voice_assignment: VoiceAssignment
     episode: EpisodeSpec
     job: Job
     artifact: Artifact

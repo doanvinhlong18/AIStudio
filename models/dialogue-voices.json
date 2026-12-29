@@ -1,0 +1,109 @@
+{
+  "engine": "vieneu-v3turbo",
+  "package_version": "3.9.2",
+  "model_revision": "b5daee790bf7f94da74232259b4d8388dd2b80a7",
+  "codec_revision": "ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae",
+  "preset_sha256": "16c4fb501f6ce07a3a39f6a85cc745c76879c163f1470b7ef579ffac2cef8832",
+  "presets": [
+    {
+      "id": "Adam bựa",
+      "label": "Adam bựa — Nam · Bắc · Phong cách tự nhiên"
+    },
+    {
+      "id": "Trúc Ly",
+      "label": "Trúc Ly — Nữ · Bắc · Phong cách tự nhiên"
+    },
+    {
+      "id": "Thiện Minh",
+      "label": "Thiện Minh — Nam · Bắc · Phong cách kể chuyện"
+    },
+    {
+      "id": "Mai Anh",
+      "label": "Mai Anh — Nữ · Bắc · Phong cách tin tức"
+    },
+    {
+      "id": "Hải Đăng",
+      "label": "Hải Đăng — Nam · Bắc · Phong cách tự nhiên"
+    },
+    {
+      "id": "Thùy Dung",
+      "label": "Thùy Dung — Nữ · Nam · Phong cách tin tức"
+    },
+    {
+      "id": "Thiền Tâm Đức",
+      "label": "Thiền Tâm Đức — Nam · Bắc · Phong cách kể chuyện"
+    },
+    {
+      "id": "Ngọc Huyền",
+      "label": "Ngọc Huyền — Nữ · Bắc · Giọng đọc tự nhiên"
+    },
+    {
+      "id": "Quang Sơn",
+      "label": "Quang Sơn — Nam · Trung · Phong cách tự nhiên"
+    },
+    {
+      "id": "Ngọc Trân",
+      "label": "Ngọc Trân — Nữ · Trung · Phong cách tự nhiên"
+    },
+    {
+      "id": "Minh Đức",
+      "label": "Minh Đức — Nam · Bắc · Phong cách tin tức"
+    },
+    {
+      "id": "Phạm Tuyên",
+      "label": "Phạm Tuyên — Nam · Bắc · Phong cách tự nhiên"
+    },
+    {
+      "id": "Thái Sơn",
+      "label": "Thái Sơn — Nam · Nam · Phong cách kể chuyện"
+    },
+    {
+      "id": "Xuân Vĩnh",
+      "label": "Xuân Vĩnh — Nam · Bắc · Phong cách tự nhiên"
+    },
+    {
+      "id": "Thanh Bình",
+      "label": "Thanh Bình — Nam · Bắc · Phong cách kể chuyện"
+    },
+    {
+      "id": "Ngọc Linh",
+      "label": "Ngọc Linh — Nữ · Bắc · Phong cách kể chuyện"
+    },
+    {
+      "id": "Đoan Trang",
+      "label": "Đoan Trang — Nữ · Bắc · Phong cách tự nhiên"
+    },
+    {
+      "id": "Thục Đoan",
+      "label": "Thục Đoan — Nữ · Nam · Phong cách kể chuyện"
+    },
+    {
+      "id": "Minh Triết",
+      "label": "Minh Triết — Nam · Nam · Phong cách tin tức"
+    },
+    {
+      "id": "Mỹ Duyên",
+      "label": "Mỹ Duyên — Nữ · Nam · Phong cách đọc truyện"
+    },
+    {
+      "id": "Quỳnh Anh",
+      "label": "Quỳnh Anh — Nữ · Bắc · Phong cách đọc truyện"
+    },
+    {
+      "id": "Đức Trí",
+      "label": "Đức Trí — Nam · Nam · Phong cách đọc truyện"
+    },
+    {
+      "id": "Kim Thanh",
+      "label": "Kim Thanh — Nữ · Nam · Phong cách đọc truyện"
+    },
+    {
+      "id": "Adam",
+      "label": "Adam — Nam · Nam · Giọng đọc tự nhiên"
+    },
+    {
+      "id": "Quốc Tuấn",
+      "label": "Quốc Tuấn — Nam · Bắc · Phong cách tự nhiên"
+    }
+  ]
+}

@@ -30,7 +30,7 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
           if(!sprite?.image)throw new Error(`Missing sprite ${spriteRef.id}`);
           return <React.Fragment key={i}>
             <div style={{position:'absolute',width:size*0.48,height:30,left:actor.x*1080-size*0.24,top:1425,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
-            <div style={{position:'absolute',width:size,height:size,left:actor.x*1080-size*sprite.anchor[0]/1000,top:1440-size*sprite.anchor[1]/1000}}>
+            <div style={{position:'absolute',width:size,height:size,left:actor.x*1080-size*sprite.anchor[0]/1000,top:1440-size*sprite.anchor[1]/1000,transform:cue?.speaker_id===actor.character.id?'scale(1.025)':'scale(1)',transformOrigin:'bottom center'}}>
               <SpriteArt part={sprite} assetBase={assetBase} frame={frame} fps={fps}/>
             </div>
           </React.Fragment>;
@@ -64,7 +64,7 @@ export function Film({timeline,assetBase,sceneIndex}:Props) {
     return <Sequence key={scene.id} from={from} durationInFrames={scene.duration_frames}><Scene scene={scene} timeline={timeline} assetBase={assetBase}/></Sequence>;
   })}</AbsoluteFill>;
 }
-const defaults:Props={timeline:{series_name:'Chuyện nhỏ mỗi ngày',width:1080,height:1920,fps:30,scenes:[],parts:[],characters:[]},assetBase:''};
+const defaults:Props={timeline:{series_name:'Chuyện nhỏ mỗi ngày',width:1080,height:1920,fps:30,scenes:[],parts:[],characters:[],voice_cast:{}},assetBase:''};
 const Root=()=> <Composition id="Studio" component={Film} width={1080} height={1920} fps={30} durationInFrames={300} defaultProps={defaults}
   calculateMetadata={({props})=>({durationInFrames:Math.max(1,props.sceneIndex === undefined ? props.timeline.scenes.reduce((n,s)=>n+s.duration_frames,0) : props.timeline.scenes[props.sceneIndex].duration_frames)})}/>;
 registerRoot(Root);

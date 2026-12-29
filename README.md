@@ -79,7 +79,9 @@ Dàn mặc định hiện dùng **Bình dạng sticker PNG** và [năm mẫu ch�
 
 ## Thử giọng nam–nữ local, không cần API key
 
-Có [hai mẫu đối thoại VieNeu và hướng dẫn cài riêng](output/voice-review/README.md): Hải Đăng + Trúc Ly, hoặc Adam bựa + Ngọc Huyền. Máy mới sau khi setup studio chỉ cần chạy `.venv/Scripts/python.exe scripts/setup_vieneu.py` để cài môi trường và tải model, rồi dùng `scripts/preview_dialogue.py` trong môi trường đó để tạo mẫu offline. Đây là bước nghe chọn giọng; chưa thay Piper hoặc bật hội thoại nhiều nhân vật trong pipeline sản xuất.
+Có [hai mẫu đối thoại VieNeu](output/voice-review/README.md): Hải Đăng + Trúc Ly, hoặc Adam bựa + Ngọc Huyền. Máy mới sau khi setup studio chỉ cần chạy `.venv/Scripts/python.exe scripts/setup_vieneu.py` để cài môi trường và tải đúng phiên bản model, rồi tạo mẫu offline.
+
+Dashboard hỗ trợ [giọng cố định theo nhân vật và tập đối thoại](docs/CHARACTER_VOICES.md). Trong **Series & giọng kể**, lưu preset cho nhân vật, nghe và khóa giọng, rồi chọn chế độ đối thoại cho tập mới. AI chỉ viết lời thoại/chọn người nói; backend giữ đúng preset và phiên bản model. Tập cũ giữ giọng đã lưu, đổi cấu hình thư viện không tự đổi tiếng của tập. Piper vẫn dùng cho các tập ở chế độ lời kể.
 
 ## Chạy lại setup hoặc cập nhật
 
@@ -162,7 +164,7 @@ Clone repo tạo bộ nhân vật khởi tạo mới; không mang theo các tậ
 
 SQLite là nguồn trạng thái chính. Worker claim công việc có transaction, owner và lease; hết lease sẽ thu hồi sau gián đoạn. Mặc định tối đa hai Codex, một TTS, một render trong worker. Phiên bản tài nguyên được giữ bất biến; sửa cảnh giữ lại những cảnh không đổi và cache theo đầu vào. Các thay đổi ảnh hưởng nội dung sẽ hủy hiệu lực duyệt tương ứng.
 
-MVP chỉ có một series, một giọng kể và rig chính diện. Codex cần mạng; media xử lý local. Muse, nhiều người dùng, lip-sync nhiều giọng và tự đăng kênh nằm ngoài bản này.
+Studio hỗ trợ một series, chế độ lời kể Piper hoặc đối thoại với giọng nhân vật đã duyệt. Codex cần mạng; media xử lý local. Muse, nhiều người dùng, lip-sync và tự đăng kênh nằm ngoài bản này.
 
 ## Nguồn tài nguyên
 

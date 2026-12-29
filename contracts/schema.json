@@ -485,13 +485,38 @@
         "cache_key": {
           "title": "Cache Key",
           "type": "string"
+        },
+        "speaker_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker Id"
+        },
+        "voice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
         "text",
         "path",
         "duration",
-        "cache_key"
+        "cache_key",
+        "speaker_id",
+        "voice"
       ],
       "title": "AudioSegment",
       "type": "object"
@@ -600,6 +625,41 @@
       "title": "CharacterDefinition",
       "type": "object"
     },
+    "CharacterVoice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "preset": {
+          "title": "Preset",
+          "type": "string"
+        },
+        "engine": {
+          "$ref": "#/$defs/VoiceEngine"
+        },
+        "approved": {
+          "default": false,
+          "title": "Approved",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "preset",
+        "engine",
+        "approved"
+      ],
+      "title": "CharacterVoice",
+      "type": "object"
+    },
     "Cue": {
       "additionalProperties": false,
       "properties": {
@@ -614,14 +674,49 @@
         "end": {
           "title": "End",
           "type": "number"
+        },
+        "speaker_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker Id"
         }
       },
       "required": [
         "text",
         "start",
-        "end"
+        "end",
+        "speaker_id"
       ],
       "title": "Cue",
+      "type": "object"
+    },
+    "DialogueTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "speaker_id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Speaker Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "speaker_id",
+        "text"
+      ],
+      "title": "DialogueTurn",
       "type": "object"
     },
     "EpisodeSpec": {
@@ -644,6 +739,22 @@
           "default": 1,
           "title": "Revision",
           "type": "integer"
+        },
+        "speech_mode": {
+          "default": "narration",
+          "enum": [
+            "narration",
+            "dialogue"
+          ],
+          "title": "Speech Mode",
+          "type": "string"
+        },
+        "voice_cast": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CharacterVoice"
+          },
+          "title": "Voice Cast",
+          "type": "object"
         },
         "status": {
           "$ref": "#/$defs/Status",
@@ -775,6 +886,8 @@
         "series_id",
         "idea",
         "revision",
+        "speech_mode",
+        "voice_cast",
         "status",
         "checkpoint",
         "script",
@@ -1160,10 +1273,18 @@
           "type": "string"
         },
         "narration": {
+          "default": "",
           "maxLength": 900,
-          "minLength": 1,
           "title": "Narration",
           "type": "string"
+        },
+        "dialogue": {
+          "items": {
+            "$ref": "#/$defs/DialogueTurn"
+          },
+          "maxItems": 20,
+          "title": "Dialogue",
+          "type": "array"
         },
         "visual": {
           "maxLength": 600,
@@ -1175,6 +1296,7 @@
       "required": [
         "id",
         "narration",
+        "dialogue",
         "visual"
       ],
       "title": "ScriptScene",
@@ -1214,6 +1336,15 @@
           "title": "Voice",
           "type": "string"
         },
+        "speech_mode": {
+          "default": "narration",
+          "enum": [
+            "narration",
+            "dialogue"
+          ],
+          "title": "Speech Mode",
+          "type": "string"
+        },
         "voice_approved": {
           "default": false,
           "title": "Voice Approved",
@@ -1232,6 +1363,7 @@
         "style",
         "rules",
         "voice",
+        "speech_mode",
         "voice_approved",
         "artwork_approved"
       ],
@@ -1336,6 +1468,13 @@
           },
           "title": "Parts",
           "type": "array"
+        },
+        "voice_cast": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CharacterVoice"
+          },
+          "title": "Voice Cast",
+          "type": "object"
         }
       },
       "required": [
@@ -1345,9 +1484,70 @@
         "fps",
         "scenes",
         "characters",
-        "parts"
+        "parts",
+        "voice_cast"
       ],
       "title": "Timeline",
+      "type": "object"
+    },
+    "VoiceAssignment": {
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Preset",
+          "type": "string"
+        },
+        "expected_version": {
+          "minimum": 0,
+          "title": "Expected Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "preset",
+        "expected_version"
+      ],
+      "title": "VoiceAssignment",
+      "type": "object"
+    },
+    "VoiceEngine": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "const": "vieneu-v3turbo",
+          "title": "Engine",
+          "type": "string"
+        },
+        "package_version": {
+          "title": "Package Version",
+          "type": "string"
+        },
+        "model_revision": {
+          "pattern": "^[a-f0-9]{40}$",
+          "title": "Model Revision",
+          "type": "string"
+        },
+        "codec_revision": {
+          "pattern": "^[a-f0-9]{40}$",
+          "title": "Codec Revision",
+          "type": "string"
+        },
+        "preset_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Preset Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "package_version",
+        "model_revision",
+        "codec_revision",
+        "preset_sha256"
+      ],
+      "title": "VoiceEngine",
       "type": "object"
     }
   },
@@ -1361,6 +1561,12 @@
     },
     "character": {
       "$ref": "#/$defs/CharacterDefinition"
+    },
+    "character_voice": {
+      "$ref": "#/$defs/CharacterVoice"
+    },
+    "voice_assignment": {
+      "$ref": "#/$defs/VoiceAssignment"
     },
     "episode": {
       "$ref": "#/$defs/EpisodeSpec"
@@ -1382,6 +1588,8 @@
     "series",
     "part",
     "character",
+    "character_voice",
+    "voice_assignment",
     "episode",
     "job",
     "artifact",

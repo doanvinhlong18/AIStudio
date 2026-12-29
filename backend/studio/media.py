@@ -2,10 +2,11 @@ import asyncio
 import json
 import math
 import sys
+import uuid
 import wave
 from pathlib import Path
 from .assets import digest
-from .models import AudioSegment, Cue
+from .models import AudioSegment, Cue, PartRef
 from .process import run_process
 from .settings import ROOT
 
@@ -82,6 +83,82 @@ class Media:
 
     async def narrate(self, text):
         return [await self.speak(chunk) for chunk in narration_chunks(text)]
+
+    async def dialogue(self, scenes, voice_cast):
+        """Synthesize full reply turns in one process; reuse unchanged audio by content."""
+        from .voices import engine_spec
+
+        cfg = self.config
+        if not cfg.vieneu_python.is_file():
+            raise ValueError("Chưa cài VieNeu. Chạy .venv/Scripts/python.exe scripts/setup_vieneu.py")
+        async with self.tts_slots:
+            results, pending, positions = {}, {}, []
+            for scene in scenes:
+                results[scene.id] = []
+                for turn in scene.dialogue:
+                    profile = voice_cast.get(turn.speaker_id)
+                    if not profile or profile.engine != engine_spec():
+                        raise ValueError(f"Chưa có giọng tương thích đã khóa cho {turn.speaker_id}")
+                    key = digest(
+                        {
+                            "text": turn.text,
+                            "preset": profile.preset,
+                            "engine": profile.engine.model_dump(),
+                            "synthesis": "pinned-v1",
+                        }
+                    )
+                    cached = self.db.cache_get(key)
+                    if cached:
+                        result = AudioSegment.model_validate(cached["metadata"])
+                    else:
+                        result = None
+                        pending[key] = {
+                            "text": turn.text,
+                            "preset": profile.preset,
+                            "engine": profile.engine.model_dump(),
+                            "path": str(cfg.data_dir / "artifacts" / f"{key}.wav"),
+                            "seed": int(key[:8], 16),
+                        }
+                    positions.append((scene.id, turn, profile, key, result))
+            if pending:
+                request_path = cfg.data_dir / "jobs" / f"dialogue-{uuid.uuid4().hex}.json"
+                atomic_json(
+                    request_path,
+                    {"artifacts_dir": str(cfg.data_dir / "artifacts"), "items": list(pending.values())},
+                )
+                await run_process(
+                    [cfg.vieneu_python, ROOT / "scripts/synthesize_dialogue.py", request_path],
+                    timeout=cfg.task_timeout,
+                )
+            resolved = {}
+            for scene_id, turn, profile, key, result in positions:
+                if result is None:
+                    result = resolved.get(key)
+                if result is None:
+                    path = Path(pending[key]["path"])
+                    with wave.open(str(path), "rb") as reader:
+                        if reader.getframerate() != 48000 or reader.getnchannels() != 1:
+                            raise ValueError("Sai định dạng WAV đối thoại")
+                    duration = audio_duration(path)
+                    if duration < 0.15:
+                        raise ValueError("Lượt thoại quá ngắn hoặc rỗng")
+                    result = AudioSegment(
+                        text=turn.text,
+                        path=path.relative_to(cfg.data_dir).as_posix(),
+                        duration=duration,
+                        cache_key=key,
+                    )
+                    self.db.cache_put(key, "audio", path, result.model_dump())
+                    resolved[key] = result
+                results[scene_id].append(
+                    result.model_copy(
+                        update={
+                            "speaker_id": turn.speaker_id,
+                            "voice": PartRef(id=profile.id, version=profile.version),
+                        }
+                    )
+                )
+            return results
 
     async def render(self, timeline, episode_id, revision):
         async with self.render_slots:
@@ -242,7 +319,15 @@ def scene_timing(audio, fps=30):
     cues, cursor = [], 0
     for segment in audio:
         frames = max(1, math.ceil(segment.duration * fps))
-        cues.append(Cue(text=segment.text, start=cursor / fps, end=(cursor + frames) / fps))
+        # Keep each spoken turn intact; distribute caption pages within its measured duration.
+        pages = narration_chunks(segment.text) if segment.speaker_id else [segment.text]
+        weights = [len(page.split()) for page in pages]
+        consumed = 0
+        for page, weight in zip(pages, weights, strict=True):
+            start = cursor / fps + frames / fps * consumed / sum(weights)
+            consumed += weight
+            end = cursor / fps + frames / fps * consumed / sum(weights)
+            cues.append(Cue(text=page, start=start, end=end, speaker_id=segment.speaker_id))
         cursor += frames
     return cues, cursor
 
