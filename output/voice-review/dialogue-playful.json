@@ -1,0 +1,72 @@
+{
+  "engine": "VieNeu-TTS v3 Turbo",
+  "package_version": "3.9.2",
+  "backend": "onnx",
+  "precision": "fp32",
+  "sample_rate": 48000,
+  "model_revisions": {
+    "pnnbao-ump/VieNeu-TTS-v3-Turbo": "b5daee790bf7f94da74232259b4d8388dd2b80a7",
+    "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX": "ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae"
+  },
+  "preset_sha256": "16c4fb501f6ce07a3a39f6a85cc745c76879c163f1470b7ef579ffac2cef8832",
+  "voices": {
+    "male": "Adam bựa",
+    "female": "Ngọc Huyền"
+  },
+  "human_approved": false,
+  "production_changed": false,
+  "reference_voice_cloned": false,
+  "lines": [
+    {
+      "speaker": "male",
+      "text": "Khoan đã, cái hộp này của ai mà để trước cửa thế?",
+      "pause_after": 0.12,
+      "voice": "Adam bựa",
+      "start": 0.0,
+      "end": 2.96,
+      "cache_hit": false,
+      "seconds_to_generate": 5.234
+    },
+    {
+      "speaker": "female",
+      "text": "Của tớ đấy. Đừng nói là cậu định mở ra nhé!",
+      "pause_after": 0.14,
+      "voice": "Ngọc Huyền",
+      "start": 3.08,
+      "end": 5.96,
+      "cache_hit": false,
+      "seconds_to_generate": 4.516
+    },
+    {
+      "speaker": "male",
+      "text": "Tớ chỉ đang kiểm tra xem nó có an toàn không thôi.",
+      "pause_after": 0.12,
+      "voice": "Adam bựa",
+      "start": 6.1,
+      "end": 9.38,
+      "cache_hit": false,
+      "seconds_to_generate": 5.125
+    },
+    {
+      "speaker": "female",
+      "text": "Kiểm tra hộp bánh mà cậu đã cầm sẵn cái thìa rồi à?",
+      "pause_after": 0.2,
+      "voice": "Ngọc Huyền",
+      "start": 9.5,
+      "end": 12.3,
+      "cache_hit": false,
+      "seconds_to_generate": 4.562
+    },
+    {
+      "speaker": "male",
+      "text": "Ờ thì... chuẩn bị trước vẫn tốt hơn mà!",
+      "pause_after": 0.18,
+      "voice": "Adam bựa",
+      "start": 12.5,
+      "end": 15.06,
+      "cache_hit": false,
+      "seconds_to_generate": 4.875
+    }
+  ],
+  "duration": 15.24
+}

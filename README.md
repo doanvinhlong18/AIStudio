@@ -77,6 +77,10 @@ Mở **Thư viện → Xưởng hình ảnh** để tạo nền, nhân vật/tư
 
 Dàn mặc định hiện dùng **Bình dạng sticker PNG** và [năm mẫu chưa đặt danh tính: 3 nam, 2 nữ](output/imagegen/cast-neutral-v1/README.md), viền kem, màu ấm và nền vẽ có chiều sâu. Không tạo lại nhân vật An/Bình SVG hoặc các module tóc/áo cũ. Thư viện cũ chuyển bằng `scripts/adopt_sticker_cast.py`; phiên bản lịch sử vẫn đọc được, còn AI và giao diện chỉ chọn dàn đang dùng.
 
+## Thử giọng nam–nữ local, không cần API key
+
+Có [hai mẫu đối thoại VieNeu và hướng dẫn cài riêng](output/voice-review/README.md): Hải Đăng + Trúc Ly, hoặc Adam bựa + Ngọc Huyền. Máy mới sau khi setup studio chỉ cần chạy `.venv/Scripts/python.exe scripts/setup_vieneu.py` để cài môi trường và tải model, rồi dùng `scripts/preview_dialogue.py` trong môi trường đó để tạo mẫu offline. Đây là bước nghe chọn giọng; chưa thay Piper hoặc bật hội thoại nhiều nhân vật trong pipeline sản xuất.
+
 ## Chạy lại setup hoặc cập nhật
 
 Dừng ứng dụng trước khi cài lại dependency:

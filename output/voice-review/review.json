@@ -1,0 +1,31 @@
+{
+  "text": "Bình cứ tưởng hôm nay sẽ là một ngày bình thường. Ai ngờ, vừa mở cửa, cô đã thấy một chiếc hộp ngay trước nhà. Khoan đã... ai để nó ở đây nhỉ? Bình cúi xuống, nhìn quanh một lượt, rồi bật cười. Hóa ra, câu trả lời lại đơn giản hơn cô nghĩ.",
+  "engine": "Piper vi_VN-vais1000-medium",
+  "human_approved": false,
+  "production_changed": false,
+  "caption_chunks": [
+    "Bình cứ tưởng hôm nay sẽ là\nmột ngày bình thường. Ai ngờ,",
+    "vừa mở cửa, cô đã thấy một\nchiếc hộp ngay trước nhà.",
+    "Khoan đã... ai để nó ở đây\nnhỉ? Bình cúi xuống, nhìn",
+    "quanh một lượt, rồi bật cười.\nHóa ra, câu trả lời lại đơn",
+    "giản hơn cô nghĩ."
+  ],
+  "baseline": {
+    "file": "piper-caption-chunks.mp3",
+    "segments": 5,
+    "seconds": 11.366167800453514
+  },
+  "continuous": {
+    "file": "piper-continuous.mp3",
+    "segments": 1,
+    "seconds": 11.346938775510203,
+    "length_scale": 0.94,
+    "sentence_silence": 0.12
+  },
+  "limitation": "Pacing comparison only; same Piper voice. Not a replacement neural voice or a verified match to the supplied reference.",
+  "online_probe": {
+    "edge_tts": "ConnectionClosedBeforeAudio for NamMinh and HoaiMy",
+    "router_speech": "HTTP 502",
+    "valid_neural_sample": false
+  }
+}
