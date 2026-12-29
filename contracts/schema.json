@@ -501,14 +501,58 @@
           "title": "Name",
           "type": "string"
         },
+        "render_mode": {
+          "default": "svg",
+          "enum": [
+            "svg",
+            "sprite"
+          ],
+          "title": "Render Mode",
+          "type": "string"
+        },
+        "base_sprite": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "body": {
-          "$ref": "#/$defs/PartRef"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "hair": {
-          "$ref": "#/$defs/PartRef"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "outfit": {
-          "$ref": "#/$defs/PartRef"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "skin": {
           "default": "#f4c7ab",
@@ -532,6 +576,8 @@
         "id",
         "version",
         "name",
+        "render_mode",
+        "base_sprite",
         "body",
         "hair",
         "outfit",
@@ -1119,7 +1165,7 @@
           "type": "string"
         },
         "style": {
-          "default": "Chibi 2D, màu pastel, đường nét tròn, rig chính diện",
+          "default": "Hoạt hình minh họa 2D dạng sticker, viền kem rõ, nét vẽ tay tinh gọn, gương mặt biểu cảm, tỷ lệ chibi khoảng 3 đầu, màu hồng đất/nâu gỗ/xanh sage, đổ sắc độ ấm nhẹ. Nhân vật PNG trong suốt từ ảnh mẫu đã duyệt; bối cảnh vẽ có chiều sâu, phối cảnh nhất quán và ánh sáng một hướng.",
           "title": "Style",
           "type": "string"
         },

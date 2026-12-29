@@ -38,6 +38,9 @@ class Database:
                 key TEXT PRIMARY KEY, kind TEXT NOT NULL, path TEXT NOT NULL,
                 metadata TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS capabilities (name TEXT PRIMARY KEY, body TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS archived_library (
+                collection TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL,
+                reason TEXT NOT NULL, PRIMARY KEY(collection,id,version));
             """)
 
     @contextmanager
@@ -89,6 +92,36 @@ class Database:
 
     def episode(self, id):
         return EpisodeSpec.model_validate(self.get("episodes", id))
+
+    def active_library(self, collection, all_versions=False):
+        with self.connect() as c:
+            archived = {
+                (r["id"], r["version"])
+                for r in c.execute(
+                    "SELECT id,version FROM archived_library WHERE collection=?", (collection,)
+                )
+            }
+        values = [
+            v for v in self.list(collection, all_versions=True) if (v["id"], v["version"]) not in archived
+        ]
+        if all_versions:
+            return values
+        latest = {}
+        for value in values:
+            if value["id"] not in latest or latest[value["id"]]["version"] < value["version"]:
+                latest[value["id"]] = value
+        return list(latest.values())
+
+    def require_active(self, collection, id, version):
+        value = self.get(collection, id, version)
+        with self.connect() as c:
+            archived = c.execute(
+                "SELECT 1 FROM archived_library WHERE collection=? AND id=? AND version=?",
+                (collection, id, version),
+            ).fetchone()
+        if archived:
+            raise ValueError(f"{id}@{version} đã ngừng sử dụng; chọn tài nguyên theo phong cách mới")
+        return value
 
     def save_episode(self, episode, expected_revision=None, job_id=None, owner=None):
         with self.connect() as c:

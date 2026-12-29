@@ -75,6 +75,8 @@ Trong dashboard, mở **Series & giọng kể**, tạo và nghe mẫu giọng, x
 
 Mở **Thư viện → Xưởng hình ảnh** để tạo nền, nhân vật/tư thế và đạo cụ qua 9Router; hoặc nhập ảnh có sẵn. Sprite-gen tách nền, thư viện giữ version và Remotion dựng PNG cùng SVG. Không cần OpenAI API key riêng; hạn mức tài khoản 9Router vẫn áp dụng. [Cách dùng và cài sprite-gen](docs/SPRITE_ART.md), [nguồn ảnh nền mẫu](docs/IMAGE_ASSETS.md). Tài nguyên mới luôn chờ duyệt, không tự thay hình trong các tập cũ.
 
+Dàn mặc định hiện dùng **Bình dạng sticker PNG**, viền kem, màu ấm và nền vẽ có chiều sâu. Không tạo lại nhân vật An/Bình SVG hoặc các module tóc/áo cũ. Thư viện cũ chuyển bằng `scripts/adopt_sticker_cast.py`; phiên bản lịch sử vẫn đọc được, còn AI và giao diện chỉ chọn dàn đang dùng.
+
 ## Chạy lại setup hoặc cập nhật
 
 Dừng ứng dụng trước khi cài lại dependency:

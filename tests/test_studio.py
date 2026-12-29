@@ -179,7 +179,7 @@ def test_api_approval_and_path_boundaries(config):
     assert response.status_code == 403
     ep = client.post("/api/episodes", json={"idea": "Một tập phim mới"}).json()
     assert ep["status"] == "draft"
-    assert client.get("/api/characters/an/1/preview").headers["content-type"].startswith("image/svg+xml")
+    assert client.get("/api/characters/binh/1/preview").headers["content-type"].startswith("image/png")
     assert client.get("/api/health", headers={"Host": "untrusted.example"}).status_code == 400
 
 

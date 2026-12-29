@@ -72,9 +72,15 @@ async def main(live=False, publish=False, retry=False):
         production = Database(cfg.data_dir / "studio.sqlite3")
         char = production.get("characters", "binh")
         target = Artwork(cfg, production, CodexRuntime(cfg, production))
+        if any(
+            p["id"] == part["id"] and p.get("image", {}).get("sha256") == part["image"]["sha256"]
+            for p in production.active_library("parts")
+        ):
+            print("The active library already contains this pose; preserving its approval.")
+            return
         imported = req.model_copy(
             update={
-                "request_key": "published-binh-sticker-wave-v1",
+                "request_key": f"published-binh-sticker-wave-character-{char['version']}",
                 "reference": None,
                 "sprite": req.sprite.model_copy(
                     update={"character": req.sprite.character.model_copy(update={"version": char["version"]})}

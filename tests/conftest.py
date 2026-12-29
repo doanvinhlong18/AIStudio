@@ -1,5 +1,5 @@
 import pytest
-from studio.assets import seed
+from studio.assets import seed_legacy
 from studio.db import Database
 from studio.settings import Settings
 
@@ -14,5 +14,5 @@ def config(tmp_path):
 @pytest.fixture
 def db(config):
     value = Database(config.data_dir / "studio.sqlite3")
-    seed(value)
+    seed_legacy(value)
     return value

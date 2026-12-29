@@ -5,7 +5,7 @@ import time
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from .assets import character_svg, seed, store_character, store_part, validate_image
+from .assets import character_sprite, character_svg, seed, store_character, store_part, validate_image
 from .artwork import Artwork
 from .db import Conflict, Database
 from .media import Media
@@ -92,6 +92,8 @@ def create_app(config=None):
         values = []
         for path in (cfg.data_dir / "artifacts").glob("*/*/metadata.json"):
             value = json.loads(path.read_text(encoding="utf-8"))
+            if db.capability("character_style") and value.get("sample_kind") != "sprite-art":
+                continue
             if value.get("fixture") and not value.get("issues"):
                 values.append(
                     {
@@ -127,7 +129,7 @@ def create_app(config=None):
 
     @app.post("/api/voice/sample")
     async def voice_sample():
-        text = "Xin chào, đây là giọng kể của Chuyện nhỏ mỗi ngày. Hôm nay, An và Bình cùng học cách lắng nghe và giúp đỡ nhau."
+        text = "Xin chào, đây là giọng kể của Chuyện nhỏ mỗi ngày. Hôm nay, chúng mình cùng học cách lắng nghe và giúp đỡ nhau."
         sample = await media.speak(text)
         db.capability("voice_sample", sample.model_dump())
         return sample
@@ -136,7 +138,7 @@ def create_app(config=None):
     def parts(q: str = "", kind: str = ""):
         return [
             p
-            for p in db.list("parts", all_versions=True)
+            for p in db.active_library("parts", all_versions=True)
             if (not kind or p["kind"] == kind)
             and (not q or q.casefold() in json.dumps([p["name"], p["tags"]], ensure_ascii=False).casefold())
         ]
@@ -147,7 +149,10 @@ def create_app(config=None):
 
     @app.get("/api/artwork/jobs")
     def artwork_jobs():
-        return artwork.list()
+        active = {(p["id"], p["version"]) for p in db.active_library("parts", all_versions=True)}
+        return [
+            job for job in artwork.list() if not job.result or (job.result.id, job.result.version) in active
+        ]
 
     @app.post("/api/artwork/jobs")
     def create_artwork(value: ArtworkRequest):
@@ -202,7 +207,7 @@ def create_app(config=None):
 
     @app.post("/api/library/parts/{id}/{version}/approve")
     def approve_part(id: str, version: int):
-        value = db.get("parts", id, version)
+        value = db.require_active("parts", id, version)
         part = AssetPart.model_validate(value)
         if part.image:
             validate_image(db, part)
@@ -213,7 +218,7 @@ def create_app(config=None):
 
     @app.get("/api/characters")
     def characters():
-        return db.list("characters", all_versions=True)
+        return db.active_library("characters", all_versions=True)
 
     @app.post("/api/characters")
     def create_character(value: CharacterDefinition):
@@ -224,14 +229,21 @@ def create_app(config=None):
     @app.get("/api/characters/{id}/{version}/preview")
     def character_preview(id: str, version: int, expression: str = "neutral"):
         char = CharacterDefinition.model_validate(db.get("characters", id, version))
+        if char.render_mode == "sprite":
+            part = character_sprite(db, char, expression)
+            return FileResponse(cfg.data_dir / part.image.path, media_type="image/png")
         return Response(character_svg(db, char, expression), media_type="image/svg+xml")
 
     @app.post("/api/characters/{id}/{version}/approve")
     def approve_character(id: str, version: int):
-        char = db.get("characters", id, version)
-        for kind in ("body", "hair", "outfit"):
-            ref = char[kind]
-            if not db.get("parts", ref["id"], ref["version"])["approved"]:
+        char = db.require_active("characters", id, version)
+        references = (
+            [char["base_sprite"]]
+            if char.get("render_mode") == "sprite"
+            else [char[k] for k in ("body", "hair", "outfit")]
+        )
+        for ref in references:
+            if not db.require_active("parts", ref["id"], ref["version"])["approved"]:
                 raise ValueError("Hãy duyệt các chi tiết của nhân vật trước")
         char["approved"] = True
         db.put("characters", char, version)
@@ -244,10 +256,11 @@ def create_app(config=None):
         if not manifest:
             raise ValueError("Không có bộ khởi tạo để duyệt")
         for collection in ("parts", "characters"):
-            for id in manifest[collection]:
-                value = db.get(collection, id, 1)
+            for value in db.active_library(collection):
+                if value["id"] not in manifest[collection]:
+                    continue
                 value["approved"] = True
-                db.put(collection, value, 1)
+                db.put(collection, value, value["version"])
         series = Series.model_validate(db.get("series", "main"))
         series.artwork_approved = True
         db.put("series", series)

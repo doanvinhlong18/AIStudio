@@ -179,13 +179,18 @@ async def main(live=False, publish=False):
             (background, (ROOT / "output/imagegen/vietnamese-room-v2-portrait.png").read_bytes()),
             (sprite, original.read_bytes()),
         ]:
+            if any(
+                p["id"] == part["id"] and p.get("image", {}).get("sha256") == part["image"]["sha256"]
+                for p in production.active_library("parts")
+            ):
+                continue
             binding = (
                 {"character": {"id": "binh", "version": char["version"]}}
                 if part["kind"] == "sprite"
                 else None
             )
             req = ArtworkRequest(
-                request_key=f"published-{part['id']}-v1",
+                request_key=f"published-{part['id']}-character-{char['version']}",
                 asset_id=part["id"],
                 name=part["name"],
                 kind=part["kind"],

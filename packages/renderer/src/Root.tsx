@@ -24,9 +24,10 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
         const c=timeline.characters.find(c=>c.id===actor.character.id && c.version===actor.character.version);
         if (!c) throw new Error(`Missing character ${actor.character.id}`);
         const size=800*actor.scale*c.scale;
-        if(actor.sprite){
-          const sprite=timeline.parts.find(p=>p.id===actor.sprite!.id&&p.version===actor.sprite!.version);
-          if(!sprite?.image)throw new Error(`Missing sprite ${actor.sprite.id}`);
+        const spriteRef=actor.sprite || (c.render_mode==='sprite'?c.base_sprite:null);
+        if(spriteRef){
+          const sprite=timeline.parts.find(p=>p.id===spriteRef.id&&p.version===spriteRef.version);
+          if(!sprite?.image)throw new Error(`Missing sprite ${spriteRef.id}`);
           return <React.Fragment key={i}>
             <div style={{position:'absolute',width:size*0.48,height:30,left:actor.x*1080-size*0.24,top:1425,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
             <div style={{position:'absolute',width:size,height:size,left:actor.x*1080-size*sprite.anchor[0]/1000,top:1440-size*sprite.anchor[1]/1000}}>

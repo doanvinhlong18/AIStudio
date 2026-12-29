@@ -2,7 +2,7 @@
 
 import argparse
 import asyncio
-from studio.assets import seed
+from studio.assets import seed_legacy
 from studio.db import Database
 from studio.media import Media, atomic_json, probe, scene_timing, validate_media
 from studio.models import Actor, CharacterDefinition, PartRef, ScenePlan, Timeline
@@ -28,7 +28,8 @@ async def main():
     args = parser.parse_args()
     cfg = settings()
     db = Database(cfg.data_dir / "verification.sqlite3")
-    seed(db)
+    # Historical technical fixture lives in verification.sqlite3, never in the active library.
+    seed_legacy(db)
     media = Media(cfg, db)
     cast = {c["id"]: c for c in db.list("characters")}
     script = STORY[:1] if args.short else STORY

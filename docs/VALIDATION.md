@@ -2,7 +2,7 @@
 
 Kết quả thu thập từ bài kiểm thử và file media thật trên máy này.
 
-- Pytest hiện tại: 22 bài; 0 failures; 0 errors.
+- Pytest hiện tại: 26 bài; 0 failures; 0 errors.
 - Ruff, TypeScript và Next.js production build đã chạy thành công trong lượt triển khai.
 - Bốn vai trò Codex thật qua 9Router: Creative, Art, Production và Quality đều trả dữ liệu đúng schema.
 - TTS local: đã tạo 20 câu thử, chưa thay người dùng nghe duyệt.
@@ -34,3 +34,11 @@ Mã nguồn và hướng dẫn vận hành: ../README.md. Báo cáo JSON chi ti�
 - Chưa nghiệm thu mỹ thuật; chưa triển khai atlas nhiều frame hoặc video model. Các bài CI từ xa chưa được xác nhận trong lượt này.
 
 Lệnh và giới hạn tính năng: [SPRITE_ART.md](SPRITE_ART.md).
+
+## Chuyển hoàn toàn sang dàn sticker
+
+- Dàn hiện tại: Bình v3, ảnh chuẩn PNG độc lập, hai tư thế giữ nguyên nội dung và trạng thái đã duyệt.
+- Đã gỡ 20 phiên bản nhân vật/chi tiết cũ khỏi thư viện và catalog AI bằng bảng lưu trữ riêng. Các tài liệu phiên bản gốc không bị sửa.
+- Đối chiếu sau chuyển đổi: 3 snapshot tập phim và 15 file đầu ra giữ nguyên; có backup SQLite trước chuyển đổi.
+- Seed máy mới chỉ có Bình PNG và nền phòng vẽ; khởi động lại không tạo An hoặc các module nhân vật SVG. Các bài kiểm thử mới kiểm tra seed, chuyển đổi có thể chạy lại, chặn fallback và tự chọn ảnh tham chiếu chuẩn.
+- Bộ kiểm thử rig cũ dùng fixture lịch sử riêng, không khởi tạo thư viện đang sử dụng. Dữ liệu giọng, cấu hình người xem và quy tắc nội dung của series được giữ nguyên.

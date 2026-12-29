@@ -9,6 +9,7 @@ from .models import (
     AssetPart,
     CharacterDefinition,
     EpisodeSpec,
+    PartRef,
     ProductionPlan,
     QAReport,
     ScenePlan,
@@ -50,6 +51,21 @@ class Pipeline:
                 return ep  # Idempotent repeated click.
             if ep.status not in allowed:
                 raise ValueError("Cần hoàn tất bước duyệt trước khi tiếp tục")
+            if ep.art:
+                active = {
+                    (c["id"], c["version"]) for c in self.db.active_library("characters", all_versions=True)
+                }
+                if any(
+                    (a.character.id, a.character.version) not in active
+                    for s in ep.art.scenes
+                    for a in s.actors
+                ):
+                    # Replan only the visuals when continuing an older draft. Keep script/audio/history.
+                    ep.revision += 1
+                    ep.art = ep.production = ep.timeline = ep.qa = None
+                    ep.artifacts = {}
+                    ep.assets_approved = ep.video_approved = False
+                    ep.checkpoint = "script_ready" if ep.script_approved else "draft"
             if not self.next_stage(ep):
                 raise ValueError("Hãy sửa cảnh có lỗi trước khi chạy lại video chưa đạt QA")
             series = Series.model_validate(self.db.get("series", "main"))
@@ -129,19 +145,18 @@ class Pipeline:
                 raise ValueError("Cần duyệt kịch bản trước khi chỉnh hình ảnh / diễn xuất")
             art_scene = next(s for s in ep.art.scenes if s.id == scene_id)
             if "background" in fields:
-                from .models import PartRef
-
                 art_scene.background = PartRef.model_validate(fields["background"])
             if edit.actor_index >= len(art_scene.actors):
                 raise ValueError("Không tìm thấy diễn viên trong cảnh")
             for actor in [art_scene.actors[edit.actor_index]]:
+                if "character" in fields:
+                    actor.character = PartRef.model_validate(fields["character"])
+                    actor.sprite = None
                 if "expression" in fields:
                     actor.expression = fields["expression"]
                 if "motion" in fields:
                     actor.motion = fields["motion"]
                 if "sprite" in fields:
-                    from .models import PartRef
-
                     actor.sprite = PartRef.model_validate(fields["sprite"]) if fields["sprite"] else None
                 if actor.sprite:
                     sprite = AssetPart.model_validate(
@@ -173,7 +188,7 @@ class Pipeline:
         parts, chars = {}, {}
 
         def part(ref, kind):
-            p = self.db.get("parts", ref.id, ref.version)
+            p = self.db.require_active("parts", ref.id, ref.version)
             if p["kind"] != kind or p["rig"] != "front-v1":
                 raise ValueError(f"{ref.id} không tương thích loại {kind}")
             if approved and not p["approved"]:
@@ -190,12 +205,19 @@ class Pipeline:
                 part(ref, "prop")
             for actor in scene.actors:
                 c = CharacterDefinition.model_validate(
-                    self.db.get("characters", actor.character.id, actor.character.version)
+                    self.db.require_active("characters", actor.character.id, actor.character.version)
                 )
                 validate_character(self.db, c)
                 if approved and not c.approved:
                     raise ValueError(f"Chưa duyệt nhân vật {c.name}")
                 chars[(c.id, c.version)] = c
+                if c.render_mode == "sprite" and not actor.sprite:
+                    base = AssetPart.model_validate(
+                        self.db.get("parts", c.base_sprite.id, c.base_sprite.version)
+                    )
+                    if base.sprite.expression != actor.expression or base.sprite.motion != actor.motion:
+                        raise ValueError("Chọn sprite đúng biểu cảm/tư thế; nhân vật mới không dùng rig SVG")
+                    actor.sprite = c.base_sprite
                 if actor.sprite:
                     sprite = part(actor.sprite, "sprite")
                     binding = sprite.sprite
@@ -210,8 +232,6 @@ class Pipeline:
                     continue
                 for kind in ("body", "hair", "outfit"):
                     part(getattr(c, kind), kind)
-                from .models import PartRef
-
                 part(PartRef(id=f"expression-{actor.expression}"), "expression")
         return list(parts.values()), list(chars.values())
 

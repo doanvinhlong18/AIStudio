@@ -57,6 +57,8 @@ def validate_svg(value):
 
 
 def store_part(db, part):
+    if db.capability("character_style") and part.kind in {"body", "hair", "outfit", "expression"}:
+        raise ValueError("Series dùng nhân vật sticker PNG; không thêm chi tiết nhân vật SVG cũ")
     if part.image:
         validate_image(db, part)
     else:
@@ -103,6 +105,12 @@ def validate_image(db, part):
 def validate_character(db, char):
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", char.id) or not re.fullmatch(r"#[0-9a-fA-F]{6}", char.skin):
         raise ValueError("ID hoặc màu da không hợp lệ")
+    if char.render_mode == "sprite":
+        part = AssetPart.model_validate(db.get("parts", char.base_sprite.id, char.base_sprite.version))
+        if part.kind != "sprite" or part.sprite.character != PartRef(id=char.id, version=char.version):
+            raise ValueError("Ảnh chuẩn phải thuộc đúng phiên bản nhân vật sticker")
+        validate_image(db, part)
+        return
     for kind in ("body", "hair", "outfit"):
         ref = getattr(char, kind)
         part = db.get("parts", ref.id, ref.version)
@@ -111,12 +119,17 @@ def validate_character(db, char):
 
 
 def store_character(db, char):
+    if db.capability("character_style") and char.render_mode != "sprite":
+        raise ValueError("Series dùng nhân vật sticker PNG; không thêm nhân vật SVG cũ")
     validate_character(db, char)
     try:
         old = db.get("characters", char.id, char.version)
     except KeyError:
         old = None
-    if old and {**old, "approved": False} != {**char.model_dump(mode="json"), "approved": False}:
+    if old and {**CharacterDefinition.model_validate(old).model_dump(mode="json"), "approved": False} != {
+        **char.model_dump(mode="json"),
+        "approved": False,
+    }:
         raise Conflict("Phiên bản nhân vật đã tồn tại; hãy tăng version.")
     if old:
         char.approved = old["approved"]
@@ -124,20 +137,41 @@ def store_character(db, char):
 
 
 def character_svg(db, char, expression="neutral"):
+    if char.render_mode != "svg":
+        raise ValueError("Nhân vật sticker dùng ảnh PNG chuẩn")
     values = []
     for ref in (char.body, char.outfit, char.hair, PartRef(id=f"expression-{expression}")):
         values.append(inner(db.get("parts", ref.id, ref.version)["svg"]).replace("#f4c7ab", char.skin))
     return svg("".join(values))
 
 
+def character_sprite(db, char, expression="neutral"):
+    candidates = [
+        p
+        for p in db.active_library("parts", all_versions=True)
+        if p.get("sprite")
+        and p["sprite"]["character"] == {"id": char.id, "version": char.version}
+        and p["sprite"]["expression"] == expression
+    ]
+    part = (
+        max(candidates, key=lambda p: (p["approved"], p["version"]))
+        if candidates
+        else db.get("parts", char.base_sprite.id, char.base_sprite.version)
+    )
+    result = AssetPart.model_validate(part)
+    validate_image(db, result)
+    return result
+
+
 def catalog(db):
     return {
         "parts": [
             {k: p.get(k) for k in ("id", "version", "name", "kind", "tags", "approved", "sprite")}
-            for p in db.list("parts", all_versions=True)
+            for p in db.active_library("parts", all_versions=True)
         ],
         "characters": [
-            {k: c[k] for k in ("id", "version", "name", "approved")} for c in db.list("characters")
+            {k: c.get(k) for k in ("id", "version", "name", "approved", "render_mode", "base_sprite")}
+            for c in db.active_library("characters")
         ],
         "expressions": EXPRESSIONS,
         "motions": MOTIONS,
@@ -150,6 +184,8 @@ def repair_binh_bun(db):
         hair = AssetPart.model_validate(db.get("parts", "hair-3"))
         char = CharacterDefinition.model_validate(db.get("characters", "binh"))
     except KeyError:
+        return
+    if char.render_mode == "sprite":
         return
     if OLD_BUN in hair.svg:
         hair = hair.model_copy(
@@ -173,6 +209,18 @@ def repair_binh_bun(db):
 
 
 def seed(db):
+    if not db.list("series"):
+        from .cast import seed_sticker_library
+
+        seed_sticker_library(db)
+        return
+    # Existing workspaces keep history; removal of legacy cast uses the explicit migration.
+    if not db.capability("character_style"):
+        repair_binh_bun(db)
+
+
+def seed_legacy(db):
+    """Historical rig fixtures only. Never used to initialize an active studio."""
     if db.list("series"):
         repair_binh_bun(db)
         return

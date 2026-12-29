@@ -18,11 +18,19 @@ class Status(StrEnum):
     ATTENTION = "attention"
 
 
+STICKER_STYLE = (
+    "Hoạt hình minh họa 2D dạng sticker, viền kem rõ, nét vẽ tay tinh gọn, "
+    "gương mặt biểu cảm, tỷ lệ chibi khoảng 3 đầu, màu hồng đất/nâu gỗ/xanh sage, "
+    "đổ sắc độ ấm nhẹ. Nhân vật PNG trong suốt từ ảnh mẫu đã duyệt; "
+    "bối cảnh vẽ có chiều sâu, phối cảnh nhất quán và ánh sáng một hướng."
+)
+
+
 class Series(Model):
     id: str = "main"
     name: str = "Chuyện nhỏ mỗi ngày"
     audience: str = "Người xem phổ thông"
-    style: str = "Chibi 2D, màu pastel, đường nét tròn, rig chính diện"
+    style: str = STICKER_STYLE
     rules: str = "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng."
     voice: Literal["vi_VN-vais1000-medium"] = "vi_VN-vais1000-medium"
     voice_approved: bool = False
@@ -85,12 +93,23 @@ class CharacterDefinition(Model):
     id: str
     version: int = Field(default=1, ge=1)
     name: str
-    body: PartRef
-    hair: PartRef
-    outfit: PartRef
+    render_mode: Literal["svg", "sprite"] = "svg"
+    base_sprite: PartRef | None = None
+    body: PartRef | None = None
+    hair: PartRef | None = None
+    outfit: PartRef | None = None
     skin: str = "#f4c7ab"
     scale: float = Field(default=1, ge=0.5, le=1.5)
     approved: bool = False
+
+    @model_validator(mode="after")
+    def character_art(self):
+        if self.render_mode == "sprite":
+            if not self.base_sprite or any((self.body, self.hair, self.outfit)):
+                raise ValueError("Nhân vật sticker cần ảnh chuẩn, không dùng chi tiết SVG")
+        elif not all((self.body, self.hair, self.outfit)) or self.base_sprite:
+            raise ValueError("Nhân vật SVG cần body, hair, outfit")
+        return self
 
 
 class ScriptScene(Model):
@@ -243,6 +262,7 @@ class SceneEdit(Model):
     camera: Literal["static", "push", "pan"] | None = None
     background: PartRef | None = None
     sprite: PartRef | None = None
+    character: PartRef | None = None
     actor_index: int = Field(default=0, ge=0, le=1)
 
 

@@ -2,6 +2,14 @@
 
 Đã tích hợp `aldegad/sprite-gen` **4.8.0**, commit `594923f5a704735f58bd7d4e7877a57fcd6bff4f`, giấy phép Apache-2.0. Nguồn và SHA-256 archive nằm trong [manifest](../tools/spritegen-manifest.json). Studio dùng CLI để tách nền, chuẩn hóa ảnh và kiểm tra bản nháp; giữ Remotion để dựng video và Piper để đọc lời kể.
 
+## Dàn nhân vật hiện tại
+
+Studio mới chỉ khởi tạo Bình dạng sticker PNG: ảnh chuẩn đứng nghỉ và ảnh vui/vẫy tay. Cả hai dùng nét vẽ minh họa, viền kem và bảng màu ấm; không ghép từ body/tóc/áo SVG. Máy mới vẫn cần duyệt bộ mẫu; máy đã duyệt giữ nguyên trạng thái duyệt khi chuyển đổi.
+
+Để chuyển một thư viện SVG cũ sang dàn mới, dừng studio rồi chạy `.venv\Scripts\python.exe scripts/adopt_sticker_cast.py` và khởi động lại. Lệnh tạo backup SQLite trong `data/runtime`, phát hành phiên bản Bình độc lập và lưu phong cách mới cho series. Các nhân vật SVG và chi tiết cơ thể/tóc/áo/biểu cảm được đưa ra khỏi thư viện đang dùng và catalog AI; chạy setup hoặc khởi động lại không đưa chúng trở lại. Phiên bản và video lịch sử được giữ để tham chiếu cũ không hỏng. Lệnh có thể chạy lại, không gọi AI hoặc tạo thêm version trùng.
+
+Trang chủ, preview và danh sách chọn dùng dàn hiện tại. Một bản nháp còn tham chiếu nhân vật đã ngừng sử dụng sẽ lập lại storyboard khi người dùng tiếp tục sản xuất; kịch bản/lời kể đã duyệt được giữ. Trong trình sửa cảnh cũng có thể chọn nhân vật hiện tại và tư thế PNG trực tiếp. Yêu cầu tạo tư thế không chỉ định tham chiếu sẽ tự dùng ảnh chuẩn của nhân vật, giữ nét vẽ và ngoại hình nhất quán.
+
 ## Cài và chạy
 
 Setup thông thường cài luôn công cụ vào `.runtime/spritegen-venv`. Đây là môi trường riêng vì sprite-gen cần Pillow 13, còn studio dùng Pillow 12. Không cài global, không sửa Codex global và không cài GPU/video model.
@@ -54,7 +62,7 @@ Sprite-gen chỉ nhận file local và môi trường không có key/token. Các
 
 ## Phạm vi chuyển động
 
-Đợt này hỗ trợ PNG cho background/đạo cụ và sprite toàn thân theo từng tư thế, điểm gắn bàn chân, bóng tiếp xúc và chuyển động thở nhẹ. Các tư thế `wave`, `walk`, `sit` là **ảnh tư thế**, chưa phải chu kỳ chuyển động. Rig SVG cũ vẫn dùng các preset chuyển động như trước.
+Đợt này hỗ trợ PNG cho background/đạo cụ và sprite toàn thân theo từng tư thế, điểm gắn bàn chân, bóng tiếp xúc và chuyển động thở nhẹ. Các tư thế `wave`, `walk`, `sit` là **ảnh tư thế**, chưa phải chu kỳ chuyển động. Renderer còn đọc rig SVG cho dữ liệu kiểm thử/lịch sử; dàn nhân vật đang dùng không có rig SVG và không tự fallback sang mẫu cũ.
 
 Chưa tích hợp atlas nhiều frame, video Grok/Higgsfield, RIFE hoặc lip sync. Những demo upstream dùng các thành phần đó không đại diện cho phạm vi hiện tại. Không yêu cầu thêm tài khoản/model để dùng các chức năng vừa tích hợp.
 

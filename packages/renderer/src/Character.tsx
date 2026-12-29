@@ -3,13 +3,14 @@ import React from 'react';
 export const extract = (svg: string) => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'));
 type Part = {id:string;version:number;svg:string};
 type Ref = {id:string;version:number};
-export type CharacterData = {id:string;version:number;body:Ref;hair:Ref;outfit:Ref;skin:string;scale:number};
+export type CharacterData = {id:string;version:number;body:Ref|null;hair:Ref|null;outfit:Ref|null;skin:string;scale:number};
 
 export function Character({character, parts, expression, motion, frame, fps}: {
   character:CharacterData;parts:Part[];expression:string;motion:string;frame:number;fps:number;
 }) {
   const t = frame / fps;
-  const find = (r:Ref) => {
+  const find = (r:Ref|null) => {
+    if(!r)throw new Error('SVG rig requires a body, hair and outfit');
     const p = parts.find(p => p.id === r.id && p.version === r.version);
     if (!p) throw new Error(`Missing part ${r.id}@${r.version}`);
     return extract(p.svg).replaceAll('#f4c7ab',character.skin);

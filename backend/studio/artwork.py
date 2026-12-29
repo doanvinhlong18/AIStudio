@@ -106,10 +106,16 @@ class Artwork:
         if imported is None and (not self.cfg.router_key or not self.cfg.image_model):
             raise ValueError("Cấu hình STUDIO_ROUTER_KEY và STUDIO_IMAGE_MODEL để tạo ảnh qua 9Router")
         if request.sprite:
-            self.db.get("characters", request.sprite.character.id, request.sprite.character.version)
+            char = self.db.require_active(
+                "characters", request.sprite.character.id, request.sprite.character.version
+            )
+            if not request.reference and char.get("render_mode") == "sprite" and imported is None:
+                request = request.model_copy(
+                    update={"reference": PartRef.model_validate(char["base_sprite"])}
+                )
         if request.reference:
             part = AssetPart.model_validate(
-                self.db.get("parts", request.reference.id, request.reference.version)
+                self.db.require_active("parts", request.reference.id, request.reference.version)
             )
             if not part.image:
                 raise ValueError("Ảnh tham chiếu phải là tài nguyên PNG trong thư viện")
@@ -286,6 +292,11 @@ class Artwork:
 
     async def execute(self, job, owner):
         started = time.monotonic()
+        request = job.request
+        if request.sprite:
+            self.db.require_active(
+                "characters", request.sprite.character.id, request.sprite.character.version
+            )
         folder = self.folder(job.id)
         folder.mkdir(parents=True, exist_ok=True)
         raw_path = folder / "original.png"
@@ -304,7 +315,6 @@ class Artwork:
                 (time.time(), job.id, owner),
             )
         self.db.event("artwork.processing", {"id": job.id})
-        request = job.request
         with Image.open(raw_path) as original:
             original_size = list(original.size)
         output = folder / "cutout.png"

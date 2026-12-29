@@ -21,6 +21,11 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
   const [reference,setReference]=useState(''),[keyColor,setKeyColor]=useState<'magenta'|'green'>('magenta'),[upload,setUpload]=useState(''),[filename,setFilename]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
   const lastRequest=useRef({signature:'',key:''});
+  useEffect(()=>{
+    if(kind!=='sprite')return;
+    const c=characters.find(c=>refValue(c)===character)||characters[0];
+    if(c){setCharacter(refValue(c));if(c.base_sprite&&!reference)setReference(refValue(c.base_sprite));}
+  },[characters,character,reference,kind]);
   const load=useCallback(async()=>{
     const [tool,values]=await Promise.all([request<ToolStatus>('status'),request<ArtworkJob[]>('jobs')]);
     setStatus(tool);setJobs(values);
@@ -57,11 +62,11 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
       <label className="field"><span>Tên hiển thị</span><input value={name} maxLength={150} placeholder="Bình vui vẻ, vẫy tay" onChange={e=>setName(e.target.value)}/></label>
       <label className="field"><span>ID thư viện</span><input value={assetId} maxLength={80} pattern="[A-Za-z0-9_-]+" placeholder="binh-happy-wave" onChange={e=>setAssetId(e.target.value)}/><small>Dùng lại ID để tạo phiên bản mới.</small></label>
       {kind==='sprite'&&<>
-        <label className="field"><span>Nhân vật cố định</span><select value={character} onChange={e=>{setCharacter(e.target.value);setReference('');}}>{characters.map(c=><option key={refValue(c)} value={refValue(c)}>{c.name} · v{c.version}</option>)}</select></label>
+        <label className="field"><span>Nhân vật cố định</span><select value={character} onChange={e=>{setCharacter(e.target.value);const c=characters.find(c=>refValue(c)===e.target.value);setReference(c?.base_sprite?refValue(c.base_sprite):'');}}>{characters.map(c=><option key={refValue(c)} value={refValue(c)}>{c.name} · v{c.version}</option>)}</select></label>
         <label className="field"><span>Biểu cảm</span><select value={expression} onChange={e=>setExpression(e.target.value as typeof expression)}>{['neutral','happy','sad','angry','surprised','thinking'].map(v=><option key={v}>{v}</option>)}</select></label>
         <label className="field"><span>Tư thế minh họa</span><select value={motion} onChange={e=>setMotion(e.target.value as typeof motion)}>{['idle','nod','wave','point','walk','sit'].map(v=><option key={v}>{v}</option>)}</select></label>
       </>}
-      <label className="field"><span>Ảnh tham chiếu trong thư viện</span><select value={reference} onChange={e=>setReference(e.target.value)}><option value="">Tạo ảnh đầu tiên, chưa có tham chiếu</option>{references.map(p=><option key={refValue(p)} value={refValue(p)}>{p.name} · v{p.version}</option>)}</select></label>
+      <label className="field"><span>Ảnh tham chiếu trong thư viện</span><select value={reference} onChange={e=>setReference(e.target.value)}><option value="">{kind==='sprite'?'Dùng ảnh chuẩn của nhân vật':'Không có ảnh tham chiếu'}</option>{references.map(p=><option key={refValue(p)} value={refValue(p)}>{p.name} · v{p.version}</option>)}</select></label>
       {kind!=='background'&&<label className="field"><span>Màu nền cần tách</span><select value={keyColor} onChange={e=>setKeyColor(e.target.value as typeof keyColor)}><option value="magenta">Hồng magenta</option><option value="green">Xanh lá</option></select></label>}
       <label className="field"><span>Tag, cách nhau bằng dấu phẩy</span><input value={tags} onChange={e=>setTags(e.target.value)} placeholder="sticker, pastel, phòng khách"/></label>
     </div>
