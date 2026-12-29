@@ -6,6 +6,17 @@
         "character": {
           "$ref": "#/$defs/PartRef"
         },
+        "sprite": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "expression": {
           "default": "neutral",
           "enum": [
@@ -49,6 +60,7 @@
       },
       "required": [
         "character",
+        "sprite",
         "expression",
         "motion",
         "x",
@@ -168,6 +180,160 @@
       "title": "Artifact",
       "type": "object"
     },
+    "ArtworkJob": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/ArtworkRequest"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "attempts": {
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "number"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "request",
+        "state",
+        "step",
+        "attempts",
+        "error",
+        "result",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "ArtworkJob",
+      "type": "object"
+    },
+    "ArtworkRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "request_key": {
+          "pattern": "^[a-zA-Z0-9_-]{8,80}$",
+          "title": "Request Key",
+          "type": "string"
+        },
+        "asset_id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "background",
+            "prop",
+            "sprite"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "prompt": {
+          "maxLength": 6000,
+          "minLength": 10,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Tags",
+          "type": "array"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sprite": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpriteBinding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "key_color": {
+          "default": "magenta",
+          "enum": [
+            "magenta",
+            "green"
+          ],
+          "title": "Key Color",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_key",
+        "asset_id",
+        "name",
+        "kind",
+        "prompt",
+        "tags",
+        "reference",
+        "sprite",
+        "key_color"
+      ],
+      "title": "ArtworkRequest",
+      "type": "object"
+    },
     "AssetPart": {
       "additionalProperties": false,
       "properties": {
@@ -192,7 +358,8 @@
             "outfit",
             "expression",
             "background",
-            "prop"
+            "prop",
+            "sprite"
           ],
           "title": "Kind",
           "type": "string"
@@ -238,8 +405,31 @@
           "type": "boolean"
         },
         "svg": {
+          "default": "",
           "title": "Svg",
           "type": "string"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RasterImage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sprite": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpriteBinding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "source": {
           "default": "Original SVG created for AI Animation Studio",
@@ -258,6 +448,8 @@
         "anchor",
         "approved",
         "svg",
+        "image",
+        "sprite",
         "source"
       ],
       "title": "AssetPart",
@@ -724,6 +916,41 @@
       "title": "QAReport",
       "type": "object"
     },
+    "RasterImage": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "pattern": "^library/images/[a-f0-9]{64}\\.png$",
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "width": {
+          "maximum": 8192,
+          "minimum": 1,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "maximum": 8192,
+          "minimum": 1,
+          "title": "Height",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "width",
+        "height"
+      ],
+      "title": "RasterImage",
+      "type": "object"
+    },
     "ScenePlan": {
       "additionalProperties": false,
       "properties": {
@@ -931,6 +1158,47 @@
       "title": "Series",
       "type": "object"
     },
+    "SpriteBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "character": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "expression": {
+          "default": "neutral",
+          "enum": [
+            "neutral",
+            "happy",
+            "sad",
+            "angry",
+            "surprised",
+            "thinking"
+          ],
+          "title": "Expression",
+          "type": "string"
+        },
+        "motion": {
+          "default": "idle",
+          "enum": [
+            "idle",
+            "nod",
+            "wave",
+            "point",
+            "walk",
+            "sit"
+          ],
+          "title": "Motion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "character",
+        "expression",
+        "motion"
+      ],
+      "title": "SpriteBinding",
+      "type": "object"
+    },
     "Status": {
       "enum": [
         "draft",
@@ -1022,6 +1290,12 @@
     },
     "artifact": {
       "$ref": "#/$defs/Artifact"
+    },
+    "artwork_request": {
+      "$ref": "#/$defs/ArtworkRequest"
+    },
+    "artwork_job": {
+      "$ref": "#/$defs/ArtworkJob"
     }
   },
   "required": [
@@ -1030,7 +1304,9 @@
     "character",
     "episode",
     "job",
-    "artifact"
+    "artifact",
+    "artwork_request",
+    "artwork_job"
   ],
   "title": "Contracts",
   "type": "object"

@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from pydantic import Field
@@ -14,6 +15,10 @@ class Settings(BaseSettings):
     codex_bin: str = "codex"
     router_url: str = "http://127.0.0.1:20128/v1"
     router_key: str = ""
+    image_model: str = "cx/gpt-image-2"
+    spritegen_python: Path = (
+        ROOT / ".runtime/spritegen-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    )
     codex_concurrency: int = Field(default=2, ge=1, le=4)
     task_timeout: int = 900
     lease_seconds: int = 60
@@ -23,6 +28,7 @@ class Settings(BaseSettings):
     def prepare(self):
         self.data_dir = (ROOT / self.data_dir).resolve()
         self.piper_model = (ROOT / self.piper_model).resolve()
+        self.spritegen_python = (ROOT / self.spritegen_python).resolve()
         for sub in ("artifacts", "models", "jobs", "library", "runtime"):
             (self.data_dir / sub).mkdir(parents=True, exist_ok=True)
 

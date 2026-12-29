@@ -1,0 +1,63 @@
+{
+  "approved": false,
+  "status": "art-review",
+  "request": {
+    "request_key": "smoke-binh-wave-reference-v1",
+    "asset_id": "binh-sticker-wave",
+    "name": "Bình — vui, vẫy tay",
+    "kind": "sprite",
+    "prompt": "Use exactly the same woman as in the reference: same compact high bun behind the head, face, dusty rose blouse, cream collar, cocoa trousers and cream sneakers. Draw her happily smiling and waving with her right hand beside her shoulder. Keep the other arm relaxed. Keep identical full-body proportions, cream sticker outline, illustration style and warm palette. Full silhouette visible with generous margin. One figure, no grid. Perfectly flat magenta background. No ground shadow.",
+    "tags": [
+      "sticker",
+      "binh",
+      "wave"
+    ],
+    "reference": {
+      "id": "binh-sticker-idle",
+      "version": 1
+    },
+    "sprite": {
+      "character": {
+        "id": "binh",
+        "version": 1
+      },
+      "expression": "happy",
+      "motion": "wave"
+    },
+    "key_color": "magenta"
+  },
+  "asset": {
+    "id": "binh-sticker-wave",
+    "version": 1,
+    "name": "Bình — vui, vẫy tay",
+    "kind": "sprite",
+    "tags": [
+      "sticker",
+      "binh",
+      "wave"
+    ],
+    "rig": "front-v1",
+    "viewbox": "0 0 1000 1000",
+    "anchor": [
+      500.0,
+      950.0
+    ],
+    "approved": false,
+    "svg": "",
+    "image": {
+      "path": "library/images/d04a5380e5441ef2f71f97909a98017ffab70d8dda9d1f4121269236e42c2f2f.png",
+      "sha256": "d04a5380e5441ef2f71f97909a98017ffab70d8dda9d1f4121269236e42c2f2f",
+      "width": 1000,
+      "height": 1000
+    },
+    "sprite": {
+      "character": {
+        "id": "binh",
+        "version": 1
+      },
+      "expression": "happy",
+      "motion": "wave"
+    },
+    "source": "Artwork job 5cade4a3742087b27aba307f; 9Router cx/gpt-image-2; sprite-gen 4.8.0 local cutout"
+  }
+}

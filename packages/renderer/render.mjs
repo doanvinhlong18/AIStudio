@@ -16,7 +16,7 @@ const server=createServer(async(req,res)=>{
     const info=await stat(target);
     const bytes=await readFile(target);
     const match=/bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
-    const headers={'Access-Control-Allow-Origin':'*','Accept-Ranges':'bytes','Content-Type':target.endsWith('.wav')?'audio/wav':'application/octet-stream'};
+    const headers={'Access-Control-Allow-Origin':'*','Accept-Ranges':'bytes','Content-Type':target.endsWith('.wav')?'audio/wav':target.endsWith('.png')?'image/png':'application/octet-stream'};
     if (match) {
       const start=Number(match[1]),end=Math.min(match[2]?Number(match[2]):info.size-1,info.size-1);
       res.writeHead(206,{...headers,'Content-Range':`bytes ${start}-${end}/${info.size}`,'Content-Length':end-start+1});res.end(bytes.subarray(start,end+1));

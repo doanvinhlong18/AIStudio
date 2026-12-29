@@ -30,7 +30,7 @@ Request tạo một ảnh có các trường `model`, `prompt`, `n`, `size`, `qu
 
 Mục tiêu mỹ thuật: căn phòng kiểu Việt Nam, phối cảnh sàn và tỷ lệ đồ đạc hợp lý, màu vàng ấm/xanh trầm/gỗ tự nhiên, chất liệu có chọn lọc, ánh sáng một hướng và vùng sàn trống để nhân vật diễn. Ảnh không có chữ hoặc nhân vật.
 
-Đây là mẫu **chờ duyệt**, chưa thay nền SVG trong pipeline sản xuất. Sau khi chốt phong cách mới đưa raster background vào thư viện phiên bản và bổ sung bố trí nhân vật, lớp che khuất, bóng đổ, camera phù hợp.
+Đây là mẫu **chờ duyệt**, chưa thay nền trong các tập cũ. Renderer hiện hỗ trợ background PNG, sprite trong suốt và bóng tiếp xúc; thư viện giữ phiên bản cụ thể. [Hướng dẫn tích hợp sprite-gen](SPRITE_ART.md) mô tả cách nhập/tạo, duyệt và chọn ảnh cho từng cảnh. Lớp che khuất và chu kỳ hoạt hình nhiều frame là phần mở rộng sau.
 
 ## Skill dựng video
 

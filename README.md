@@ -1,6 +1,6 @@
 # Mầm — AI Animation Studio
 
-Studio hoạt hình chibi 2D: **ý tưởng → kịch bản → duyệt → storyboard → dựng → QA → duyệt video**. Nhân vật SVG, giọng Việt local và cache giúp dùng lại tài nguyên giữa các tập. Dashboard tiếng Việt, một người dùng, một series.
+Studio hoạt hình chibi 2D: **ý tưởng → kịch bản → duyệt → storyboard → dựng → QA → duyệt video**. Thư viện SVG/PNG có phiên bản, sprite-gen, giọng Việt local và cache giúp dùng lại tài nguyên giữa các tập. Dashboard tiếng Việt, một người dùng, một series.
 
 ## Cài trên máy Windows mới
 
@@ -22,6 +22,7 @@ Nếu chưa có Git, cài bằng `winget install --id Git.Git --exact`, rồi m�
 4. Sinh hợp đồng TypeScript từ Pydantic; tải Chrome Headless Shell cho Remotion.
 5. Tải giọng Việt Piper khoảng **63 MB**, kiểm tra kích thước và SHA-256 theo `models/voice-manifest.json`.
 6. Tạo `.env` nếu chưa có, build dashboard và chạy kiểm tra công cụ cơ bản.
+7. Cài sprite-gen đã ghim phiên bản trong môi trường riêng; không thay dependency của studio.
 
 Cần Internet ở lần cài đầu; các nguồn tải là PyPI, npm, Hugging Face và máy chủ Chrome của Remotion. Piper chạy CPU, không yêu cầu GPU. Không cần tải model vào Git hay cài Codex global.
 
@@ -72,7 +73,7 @@ Trong dashboard, mở **Series & giọng kể**, tạo và nghe mẫu giọng, x
 
 ## Tạo nền đẹp hơn, không cần OpenAI API key riêng
 
-Nếu 9Router của bạn có provider ảnh Codex, có thể dùng skill **9router-image** với tài khoản đang kết nối. Đã tạo được một nền mẫu theo hướng này; [xem ảnh, prompt và hướng dẫn](docs/IMAGE_ASSETS.md). Ảnh mẫu đang chờ duyệt mỹ thuật, chưa thay nền mặc định của pipeline. Hạn mức tài khoản vẫn áp dụng.
+Mở **Thư viện → Xưởng hình ảnh** để tạo nền, nhân vật/tư thế và đạo cụ qua 9Router; hoặc nhập ảnh có sẵn. Sprite-gen tách nền, thư viện giữ version và Remotion dựng PNG cùng SVG. Không cần OpenAI API key riêng; hạn mức tài khoản 9Router vẫn áp dụng. [Cách dùng và cài sprite-gen](docs/SPRITE_ART.md), [nguồn ảnh nền mẫu](docs/IMAGE_ASSETS.md). Tài nguyên mới luôn chờ duyệt, không tự thay hình trong các tập cũ.
 
 ## Chạy lại setup hoặc cập nhật
 

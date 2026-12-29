@@ -1,0 +1,60 @@
+{
+  "approved": false,
+  "status": "art-review",
+  "asset": {
+    "id": "binh-sticker-idle",
+    "version": 1,
+    "name": "Bình — sticker đứng nghỉ",
+    "kind": "sprite",
+    "tags": [
+      "sticker",
+      "cream-outline",
+      "binh"
+    ],
+    "rig": "front-v1",
+    "viewbox": "0 0 1000 1000",
+    "anchor": [
+      500.0,
+      950.0
+    ],
+    "approved": false,
+    "svg": "",
+    "image": {
+      "path": "library/images/2fed2c1ee46024e87564ed6ab0d00f24936e1487950b56b7bf17a573f653fd7f.png",
+      "sha256": "2fed2c1ee46024e87564ed6ab0d00f24936e1487950b56b7bf17a573f653fd7f",
+      "width": 1000,
+      "height": 1000
+    },
+    "sprite": {
+      "character": {
+        "id": "binh",
+        "version": 1
+      },
+      "expression": "neutral",
+      "motion": "idle"
+    },
+    "source": "Artwork job bd046594b02e25747bcf8e2e; 9Router cx/gpt-image-2; sprite-gen 4.8.0 local cutout"
+  },
+  "request": {
+    "request_key": "smoke-binh-sticker-v1",
+    "asset_id": "binh-sticker-idle",
+    "name": "Bình — sticker đứng nghỉ",
+    "kind": "sprite",
+    "prompt": "A polished original Vietnamese young adult woman named Binh, friendly calm smile, dark brown eyes, warm light skin, dark hair swept into a SMALL compact high bun BEHIND the top of her head. Both cheeks and face completely unobstructed. Muted dusty rose short-sleeve blouse with a cream collar, dark cocoa ankle-length trousers, simple cream sneakers. Chibi proportions around 3 heads tall. Front three-quarter stance, arms resting naturally at sides. Elegant cohesive hand-painted editorial cartoon illustration, confident fine dark linework, thick cream sticker outline, subtle warm shading, refined readable hands and facial features. Warm ochre and muted sage palette accents that fit a sunlit Vietnamese interior. One character, full body from bun to shoes, generous margin. Not pixel art. No accessories floating beside the face.",
+    "tags": [
+      "sticker",
+      "cream-outline",
+      "binh"
+    ],
+    "reference": null,
+    "sprite": {
+      "character": {
+        "id": "binh",
+        "version": 1
+      },
+      "expression": "neutral",
+      "motion": "idle"
+    },
+    "key_color": "magenta"
+  }
+}

@@ -3,6 +3,7 @@ import signal
 import time
 import uuid
 from .assets import seed
+from .artwork import Artwork
 from .db import Conflict, Database, PausedConflict
 from .media import Media
 from .models import Status
@@ -16,6 +17,7 @@ async def run_worker():
     db = Database(cfg.data_dir / "studio.sqlite3")
     seed(db)
     pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), Media(cfg, db))
+    artwork = Artwork(cfg, db, pipeline.runtime)
     owner = uuid.uuid4().hex
     for _ in range(8):
         if db.acquire_worker(owner):
@@ -85,7 +87,28 @@ async def run_worker():
                     db.save_episode(ep, expected_revision=job.revision)
             db.event("job.error", {"job": job.id, "error": error, "retry": retry}, job.episode_id)
 
+    async def execute_art(job):
+        task = asyncio.create_task(artwork.execute(job, owner))
+        try:
+            while not task.done():
+                await asyncio.wait([task], timeout=2)
+                if stopping.is_set() or not artwork.heartbeat(job.id, owner):
+                    task.cancel()
+            await task
+        except asyncio.CancelledError:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            artwork.fail(
+                job.id,
+                owner,
+                "Worker dừng trong khi tạo ảnh; yêu cầu có thể đã dùng quota. Bấm thử lại để gửi lại.",
+                cancelled=True,
+            )
+        except Exception as exc:
+            artwork.fail(job.id, owner, str(exc))
+
     active = set()
+    art_task = None
     print("Studio worker started. Ctrl+C stops safely.", flush=True)
     while not stopping.is_set():
         if not db.acquire_worker(owner):
@@ -95,6 +118,10 @@ async def run_worker():
         for body in db.list("episodes"):
             if body["status"] == "running":
                 pipeline.schedule(db.episode(body["id"]))
+        if art_task is None or art_task.done():
+            art_job = artwork.claim(owner)
+            if art_job:
+                art_task = asyncio.create_task(execute_art(art_job))
         while len(active) < cfg.codex_concurrency + 2:
             job = db.claim(owner, cfg.lease_seconds)
             if not job:
@@ -108,6 +135,9 @@ async def run_worker():
             pass
     for task in list(active):
         task.cancel()
+    if art_task and not art_task.done():
+        art_task.cancel()
+        await asyncio.gather(art_task, return_exceptions=True)
     await asyncio.gather(*active, return_exceptions=True)
     if db.capability("worker").get("owner") == owner:
         db.capability("worker", {"owner": owner, "heartbeat": 0})

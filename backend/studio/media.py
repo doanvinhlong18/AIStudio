@@ -115,6 +115,7 @@ class Media:
                 for c in characters:
                     needed |= {(c[k]["id"], c[k]["version"]) for k in ("body", "hair", "outfit")}
                 needed |= {(f"expression-{a.expression}", 1) for a in scene.actors}
+                needed |= {(a.sprite.id, a.sprite.version) for a in scene.actors if a.sprite}
                 used_parts = [p for p in payload["parts"] if (p["id"], p["version"]) in needed]
                 key = digest(
                     {

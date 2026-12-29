@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+from PIL import Image
 from defusedxml import ElementTree as ET
 from .db import Conflict
 from .models import AssetPart, CharacterDefinition, PartRef, Series
@@ -56,18 +57,47 @@ def validate_svg(value):
 
 
 def store_part(db, part):
-    validate_svg(part.svg)
+    if part.image:
+        validate_image(db, part)
+    else:
+        validate_svg(part.svg)
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", part.id):
         raise ValueError("ID tài nguyên không hợp lệ")
     try:
         old = db.get("parts", part.id, part.version)
     except KeyError:
         old = None
-    if old and {**old, "approved": False} != {**part.model_dump(mode="json"), "approved": False}:
+    if old and {**AssetPart.model_validate(old).model_dump(mode="json"), "approved": False} != {
+        **part.model_dump(mode="json"),
+        "approved": False,
+    }:
         raise Conflict("Phiên bản tài nguyên đã tồn tại; hãy tăng version.")
     if old:
         part.approved = old["approved"]
     db.put("parts", part, part.version)
+
+
+def validate_image(db, part):
+    image = part.image
+    root = (db.path.parent / "library/images").resolve()
+    target = (db.path.parent / image.path).resolve()
+    if not target.is_relative_to(root) or not target.is_file():
+        raise ValueError("Không tìm thấy ảnh trong thư viện")
+    if (
+        target.name != image.sha256 + ".png"
+        or hashlib.sha256(target.read_bytes()).hexdigest() != image.sha256
+    ):
+        raise ValueError("Ảnh thư viện không đúng checksum")
+    with Image.open(target) as value:
+        if value.format != "PNG" or value.size != (image.width, image.height):
+            raise ValueError("Kích thước hoặc định dạng ảnh không đúng metadata")
+        if part.kind in {"sprite", "prop"} and (
+            value.mode != "RGBA" or value.getchannel("A").getextrema()[0] == 255
+        ):
+            raise ValueError("Sprite/đạo cụ cần nền trong suốt")
+        value.load()
+    if part.sprite:
+        db.get("characters", part.sprite.character.id, part.sprite.character.version)
 
 
 def validate_character(db, char):
@@ -103,7 +133,8 @@ def character_svg(db, char, expression="neutral"):
 def catalog(db):
     return {
         "parts": [
-            {k: p[k] for k in ("id", "version", "name", "kind", "tags", "approved")} for p in db.list("parts")
+            {k: p.get(k) for k in ("id", "version", "name", "kind", "tags", "approved", "sprite")}
+            for p in db.list("parts", all_versions=True)
         ],
         "characters": [
             {k: c[k] for k in ("id", "version", "name", "approved")} for c in db.list("characters")

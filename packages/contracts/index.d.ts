@@ -16,7 +16,7 @@ export type ArtworkApproved = boolean;
 export type Id1 = string;
 export type Version = number;
 export type Name1 = string;
-export type Kind = "body" | "hair" | "outfit" | "expression" | "background" | "prop";
+export type Kind = "body" | "hair" | "outfit" | "expression" | "background" | "prop" | "sprite";
 export type Tags = string[];
 export type Rig = string;
 export type Viewbox = string;
@@ -27,12 +27,18 @@ export type Viewbox = string;
 export type Anchor = [number, number];
 export type Approved = boolean;
 export type Svg = string;
-export type Source = string;
+export type Path = string;
+export type Sha256 = string;
+export type Width = number;
+export type Height = number;
 export type Id2 = string;
 export type Version1 = number;
-export type Name2 = string;
+export type Expression = "neutral" | "happy" | "sad" | "angry" | "surprised" | "thinking";
+export type Motion = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
+export type Source = string;
 export type Id3 = string;
 export type Version2 = number;
+export type Name2 = string;
 export type Skin = string;
 export type Scale = number;
 export type Approved1 = boolean;
@@ -266,8 +272,8 @@ export type Id6 = string;
  * @maxItems 2
  */
 export type Actors = [Actor] | [Actor, Actor];
-export type Expression = "neutral" | "happy" | "sad" | "angry" | "surprised" | "thinking";
-export type Motion = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
+export type Expression1 = "neutral" | "happy" | "sad" | "angry" | "surprised" | "thinking";
+export type Motion1 = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
 export type X = number;
 export type Scale1 = number;
 /**
@@ -283,12 +289,12 @@ export type Camera1 = "static" | "push" | "pan";
 export type Transition = "cut" | "fade";
 export type Scenes2 = ProductionScene[];
 export type Text = string;
-export type Path = string;
+export type Path1 = string;
 export type Duration = number;
 export type CacheKey = string;
 export type SeriesName = string;
-export type Width = number;
-export type Height = number;
+export type Width1 = number;
+export type Height1 = number;
 export type Fps = number;
 export type Id8 = string;
 /**
@@ -333,8 +339,157 @@ export type Error1 = string | null;
 export type CreatedAt1 = number;
 export type UpdatedAt = number;
 export type Key = string;
-export type Path1 = string;
+export type Path2 = string;
 export type Kind1 = string;
+export type RequestKey = string;
+export type AssetId = string;
+export type Name3 = string;
+export type Kind2 = "background" | "prop" | "sprite";
+export type Prompt = string;
+/**
+ * @maxItems 20
+ */
+export type Tags1 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+export type KeyColor = "magenta" | "green";
+export type Id10 = string;
+export type State1 = string;
+export type Step = string;
+export type Attempts1 = number;
+export type Error2 = string | null;
+export type CreatedAt2 = number;
+export type UpdatedAt1 = number;
 
 export interface Contracts {
   series: Series;
@@ -343,6 +498,8 @@ export interface Contracts {
   episode: EpisodeSpec;
   job: Job;
   artifact: Artifact;
+  artwork_request: ArtworkRequest;
+  artwork_job: ArtworkJob;
 }
 export interface Series {
   id: Id;
@@ -365,11 +522,28 @@ export interface AssetPart {
   anchor: Anchor;
   approved: Approved;
   svg: Svg;
+  image: RasterImage | null;
+  sprite: SpriteBinding | null;
   source: Source;
 }
-export interface CharacterDefinition {
+export interface RasterImage {
+  path: Path;
+  sha256: Sha256;
+  width: Width;
+  height: Height;
+}
+export interface SpriteBinding {
+  character: PartRef;
+  expression: Expression;
+  motion: Motion;
+}
+export interface PartRef {
   id: Id2;
   version: Version1;
+}
+export interface CharacterDefinition {
+  id: Id3;
+  version: Version2;
   name: Name2;
   body: PartRef;
   hair: PartRef;
@@ -377,10 +551,6 @@ export interface CharacterDefinition {
   skin: Skin;
   scale: Scale;
   approved: Approved1;
-}
-export interface PartRef {
-  id: Id3;
-  version: Version2;
 }
 export interface EpisodeSpec {
   id: Id4;
@@ -429,8 +599,9 @@ export interface ArtScene {
 }
 export interface Actor {
   character: PartRef;
-  expression: Expression;
-  motion: Motion;
+  sprite: PartRef | null;
+  expression: Expression1;
+  motion: Motion1;
   x: X;
   scale: Scale1;
 }
@@ -447,14 +618,14 @@ export interface Audio {
 }
 export interface AudioSegment {
   text: Text;
-  path: Path;
+  path: Path1;
   duration: Duration;
   cache_key: CacheKey;
 }
 export interface Timeline {
   series_name: SeriesName;
-  width: Width;
-  height: Height;
+  width: Width1;
+  height: Height1;
   fps: Fps;
   scenes: Scenes3;
   characters: Characters;
@@ -499,10 +670,32 @@ export interface Job {
 }
 export interface Artifact {
   key: Key;
-  path: Path1;
+  path: Path2;
   kind: Kind1;
   metadata: Metadata;
 }
 export interface Metadata {
   [k: string]: unknown;
+}
+export interface ArtworkRequest {
+  request_key: RequestKey;
+  asset_id: AssetId;
+  name: Name3;
+  kind: Kind2;
+  prompt: Prompt;
+  tags: Tags1;
+  reference: PartRef | null;
+  sprite: SpriteBinding | null;
+  key_color: KeyColor;
+}
+export interface ArtworkJob {
+  id: Id10;
+  request: ArtworkRequest;
+  state: State1;
+  step: Step;
+  attempts: Attempts1;
+  error: Error2;
+  result: PartRef | null;
+  created_at: CreatedAt2;
+  updated_at: UpdatedAt1;
 }

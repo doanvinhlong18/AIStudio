@@ -1,0 +1,83 @@
+# Sprite-gen trong AIStudio
+
+Đã tích hợp `aldegad/sprite-gen` **4.8.0**, commit `594923f5a704735f58bd7d4e7877a57fcd6bff4f`, giấy phép Apache-2.0. Nguồn và SHA-256 archive nằm trong [manifest](../tools/spritegen-manifest.json). Studio dùng CLI để tách nền, chuẩn hóa ảnh và kiểm tra bản nháp; giữ Remotion để dựng video và Piper để đọc lời kể.
+
+## Cài và chạy
+
+Setup thông thường cài luôn công cụ vào `.runtime/spritegen-venv`. Đây là môi trường riêng vì sprite-gen cần Pillow 13, còn studio dùng Pillow 12. Không cài global, không sửa Codex global và không cài GPU/video model.
+
+```powershell
+# Dành cho máy đã cài studio
+.\.venv\Scripts\python.exe scripts/setup_spritegen.py
+
+# Máy mới: setup.ps1 cài cả studio và sprite-gen
+.\scripts\setup.ps1 -InstallPrerequisites
+```
+
+Archive khoảng 64 MB được ghim commit và kiểm checksum trước khi pip cài. Dependency Python của công cụ được ghim trong `requirements-spritegen.lock`. Có thể bỏ công cụ khi chỉ phát triển phần khác bằng `-SkipSpritegen` / `--skip-spritegen`.
+
+## Sử dụng trong dashboard
+
+1. Mở **Thư viện → Xưởng hình ảnh**. Chọn bối cảnh, đạo cụ hoặc nhân vật/tư thế PNG.
+2. Nhập tên, ID, mô tả mỹ thuật và tag. Với sprite, chọn đúng phiên bản nhân vật, biểu cảm và tư thế.
+3. Tạo ảnh đầu tiên qua 9Router hoặc **Nhập ảnh có sẵn**. Ảnh nhập không gọi AI. Sprite/đạo cụ cần nền magenta hoặc xanh lá phẳng, khác màu nhân vật; PNG đã có alpha cũng dùng được.
+4. Xem ảnh gốc và ảnh xử lý, kiểm tra bàn tay, nét mặt, viền và vị trí bàn chân. Duyệt tài nguyên trên thẻ thư viện khi đạt yêu cầu.
+5. Tạo tư thế tiếp theo bằng cách chọn PNG đã chốt trong **Ảnh tham chiếu**. Mỗi lần tạo khác dùng **Tạo biến thể khác**. Cùng ID tạo version mới, không ghi đè version cũ.
+6. Trong storyboard của tập phim, chọn bối cảnh và **Hình nhân vật** cho từng diễn viên rồi **Lưu hình ảnh / diễn xuất**. Sprite cố định biểu cảm/tư thế; chọn sprite khác để đổi. Chọn bản chưa duyệt sẽ đưa tập phim về điểm duyệt tài nguyên.
+
+Mô tả nền nên ghi rõ góc máy, phối cảnh, hướng sáng và vùng sàn trống cho nhân vật. Giữ ảnh tham chiếu và bảng màu chung cho series. Một ảnh đẹp vẫn cần xem lại khi ghép vào cảnh.
+
+## Model và tài khoản
+
+```dotenv
+STUDIO_ROUTER_URL=http://127.0.0.1:20128/v1
+STUDIO_ROUTER_KEY=your-own-router-key
+STUDIO_IMAGE_MODEL=cx/gpt-image-2
+```
+
+Đường ảnh dùng riêng 9Router đã cấu hình, kể cả khi runtime viết kịch bản là `native`. Không cần OpenAI API key riêng. Tài khoản provider phải có quyền tạo ảnh; hạn mức vẫn áp dụng. Studio không tự đổi provider hoặc phương thức đăng nhập khi có lỗi.
+
+Request tạo ảnh và ảnh tham chiếu đều dùng `POST /v1/images/generations?response_format=binary`. Tham chiếu là trường JSON `image` dạng data URL; size của request tham chiếu là `auto`. Không dùng endpoint multipart `/images/edits` của OpenAI cho 9Router. Studio kiểm ảnh và kích thước thực tế thay vì tin kích thước yêu cầu. Phản hồi JSON cần `b64_json`; studio không tự tải URL ảnh bên ngoài.
+
+Sprite-gen chỉ nhận file local và môi trường không có key/token. Các lệnh sinh ảnh/video hoặc đăng nhập của upstream không được gọi. Hướng dẫn cho agent dự án: [sprite-art/SKILL.md](../skills/sprite-art/SKILL.md).
+
+## Độ bền và phiên bản
+
+- Hàng đợi ảnh lưu trong SQLite `artwork_jobs`; API và worker vẫn là hai tiến trình riêng.
+- Chạy một tác vụ ảnh mỗi lần; lượt gọi ảnh dùng chung semaphore Codex của worker. Đóng dashboard không dừng công việc.
+- Mỗi yêu cầu có idempotency key. Gửi lại cùng key/nội dung trả cùng job; đổi nội dung cùng key bị từ chối.
+- Ảnh gốc được ghi xong bằng rename trước khi xử lý. Khởi động lại sau bước này tái sử dụng ảnh, không gọi model thêm.
+- Nếu bị ngắt lúc đang gọi model và chưa có file, job chuyển lỗi để người dùng chủ động thử lại: gateway có thể đã dùng quota. Không gửi lại mù hoặc chuyển provider.
+- PNG cuối lưu theo SHA-256 trong `data/library/images`. Metadata kiểm checksum, kích thước và alpha; bản nháp chưa được phép vào tập phim đã duyệt.
+- Công bố version mới và kết quả job trong cùng giao dịch SQLite. Sửa cảnh hủy duyệt video phụ thuộc; các cảnh khác giữ cache.
+- `/api/artwork/jobs/{id}/provenance` cung cấp prompt, nguồn, model yêu cầu, kích thước gốc/cuối và bản sprite-gen. File này không chứa key.
+
+## Phạm vi chuyển động
+
+Đợt này hỗ trợ PNG cho background/đạo cụ và sprite toàn thân theo từng tư thế, điểm gắn bàn chân, bóng tiếp xúc và chuyển động thở nhẹ. Các tư thế `wave`, `walk`, `sit` là **ảnh tư thế**, chưa phải chu kỳ chuyển động. Rig SVG cũ vẫn dùng các preset chuyển động như trước.
+
+Chưa tích hợp atlas nhiều frame, video Grok/Higgsfield, RIFE hoặc lip sync. Những demo upstream dùng các thành phần đó không đại diện cho phạm vi hiện tại. Không yêu cầu thêm tài khoản/model để dùng các chức năng vừa tích hợp.
+
+## Kiểm thử
+
+```powershell
+npm test
+npm run typecheck
+npm run build
+
+# Dùng ảnh mẫu đã có trong repo; không gọi AI, render clip 10 giây riêng
+.\.venv\Scripts\python.exe scripts/verify_artwork.py
+
+# Xếp hai ảnh mẫu chưa duyệt vào thư viện thật
+.\.venv\Scripts\python.exe scripts/verify_artwork.py --publish
+
+# Chỉ khi muốn dùng quota tạo ảnh thử lần đầu
+.\.venv\Scripts\python.exe scripts/verify_artwork.py --live
+.\.venv\Scripts\python.exe scripts/verify_artwork_reference.py --live
+```
+
+Probe giữ kết quả trong `.runtime/artwork-validation`; chạy lại tái sử dụng job đã xong. Lệnh reference dùng ảnh đứng nghỉ làm tham chiếu để tạo tư thế vẫy tay. Job lỗi không tự gửi lại; `--retry` là lựa chọn gửi lại rõ ràng. Clip kiểm thử có âm thanh im lặng, 300 frame/30 fps, H.264/AAC 1080×1920; AAC có thể thêm khoảng đệm nhỏ vào thời lượng container.
+
+Các ảnh Bình đứng nghỉ/vẫy tay trong `output/imagegen` là ví dụ **chưa duyệt mỹ thuật**. Kiểm thử kỹ thuật không tự duyệt thư viện hoặc thay hình trong các tập cũ.
+
+Nguồn upstream: [repo](https://github.com/aldegad/sprite-gen), [hướng dẫn công cụ](https://github.com/aldegad/sprite-gen/blob/594923f5a704735f58bd7d4e7877a57fcd6bff4f/SKILL.md), [Apache-2.0](https://github.com/aldegad/sprite-gen/blob/594923f5a704735f58bd7d4e7877a57fcd6bff4f/LICENSE).

@@ -1,11 +1,12 @@
 import asyncio
 import time
 import uuid
-from .assets import catalog, store_character, store_part, validate_character
+from .assets import catalog, store_character, store_part, validate_character, validate_image
 from .db import Conflict
 from .media import atomic_json, probe, scene_timing, validate_media
 from .models import (
     ArtPlan,
+    AssetPart,
     CharacterDefinition,
     EpisodeSpec,
     ProductionPlan,
@@ -68,6 +69,8 @@ class Pipeline:
         elif action == "approve_assets":
             if ep.status != Status.ASSET_REVIEW:
                 raise ValueError("Tập phim không đang chờ duyệt tài nguyên")
+            if not ep.script_approved:
+                raise ValueError("Cần duyệt kịch bản trước khi duyệt tài nguyên")
             self.resolve_assets(ep, approved=True)
             ep.assets_approved, ep.status = True, Status.RUNNING
         elif action == "approve_video":
@@ -103,7 +106,9 @@ class Pipeline:
         scene = next((s for s in ep.script.scenes if s.id == scene_id), None)
         if not scene:
             raise KeyError(scene_id)
-        fields = edit.model_dump(exclude_none=True)
+        fields = edit.model_dump(exclude_none=True, exclude={"actor_index"})
+        if "sprite" in edit.model_fields_set:
+            fields["sprite"] = edit.sprite.model_dump() if edit.sprite else None
         if not fields:
             return ep
         for key in ("narration", "visual"):
@@ -118,18 +123,43 @@ class Pipeline:
             ep.checkpoint, ep.status = "draft", Status.DRAFT
             # Creative stage keeps the edited script and reuses unchanged per-cue audio from cache.
         else:
-            if not ep.art or not ep.production:
+            if not ep.art:
                 raise ValueError("Chưa có storyboard để chỉnh diễn xuất")
+            if not ep.script_approved:
+                raise ValueError("Cần duyệt kịch bản trước khi chỉnh hình ảnh / diễn xuất")
             art_scene = next(s for s in ep.art.scenes if s.id == scene_id)
-            for actor in art_scene.actors:
+            if "background" in fields:
+                from .models import PartRef
+
+                art_scene.background = PartRef.model_validate(fields["background"])
+            if edit.actor_index >= len(art_scene.actors):
+                raise ValueError("Không tìm thấy diễn viên trong cảnh")
+            for actor in [art_scene.actors[edit.actor_index]]:
                 if "expression" in fields:
                     actor.expression = fields["expression"]
                 if "motion" in fields:
                     actor.motion = fields["motion"]
-            prod = next(s for s in ep.production.scenes if s.id == scene_id)
-            if "camera" in fields:
-                prod.camera = fields["camera"]
-            ep.checkpoint, ep.status = "production_ready", Status.DRAFT
+                if "sprite" in fields:
+                    from .models import PartRef
+
+                    actor.sprite = PartRef.model_validate(fields["sprite"]) if fields["sprite"] else None
+                if actor.sprite:
+                    sprite = AssetPart.model_validate(
+                        self.db.get("parts", actor.sprite.id, actor.sprite.version)
+                    )
+                    if "motion" not in fields and sprite.sprite:
+                        actor.motion = sprite.sprite.motion
+                    if "expression" not in fields and sprite.sprite:
+                        actor.expression = sprite.sprite.expression
+            if ep.production and "camera" in fields:
+                next(s for s in ep.production.scenes if s.id == scene_id).camera = fields["camera"]
+            self.resolve_assets(ep, approved=False)
+            ep.checkpoint = "production_ready" if ep.production else "art_ready"
+            try:
+                self.resolve_assets(ep, approved=True)
+                ep.assets_approved, ep.status = True, Status.DRAFT
+            except ValueError:
+                ep.assets_approved, ep.status = False, Status.ASSET_REVIEW
         self.db.save_episode(ep, expected_revision=expected_revision)
         self.db.event("scene.edited", {"scene": scene_id, "revision": ep.revision}, ep.id)
         return ep
@@ -149,6 +179,10 @@ class Pipeline:
             if approved and not p["approved"]:
                 raise ValueError(f"Chưa duyệt tài nguyên {ref.id}@{ref.version}")
             parts[(ref.id, ref.version)] = p
+            model = AssetPart.model_validate(p)
+            if model.image:
+                validate_image(self.db, model)
+            return model
 
         for scene in ep.art.scenes:
             part(scene.background, "background")
@@ -162,6 +196,18 @@ class Pipeline:
                 if approved and not c.approved:
                     raise ValueError(f"Chưa duyệt nhân vật {c.name}")
                 chars[(c.id, c.version)] = c
+                if actor.sprite:
+                    sprite = part(actor.sprite, "sprite")
+                    binding = sprite.sprite
+                    if (
+                        binding.character != actor.character
+                        or binding.expression != actor.expression
+                        or binding.motion != actor.motion
+                    ):
+                        raise ValueError(
+                            "Sprite không khớp phiên bản nhân vật, biểu cảm hoặc tư thế của diễn viên"
+                        )
+                    continue
                 for kind in ("body", "hair", "outfit"):
                     part(getattr(c, kind), kind)
                 from .models import PartRef
@@ -264,6 +310,8 @@ class Pipeline:
             ep.checkpoint = "production_ready"
             ep.dirty_scenes = []
         elif job.stage == "render":
+            if not ep.script_approved or not ep.assets_approved:
+                raise ValueError("Thiếu duyệt kịch bản hoặc tài nguyên trước khi render")
             parts, characters = self.resolve_assets(ep, approved=True)
             scenes = []
             for visual, production in zip(ep.art.scenes, ep.production.scenes, strict=True):

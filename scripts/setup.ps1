@@ -4,6 +4,7 @@ param(
     [switch]$SkipModel,
     [switch]$SkipBrowser,
     [switch]$SkipBuild,
+    [switch]$SkipSpritegen,
     [switch]$Check
 )
 $ErrorActionPreference='Stop'
@@ -69,6 +70,7 @@ if($Runtime){$setupArguments+=@('--runtime',$Runtime)}
 if($SkipModel){$setupArguments+='--skip-model'}
 if($SkipBrowser){$setupArguments+='--skip-browser'}
 if($SkipBuild){$setupArguments+='--skip-build'}
+if($SkipSpritegen){$setupArguments+='--skip-spritegen'}
 if($Check){$setupArguments+='--check'}
 & $pythonExe @setupArguments
 if($LASTEXITCODE -ne 0){throw 'Setup failed. Resolve the reported error, then rerun the same command.'}

@@ -1,13 +1,24 @@
 import asyncio
+import base64
 import json
 import time
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from .assets import character_svg, seed, store_character, store_part
+from .assets import character_svg, seed, store_character, store_part, validate_image
+from .artwork import Artwork
 from .db import Conflict, Database
 from .media import Media
-from .models import Action, AssetPart, CharacterDefinition, CreateEpisode, SceneEdit, Series
+from .models import (
+    Action,
+    AssetPart,
+    ArtworkImport,
+    ArtworkRequest,
+    CharacterDefinition,
+    CreateEpisode,
+    SceneEdit,
+    Series,
+)
 from .pipeline import Pipeline
 from .runtime import CodexRuntime
 from .settings import settings
@@ -20,9 +31,11 @@ def create_app(config=None):
     seed(db)
     media = Media(cfg, db)
     pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), media)
+    artwork = Artwork(cfg, db, pipeline.runtime)
     app = FastAPI(title="AI Animation Studio", version="0.1.0")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     app.state.db, app.state.pipeline, app.state.config = db, pipeline, cfg
+    app.state.artwork = artwork
 
     @app.middleware("http")
     async def local_origin(request: Request, call_next):
@@ -128,6 +141,47 @@ def create_app(config=None):
             and (not q or q.casefold() in json.dumps([p["name"], p["tags"]], ensure_ascii=False).casefold())
         ]
 
+    @app.get("/api/artwork/status")
+    def artwork_status():
+        return artwork.status()
+
+    @app.get("/api/artwork/jobs")
+    def artwork_jobs():
+        return artwork.list()
+
+    @app.post("/api/artwork/jobs")
+    def create_artwork(value: ArtworkRequest):
+        return artwork.enqueue(value)
+
+    @app.post("/api/artwork/import")
+    def import_artwork(value: ArtworkImport):
+        try:
+            raw = base64.b64decode(value.image_base64, validate=True)
+        except ValueError as exc:
+            raise ValueError("Dữ liệu ảnh base64 không hợp lệ") from exc
+        request = ArtworkRequest.model_validate(value.model_dump(exclude={"image_base64"}))
+        return artwork.enqueue(request, imported=raw)
+
+    @app.post("/api/artwork/jobs/{id}/retry")
+    def retry_artwork(id: str):
+        return artwork.retry(id)
+
+    @app.get("/api/artwork/jobs/{id}/source")
+    def artwork_source(id: str):
+        artwork.get(id)
+        path = artwork.folder(id) / "original.png"
+        if not path.is_file():
+            raise HTTPException(404, "Chưa có ảnh gốc")
+        return FileResponse(path, media_type="image/png")
+
+    @app.get("/api/artwork/jobs/{id}/provenance")
+    def artwork_provenance(id: str):
+        artwork.get(id)
+        path = artwork.folder(id) / "provenance.json"
+        if not path.is_file():
+            raise HTTPException(404, "Chưa xử lý xong ảnh")
+        return FileResponse(path, media_type="application/json", filename="provenance.json")
+
     @app.post("/api/library/parts")
     def create_part(value: AssetPart):
         value.approved = False
@@ -136,8 +190,12 @@ def create_app(config=None):
 
     @app.get("/api/library/parts/{id}/{version}/preview")
     def part_preview(id: str, version: int):
+        part = AssetPart.model_validate(db.get("parts", id, version))
+        if part.image:
+            validate_image(db, part)
+            return FileResponse(cfg.data_dir / part.image.path, media_type="image/png")
         return Response(
-            db.get("parts", id, version)["svg"],
+            part.svg,
             media_type="image/svg+xml",
             headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"},
         )
@@ -145,6 +203,9 @@ def create_app(config=None):
     @app.post("/api/library/parts/{id}/{version}/approve")
     def approve_part(id: str, version: int):
         value = db.get("parts", id, version)
+        part = AssetPart.model_validate(value)
+        if part.image:
+            validate_image(db, part)
         value["approved"] = True
         db.put("parts", value, version)
         db.event("part.approved", {"id": id, "version": version})
@@ -253,7 +314,8 @@ def create_app(config=None):
     def file(name: str, download: bool = Query(default=False)):
         target = (cfg.data_dir / name).resolve()
         allowed = (cfg.data_dir / "artifacts").resolve()
-        if not target.is_relative_to(allowed) or not target.is_file():
+        images = (cfg.data_dir / "library/images").resolve()
+        if not (target.is_relative_to(allowed) or target.is_relative_to(images)) or not target.is_file():
             raise HTTPException(404, "Không tìm thấy file")
         return FileResponse(target, filename=target.name if download else None)
 

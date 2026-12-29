@@ -77,6 +77,7 @@ def main():
     parser.add_argument("--skip-model", action="store_true")
     parser.add_argument("--skip-browser", action="store_true")
     parser.add_argument("--skip-build", action="store_true")
+    parser.add_argument("--skip-spritegen", action="store_true")
     parser.add_argument(
         "--check", action="store_true", help="Check prerequisites only; do not install or change files"
     )
@@ -105,6 +106,8 @@ def main():
     run([*npm, "ci"], env)
     run([*npm, "run", "contracts"], env)
     configure_env(ROOT, args.runtime)
+    if not args.skip_spritegen:
+        run([venv_python, "scripts/setup_spritegen.py"], env)
     if not args.skip_browser:
         run([*npm, "run", "renderer:browser"], env)
     if not args.skip_model:

@@ -34,18 +34,51 @@ class PartRef(Model):
     version: int = Field(default=1, ge=1)
 
 
+Motion = Literal["idle", "nod", "wave", "point", "walk", "sit"]
+Expression = Literal["neutral", "happy", "sad", "angry", "surprised", "thinking"]
+
+
+class RasterImage(Model):
+    path: str = Field(pattern=r"^library/images/[a-f0-9]{64}\.png$")
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    width: int = Field(ge=1, le=8192)
+    height: int = Field(ge=1, le=8192)
+
+
+class SpriteBinding(Model):
+    character: PartRef
+    expression: Expression = "neutral"
+    motion: Motion = "idle"
+
+
 class AssetPart(Model):
     id: str
     version: int = Field(default=1, ge=1)
     name: str
-    kind: Literal["body", "hair", "outfit", "expression", "background", "prop"]
+    kind: Literal["body", "hair", "outfit", "expression", "background", "prop", "sprite"]
     tags: list[str] = Field(default_factory=list)
     rig: str = "front-v1"
     viewbox: str = "0 0 1000 1000"
     anchor: tuple[float, float] = (500, 500)
     approved: bool = False
-    svg: str
+    svg: str = ""
+    image: RasterImage | None = None
+    sprite: SpriteBinding | None = None
     source: str = "Original SVG created for AI Animation Studio"
+
+    @model_validator(mode="after")
+    def artwork_format(self):
+        if self.image and any(not 0 <= coordinate <= 1000 for coordinate in self.anchor):
+            raise ValueError("Điểm gắn ảnh phải nằm trong khung chuẩn 0–1000")
+        if bool(self.svg) == bool(self.image):
+            raise ValueError("Tài nguyên phải chứa một SVG hoặc một ảnh PNG")
+        if self.image and self.kind not in {"background", "prop", "sprite"}:
+            raise ValueError("Ảnh PNG chỉ dùng cho bối cảnh, đạo cụ hoặc sprite")
+        if self.kind == "sprite" and (not self.image or not self.sprite):
+            raise ValueError("Sprite cần ảnh PNG và thông tin nhân vật/biểu cảm/tư thế")
+        if self.kind != "sprite" and self.sprite:
+            raise ValueError("Chỉ sprite được gắn thông tin tư thế")
+        return self
 
 
 class CharacterDefinition(Model):
@@ -58,10 +91,6 @@ class CharacterDefinition(Model):
     skin: str = "#f4c7ab"
     scale: float = Field(default=1, ge=0.5, le=1.5)
     approved: bool = False
-
-
-Motion = Literal["idle", "nod", "wave", "point", "walk", "sit"]
-Expression = Literal["neutral", "happy", "sad", "angry", "surprised", "thinking"]
 
 
 class ScriptScene(Model):
@@ -85,6 +114,7 @@ class Script(Model):
 
 class Actor(Model):
     character: PartRef
+    sprite: PartRef | None = None
     expression: Expression = "neutral"
     motion: Motion = "idle"
     x: float = Field(default=0.5, ge=0.18, le=0.82)
@@ -211,6 +241,43 @@ class SceneEdit(Model):
     expression: Expression | None = None
     motion: Motion | None = None
     camera: Literal["static", "push", "pan"] | None = None
+    background: PartRef | None = None
+    sprite: PartRef | None = None
+    actor_index: int = Field(default=0, ge=0, le=1)
+
+
+class ArtworkRequest(Model):
+    request_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
+    asset_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=150)
+    kind: Literal["background", "prop", "sprite"]
+    prompt: str = Field(min_length=10, max_length=6000)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    reference: PartRef | None = None
+    sprite: SpriteBinding | None = None
+    key_color: Literal["magenta", "green"] = "magenta"
+
+    @model_validator(mode="after")
+    def binding(self):
+        if (self.kind == "sprite") != bool(self.sprite):
+            raise ValueError("Chọn nhân vật, biểu cảm và tư thế khi tạo sprite")
+        return self
+
+
+class ArtworkImport(ArtworkRequest):
+    image_base64: str = Field(min_length=10, max_length=24_000_000)
+
+
+class ArtworkJob(Model):
+    id: str
+    request: ArtworkRequest
+    state: str
+    step: str
+    attempts: int
+    error: str | None
+    result: PartRef | None
+    created_at: float
+    updated_at: float
 
 
 class Contracts(Model):
@@ -220,3 +287,5 @@ class Contracts(Model):
     episode: EpisodeSpec
     job: Job
     artifact: Artifact
+    artwork_request: ArtworkRequest
+    artwork_job: ArtworkJob

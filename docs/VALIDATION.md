@@ -2,7 +2,7 @@
 
 Kết quả thu thập từ bài kiểm thử và file media thật trên máy này.
 
-- Pytest: 11 bài; 0 failures; 0 errors.
+- Pytest hiện tại: 22 bài; 0 failures; 0 errors.
 - Ruff, TypeScript và Next.js production build đã chạy thành công trong lượt triển khai.
 - Bốn vai trò Codex thật qua 9Router: Creative, Art, Production và Quality đều trả dữ liệu đúng schema.
 - TTS local: đã tạo 20 câu thử, chưa thay người dùng nghe duyệt.
@@ -21,3 +21,16 @@ Các video trên là ba biến thể của cùng một truyện mẫu, không ph
 Giọng đọc, bộ nhân vật và video cuối vẫn cần người dùng duyệt trong dashboard. Một bản nháp tập đầu đã được tạo qua giao diện.
 
 Mã nguồn và hướng dẫn vận hành: ../README.md. Báo cáo JSON chi tiết: ../.runtime/validation.json.
+
+## Tích hợp sprite-gen
+
+- Cài sprite-gen 4.8.0 từ archive ghim commit/SHA-256 vào môi trường riêng; `pip check` thành công.
+- Hai luồng ảnh thật qua 9Router đã chạy thành công: tạo ảnh Bình đứng nghỉ và tạo tư thế vẫy tay từ PNG tham chiếu. Không dùng OpenAI API key riêng.
+- CLI sprite-gen thật tách nền, xuất PNG RGBA 1000×1000 có điểm gắn bàn chân; ảnh gốc, prompt và metadata được giữ lại.
+- Clip `spritegen-preview`: video 300 frame, 1080×1920, 30 fps, H.264/yuv420p, AAC 48 kHz. Video stream 10.000s; container 10.121s do đệm audio. Có thumbnail và timeline; âm thanh kiểm thử im lặng.
+- Chạy lại probe dùng ảnh/cảnh đã lưu; worker thật xử lý ba mẫu nhập trong thư viện. Các mẫu vẫn chưa duyệt và không thay tài nguyên trong tập phim cũ.
+- Năm bài kiểm thử mới kiểm idempotency, version/approval, phục hồi không gọi model lại khi có ảnh, từ chối ảnh/đường dẫn sai và hợp đồng JSON ảnh tham chiếu của 9Router.
+- Ruff, TypeScript và Next.js production build thành công. Đã kiểm tra dashboard thật: công cụ báo đã cài, hiển thị ba mẫu chờ duyệt và danh sách ảnh tham chiếu theo phiên bản nhân vật.
+- Chưa nghiệm thu mỹ thuật; chưa triển khai atlas nhiều frame hoặc video model. Các bài CI từ xa chưa được xác nhận trong lượt này.
+
+Lệnh và giới hạn tính năng: [SPRITE_ART.md](SPRITE_ART.md).
