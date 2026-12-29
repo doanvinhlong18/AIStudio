@@ -1,0 +1,67 @@
+{
+  "original_size": [
+    1199,
+    1312
+  ],
+  "request": {
+    "request_key": "neutral-cast-v1-male-03",
+    "asset_id": "male-03-neutral",
+    "name": "Nam 03 — đứng nghỉ",
+    "kind": "sprite",
+    "prompt": "A distinct young adult Vietnamese MALE character. Short softly wavy deep-brown hair, slightly round cheeks, clean shaven, warm medium skin, a gently broad and sturdy build with ordinary proportions. Unbuttoned warm ochre-beige overshirt over a plain off-white T-shirt, muted forest-green straight trousers, cream canvas sneakers. Clearly masculine, different face and silhouette from the female reference. Relaxed standing pose, arms down naturally, both hands visible, small friendly neutral smile. Approximately three heads tall. Match only the reference's fine warm brown linework, hand-painted shading, soft material rendering, cream sticker outline and polished illustration finish. Do not give him a job, a badge or a uniform. One full-body figure only, no props or text, generous clear margin, pure flat magenta background with no floor or cast shadow.",
+    "tags": [
+      "sticker",
+      "cream-outline",
+      "unnamed",
+      "male",
+      "neutral-cast-v1"
+    ],
+    "reference": {
+      "id": "binh-sticker-idle",
+      "version": 2
+    },
+    "sprite": null,
+    "new_character": {
+      "id": "male-03",
+      "name": "Nam 03"
+    },
+    "key_color": "magenta"
+  },
+  "model": "cx/gpt-image-2",
+  "style": "Hoạt hình minh họa 2D dạng sticker, viền kem rõ, nét vẽ tay tinh gọn, gương mặt biểu cảm, tỷ lệ chibi khoảng 3 đầu, màu hồng đất/nâu gỗ/xanh sage, đổ sắc độ ấm nhẹ. Nhân vật PNG trong suốt từ ảnh mẫu đã duyệt; bối cảnh vẽ có chiều sâu, phối cảnh nhất quán và ánh sáng một hướng.",
+  "imported": false,
+  "image": {
+    "path": "library/images/ed68521d811bf49b5aa0d788a45779d68ac8a8d70d5d96cfa65afed6f67f2b64.png",
+    "sha256": "ed68521d811bf49b5aa0d788a45779d68ac8a8d70d5d96cfa65afed6f67f2b64",
+    "width": 1000,
+    "height": 1000
+  },
+  "seconds": 40.55,
+  "approved": false,
+  "spritegen": {
+    "repository": "https://github.com/aldegad/sprite-gen",
+    "revision": "594923f5a704735f58bd7d4e7877a57fcd6bff4f",
+    "version": "4.8.0",
+    "url": "https://codeload.github.com/aldegad/sprite-gen/zip/594923f5a704735f58bd7d4e7877a57fcd6bff4f",
+    "sha256": "f8fd41c5322d428820f9ba8f0c3a27d0c43ffc875c3b5a7ed3d8a4842c3840de",
+    "license": "Apache-2.0"
+  },
+  "character": {
+    "id": "male-03",
+    "version": 1,
+    "name": "Nam 03",
+    "render_mode": "sprite",
+    "base_sprite": {
+      "id": "male-03-neutral",
+      "version": 1
+    },
+    "body": null,
+    "hair": null,
+    "outfit": null,
+    "skin": "#f4c7ab",
+    "scale": 1.0,
+    "approved": false
+  },
+  "gender_design": "male",
+  "identity": null
+}

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import uuid
 
 from PIL import Image
 
@@ -14,6 +15,113 @@ LEGACY_PART_KINDS = {"body", "hair", "outfit", "expression"}
 
 def seed_sticker_library(db):
     adopt_sticker_cast(db, fresh=True)
+    install_neutral_cast(db)
+
+
+def install_neutral_cast(db):
+    """Install the saved five-design pack once; preserve approvals of existing designs."""
+    from .assets import validate_image
+
+    folder = ROOT / "output/imagegen/cast-neutral-v1"
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        return {"installed": False, "reason": "pack-not-exported"}
+    previous = db.capability("neutral_cast_v1")
+    if previous:
+        return previous
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest["id"] != "neutral-cast-v1" or len(manifest["characters"]) != 5:
+        raise ValueError("Bộ nhân vật cần đúng năm mẫu")
+    if sorted(e["gender_design"] for e in manifest["characters"]) != [
+        "female",
+        "female",
+        "male",
+        "male",
+        "male",
+    ]:
+        raise ValueError("Bộ nhân vật cần ba nam và hai nữ")
+    prepared = []
+    for entry in manifest["characters"]:
+        if entry["file"] != entry["id"] + ".png" or not (folder / entry["file"]).resolve().is_relative_to(
+            folder.resolve()
+        ):
+            raise ValueError("Đường dẫn ảnh bộ nhân vật không hợp lệ")
+        content = (folder / entry["file"]).read_bytes()
+        sha = hashlib.sha256(content).hexdigest()
+        if sha != entry["sha256"]:
+            raise ValueError("Checksum bộ nhân vật không đúng")
+        target = db.path.parent / "library/images" / f"{sha}.png"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.is_file():
+            partial = target.with_suffix(f".{uuid.uuid4().hex}.partial")
+            partial.write_bytes(content)
+            partial.replace(target)
+        part = AssetPart(
+            id=entry["asset_id"],
+            name=entry["name"] + " — đứng nghỉ",
+            kind="sprite",
+            image=RasterImage(
+                path=f"library/images/{sha}.png", sha256=sha, width=entry["width"], height=entry["height"]
+            ),
+            sprite=SpriteBinding(character=PartRef(id=entry["id"])),
+            tags=entry["tags"],
+            anchor=(500, 950),
+            source=f"Original studio design, neutral-cast-v1/{entry['id']}.metadata.json; not assigned an identity",
+        )
+        char = CharacterDefinition(
+            id=entry["id"], name=entry["name"], render_mode="sprite", base_sprite=PartRef(id=part.id)
+        )
+        validate_image(db, part, check_character=False)
+        prepared.append((char, part))
+    with db.connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        previous = c.execute("SELECT body FROM capabilities WHERE name='neutral_cast_v1'").fetchone()
+        if previous:
+            return json.loads(previous[0])
+        for char, part in prepared:
+            old = c.execute(
+                "SELECT body FROM documents WHERE collection='characters' AND id=? ORDER BY version DESC LIMIT 1",
+                (char.id,),
+            ).fetchone()
+            if old:
+                existing = CharacterDefinition.model_validate_json(old[0])
+                base = (
+                    c.execute(
+                        "SELECT body FROM documents WHERE collection='parts' AND id=? AND version=?",
+                        (existing.base_sprite.id, existing.base_sprite.version),
+                    ).fetchone()
+                    if existing.base_sprite
+                    else None
+                )
+                if (
+                    existing.render_mode != "sprite"
+                    or not base
+                    or json.loads(base[0]).get("image", {}).get("sha256") != part.image.sha256
+                ):
+                    raise ValueError(f"ID {char.id} đã được dùng cho mẫu khác; không ghi đè")
+                continue
+            if c.execute("SELECT 1 FROM documents WHERE collection='parts' AND id=?", (part.id,)).fetchone():
+                raise ValueError(f"ID tài nguyên {part.id} đã tồn tại")
+            c.execute(
+                "INSERT INTO documents VALUES('characters',?,?,?)",
+                (char.id, char.version, char.model_dump_json()),
+            )
+            c.execute(
+                "INSERT INTO documents VALUES('parts',?,?,?)", (part.id, part.version, part.model_dump_json())
+            )
+        record = {"id": "neutral-cast-v1", "characters": [char.id for char, _ in prepared]}
+        c.execute("INSERT INTO capabilities VALUES('neutral_cast_v1',?)", (json.dumps(record),))
+        row = c.execute("SELECT body FROM capabilities WHERE name='seed_manifest'").fetchone()
+        seed_manifest = json.loads(row[0]) if row else {"parts": [], "characters": []}
+        seed_manifest["parts"] = list(
+            dict.fromkeys(seed_manifest["parts"] + [part.id for _, part in prepared])
+        )
+        seed_manifest["characters"] = list(dict.fromkeys(seed_manifest["characters"] + record["characters"]))
+        c.execute(
+            "INSERT OR REPLACE INTO capabilities VALUES('seed_manifest',?)", (json.dumps(seed_manifest),)
+        )
+    db.event("library.cast-pack", record)
+    return record
 
 
 def adopt_sticker_cast(db, fresh=False):

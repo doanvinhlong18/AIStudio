@@ -1,0 +1,26 @@
+{
+  "pack": "neutral-cast-v1",
+  "description": "Five unnamed character designs: three male, two female. No biography, profession or story role.",
+  "characters": [
+    {
+      "id": "male-01", "label": "Nam 01", "gender": "male",
+      "brief": "A distinct young adult Vietnamese MALE character. Short slightly tousled black hair, open oval face, dark eyes, clean shaven, slim average build. Muted sage green crew-neck sweatshirt with neatly ribbed cuffs, straight cream trousers, simple cream sneakers with a small brown sole. His clothes are plain, no logos. Arms relaxed at his sides, both hands visible, soft neutral smile, standing naturally, entire body visible. Masculine facial design and a different face from the female reference. Around three heads tall. No glasses, no bag, no accessories, no handheld objects. Match only the reference's hand-painted warm cartoon technique, fine dark linework, cream sticker outline and restrained soft shading. One new person only. No text. Perfectly flat pure magenta background with no floor or shadow. Keep generous clear margin around the silhouette."
+    },
+    {
+      "id": "male-02", "label": "Nam 02", "gender": "male",
+      "brief": "A distinct young adult Vietnamese MALE character. Neat chestnut-brown side-parted short hair, a slightly narrow face, dark eyes behind simple thin round dark-brown glasses, clean shaven, average build. Muted dusty blue short-sleeved button-up shirt, lightly tucked into warm tan straight trousers, simple dark cocoa slip-on shoes. No necktie, no uniform, no logos. Arms resting naturally at his sides, both hands visible, calm friendly neutral expression. Masculine face distinct from the reference and from a black-haired green-sweatshirt design. Approximately three heads tall. Preserve the reference's refined warm hand-painted cartoon style, confident fine dark linework, thick cream sticker outline and soft shading. One full-body person, generous margins, flat pure magenta background, no floor, no ground shadow, no props, no lettering."
+    },
+    {
+      "id": "male-03", "label": "Nam 03", "gender": "male",
+      "brief": "A distinct young adult Vietnamese MALE character. Short softly wavy deep-brown hair, slightly round cheeks, clean shaven, warm medium skin, a gently broad and sturdy build with ordinary proportions. Unbuttoned warm ochre-beige overshirt over a plain off-white T-shirt, muted forest-green straight trousers, cream canvas sneakers. Clearly masculine, different face and silhouette from the female reference. Relaxed standing pose, arms down naturally, both hands visible, small friendly neutral smile. Approximately three heads tall. Match only the reference's fine warm brown linework, hand-painted shading, soft material rendering, cream sticker outline and polished illustration finish. Do not give him a job, a badge or a uniform. One full-body figure only, no props or text, generous clear margin, pure flat magenta background with no floor or cast shadow."
+    },
+    {
+      "id": "female-01", "label": "Nữ 01", "gender": "female",
+      "brief": "A NEW distinct young adult Vietnamese FEMALE character. Straight black shoulder-length bob with a neat side part, no bun and no ponytail, gently rounded face, dark eyes, soft neutral smile. Muted sage cardigan open over a plain cream blouse, dark warm-brown relaxed straight trousers, simple cream sneakers. Arms relaxed at her sides, both hands visible. Use a new face and completely different hairstyle and clothes from the reference woman. Around three heads tall. Preserve only the shared warm hand-painted cartoon illustration technique, cream sticker silhouette, fine dark linework, soft warm shading and restrained palette. No biography, occupation, bag, jewelry, logo or handheld prop. One full-body woman with head and shoes fully visible, generous margin, perfectly flat magenta background, no floor, no ground shadow, no lettering."
+    },
+    {
+      "id": "female-02", "label": "Nữ 02", "gender": "female",
+      "brief": "A NEW distinct young adult Vietnamese FEMALE character. Warm chestnut hair tied in a loose LOW ponytail at the nape with a few soft face-framing strands, no high bun, a softly tapered face, dark eyes, light warm skin. Plain ivory short-sleeved blouse with a small rounded neckline, muted terracotta ankle-length A-line skirt, dark brown flat shoes. Gentle neutral smile, relaxed standing pose, arms at her sides and both hands visible. Make her face, hair and outfit different from the reference woman. Approximately three heads tall, matching the reference's sophisticated warm hand-painted cartoon style, cream sticker outline, fine brown contours and subtle warm fabric shading. No bag, flowers, jewelry, story symbols or props. One full-body person, silhouette completely visible with generous margin, perfectly flat pure magenta background, no floor or shadow, no text."
+    }
+  ]
+}

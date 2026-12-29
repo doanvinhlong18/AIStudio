@@ -266,6 +266,11 @@ class SceneEdit(Model):
     actor_index: int = Field(default=0, ge=0, le=1)
 
 
+class NewCharacter(Model):
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=150)
+
+
 class ArtworkRequest(Model):
     request_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
     asset_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
@@ -275,12 +280,16 @@ class ArtworkRequest(Model):
     tags: list[str] = Field(default_factory=list, max_length=20)
     reference: PartRef | None = None
     sprite: SpriteBinding | None = None
+    new_character: NewCharacter | None = None
     key_color: Literal["magenta", "green"] = "magenta"
 
     @model_validator(mode="after")
     def binding(self):
-        if (self.kind == "sprite") != bool(self.sprite):
-            raise ValueError("Chọn nhân vật, biểu cảm và tư thế khi tạo sprite")
+        if self.kind == "sprite":
+            if bool(self.sprite) == bool(self.new_character):
+                raise ValueError("Chọn một nhân vật hiện có hoặc tạo nhân vật mới")
+        elif self.sprite or self.new_character:
+            raise ValueError("Chỉ ảnh sprite được gắn nhân vật")
         return self
 
 

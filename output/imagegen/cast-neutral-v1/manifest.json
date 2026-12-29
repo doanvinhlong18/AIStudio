@@ -1,0 +1,91 @@
+{
+  "id": "neutral-cast-v1",
+  "approved": false,
+  "characters": [
+    {
+      "id": "male-01",
+      "name": "Nam 01",
+      "gender_design": "male",
+      "asset_id": "male-01-neutral",
+      "file": "male-01.png",
+      "sha256": "fcc60ac3ce031eadc5eca8ab523fed11f47360933238d657f3377ab836c2bb24",
+      "width": 1000,
+      "height": 1000,
+      "tags": [
+        "sticker",
+        "cream-outline",
+        "unnamed",
+        "male",
+        "neutral-cast-v1"
+      ]
+    },
+    {
+      "id": "male-02",
+      "name": "Nam 02",
+      "gender_design": "male",
+      "asset_id": "male-02-neutral",
+      "file": "male-02.png",
+      "sha256": "757517f256327d0a3f268daad4ec92c2e6422d255fc666ac4d02d74102cb7567",
+      "width": 1000,
+      "height": 1000,
+      "tags": [
+        "sticker",
+        "cream-outline",
+        "unnamed",
+        "male",
+        "neutral-cast-v1"
+      ]
+    },
+    {
+      "id": "male-03",
+      "name": "Nam 03",
+      "gender_design": "male",
+      "asset_id": "male-03-neutral",
+      "file": "male-03.png",
+      "sha256": "ed68521d811bf49b5aa0d788a45779d68ac8a8d70d5d96cfa65afed6f67f2b64",
+      "width": 1000,
+      "height": 1000,
+      "tags": [
+        "sticker",
+        "cream-outline",
+        "unnamed",
+        "male",
+        "neutral-cast-v1"
+      ]
+    },
+    {
+      "id": "female-01",
+      "name": "Nữ 01",
+      "gender_design": "female",
+      "asset_id": "female-01-neutral",
+      "file": "female-01.png",
+      "sha256": "e0ad214dc11daf09af7e0ff777804343837ba7148fd985905ae4b54390927e22",
+      "width": 1000,
+      "height": 1000,
+      "tags": [
+        "sticker",
+        "cream-outline",
+        "unnamed",
+        "female",
+        "neutral-cast-v1"
+      ]
+    },
+    {
+      "id": "female-02",
+      "name": "Nữ 02",
+      "gender_design": "female",
+      "asset_id": "female-02-neutral",
+      "file": "female-02.png",
+      "sha256": "39128a9a69f867f73f88963834eac59559416b3f14f73f7c16cb5797df6f0e0a",
+      "width": 1000,
+      "height": 1000,
+      "tags": [
+        "sticker",
+        "cream-outline",
+        "unnamed",
+        "female",
+        "neutral-cast-v1"
+      ]
+    }
+  ]
+}

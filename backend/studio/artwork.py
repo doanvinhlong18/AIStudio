@@ -13,7 +13,15 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .assets import digest, validate_image
 from .db import Conflict
 from .media import atomic_json
-from .models import AssetPart, ArtworkJob, PartRef, RasterImage
+from .models import (
+    AssetPart,
+    ArtworkJob,
+    ArtworkRequest,
+    CharacterDefinition,
+    PartRef,
+    RasterImage,
+    SpriteBinding,
+)
 from .process import run_process
 from .settings import ROOT
 
@@ -136,9 +144,24 @@ class Artwork:
             c.execute("BEGIN IMMEDIATE")
             old = c.execute("SELECT * FROM artwork_jobs WHERE id=?", (id,)).fetchone()
             if old:
-                if json.loads(old["payload"]) != payload:
+                old_payload = json.loads(old["payload"])
+                old_payload["request"] = ArtworkRequest.model_validate(old_payload["request"]).model_dump(
+                    mode="json"
+                )
+                if old_payload != payload:
                     raise Conflict("Mã yêu cầu đã dùng cho nội dung khác")
                 return self.view(old)
+            if request.new_character:
+                exists = c.execute(
+                    "SELECT 1 FROM documents WHERE collection='characters' AND id=?",
+                    (request.new_character.id,),
+                ).fetchone()
+                pending = c.execute(
+                    "SELECT 1 FROM artwork_jobs WHERE state IN ('queued','running') AND json_extract(payload,'$.request.new_character.id')=?",
+                    (request.new_character.id,),
+                ).fetchone()
+                if exists or pending:
+                    raise Conflict("ID nhân vật đã tồn tại hoặc đang được tạo; hãy chọn ID khác")
             if data:
                 write_atomic(self.folder(id) / "original.png", data)
             c.execute(
@@ -231,6 +254,8 @@ class Artwork:
         if request.sprite:
             char = self.db.get("characters", request.sprite.character.id, request.sprite.character.version)
             common += f"Character {char['name']}. Draw one full-body still pose: {request.sprite.motion}; expression: {request.sprite.expression}. Preserve the reference's face, outfit, hair and proportions when supplied. No sprite grid, no multiple figures.\n"
+        if request.new_character:
+            common += "Create a NEW distinct character design, one full-body relaxed standing pose, neutral friendly expression. The attached person is a STYLE REFERENCE ONLY: match the illustration technique, cream outline, approximately three-head proportions, scale, warm shading and line weight. Replace their gender presentation, face, hair and clothes according to the brief. Do NOT copy the reference person's identity or outfit. No biography, job, story role, lettering or handheld props.\n"
         return common + "Art brief:\n" + request.prompt
 
     async def generate(self, job, model, style):
@@ -385,14 +410,19 @@ class Artwork:
                 width=image.width,
                 height=image.height,
             ),
-            sprite=request.sprite,
+            sprite=request.sprite
+            or (
+                SpriteBinding(character=PartRef(id=request.new_character.id))
+                if request.new_character
+                else None
+            ),
             tags=request.tags,
             anchor=(500, 950),
             source=f"Artwork job {job.id}; {'imported image' if payload['input_sha256'] else '9Router ' + payload['model']}; sprite-gen 4.8.0 local cutout"
             if request.kind != "background"
             else f"Artwork job {job.id}; imported/9Router background",
         )
-        validate_image(self.db, part)
+        validate_image(self.db, part, check_character=request.new_character is None)
         metadata = {
             "original_size": original_size,
             "request": request.model_dump(mode="json"),
@@ -416,6 +446,13 @@ class Artwork:
             ).fetchone()
             if not lease:
                 raise Conflict("Artwork worker đã mất lease; bỏ kết quả chưa công bố")
+            if request.new_character:
+                exists = c.execute(
+                    "SELECT 1 FROM documents WHERE collection='characters' AND id=?",
+                    (request.new_character.id,),
+                ).fetchone()
+                if exists:
+                    raise Conflict("ID nhân vật đã được tạo trong khi xử lý; không ghi đè")
             old = c.execute(
                 "SELECT version,body FROM documents WHERE collection='parts' AND id=? ORDER BY version DESC LIMIT 1",
                 (part.id,),
@@ -423,6 +460,17 @@ class Artwork:
             if old and json.loads(old["body"])["kind"] != part.kind:
                 raise Conflict("ID đã dùng cho loại tài nguyên khác")
             part.version = old["version"] + 1 if old else 1
+            if request.new_character:
+                char = CharacterDefinition(
+                    id=request.new_character.id,
+                    name=request.new_character.name,
+                    render_mode="sprite",
+                    base_sprite=PartRef(id=part.id, version=part.version),
+                )
+                c.execute(
+                    "INSERT INTO documents VALUES('characters',?,?,?)",
+                    (char.id, char.version, char.model_dump_json()),
+                )
             c.execute(
                 "INSERT INTO documents VALUES('parts',?,?,?)", (part.id, part.version, part.model_dump_json())
             )

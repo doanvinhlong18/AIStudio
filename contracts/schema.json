@@ -310,6 +310,17 @@
           ],
           "default": null
         },
+        "new_character": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NewCharacter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "key_color": {
           "default": "magenta",
           "enum": [
@@ -329,6 +340,7 @@
         "tags",
         "reference",
         "sprite",
+        "new_character",
         "key_color"
       ],
       "title": "ArtworkRequest",
@@ -859,6 +871,28 @@
         "updated_at"
       ],
       "title": "Job",
+      "type": "object"
+    },
+    "NewCharacter": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "NewCharacter",
       "type": "object"
     },
     "PartRef": {

@@ -2,9 +2,17 @@
 
 Đã tích hợp `aldegad/sprite-gen` **4.8.0**, commit `594923f5a704735f58bd7d4e7877a57fcd6bff4f`, giấy phép Apache-2.0. Nguồn và SHA-256 archive nằm trong [manifest](../tools/spritegen-manifest.json). Studio dùng CLI để tách nền, chuẩn hóa ảnh và kiểm tra bản nháp; giữ Remotion để dựng video và Piper để đọc lời kể.
 
+## Năm mẫu nhân vật chưa đặt danh tính
+
+Bộ `output/imagegen/cast-neutral-v1` bổ sung **Nam 01, Nam 02, Nam 03, Nữ 01, Nữ 02**. Đây là nhãn thiết kế tạm, không có tên riêng, nghề nghiệp hoặc vai trò trong truyện. Mỗi mẫu có một tư thế đứng nghỉ, PNG nền trong suốt, ảnh gốc, mô tả và metadata nguồn. Nét vẽ lấy tham chiếu từ Bình; ngoại hình là thiết kế mới. Các mẫu mới đều chờ duyệt.
+
+Máy cài mới nhận bộ mẫu từ file đã lưu, không gọi AI. Để thêm vào workspace đã có, chạy `.venv\Scripts\python.exe scripts/create_neutral_cast.py --install`; công cụ không ghi đè thiết kế hay trạng thái duyệt đã tồn tại. `--queue` là thao tác tạo năm ảnh qua 9Router, có dùng hạn mức; `--export` lưu bộ ảnh và bảng xem chung sau khi worker hoàn tất. Yêu cầu được định danh cố định nên chạy lại không tạo thêm lượt gọi hoặc nhân vật trùng.
+
+API tạo nhân vật mới dùng `kind: sprite`, `new_character: {id, name}` và không truyền `sprite`. `reference` ở chế độ này chỉ tham chiếu phong cách. Worker tạo nhân vật và ảnh chuẩn trong cùng một giao dịch sau khi PNG đã được kiểm tra; kết quả chưa được tự duyệt. Các tư thế của nhân vật đã có tiếp tục dùng `sprite.character` và giữ ngoại hình theo ảnh chuẩn.
+
 ## Dàn nhân vật hiện tại
 
-Studio mới chỉ khởi tạo Bình dạng sticker PNG: ảnh chuẩn đứng nghỉ và ảnh vui/vẫy tay. Cả hai dùng nét vẽ minh họa, viền kem và bảng màu ấm; không ghép từ body/tóc/áo SVG. Máy mới vẫn cần duyệt bộ mẫu; máy đã duyệt giữ nguyên trạng thái duyệt khi chuyển đổi.
+Studio khởi tạo Bình dạng sticker PNG: ảnh chuẩn đứng nghỉ và ảnh vui/vẫy tay, cùng năm mẫu chưa đặt danh tính ở trên. Tất cả dùng nét vẽ minh họa, viền kem và bảng màu ấm; không ghép từ body/tóc/áo SVG. Máy mới vẫn cần duyệt bộ mẫu; máy đã duyệt giữ nguyên trạng thái duyệt khi chuyển đổi.
 
 Để chuyển một thư viện SVG cũ sang dàn mới, dừng studio rồi chạy `.venv\Scripts\python.exe scripts/adopt_sticker_cast.py` và khởi động lại. Lệnh tạo backup SQLite trong `data/runtime`, phát hành phiên bản Bình độc lập và lưu phong cách mới cho series. Các nhân vật SVG và chi tiết cơ thể/tóc/áo/biểu cảm được đưa ra khỏi thư viện đang dùng và catalog AI; chạy setup hoặc khởi động lại không đưa chúng trở lại. Phiên bản và video lịch sử được giữ để tham chiếu cũ không hỏng. Lệnh có thể chạy lại, không gọi AI hoặc tạo thêm version trùng.
 

@@ -1,0 +1,67 @@
+{
+  "original_size": [
+    1254,
+    1254
+  ],
+  "request": {
+    "request_key": "neutral-cast-v1-female-02",
+    "asset_id": "female-02-neutral",
+    "name": "Nữ 02 — đứng nghỉ",
+    "kind": "sprite",
+    "prompt": "A NEW distinct young adult Vietnamese FEMALE character. Warm chestnut hair tied in a loose LOW ponytail at the nape with a few soft face-framing strands, no high bun, a softly tapered face, dark eyes, light warm skin. Plain ivory short-sleeved blouse with a small rounded neckline, muted terracotta ankle-length A-line skirt, dark brown flat shoes. Gentle neutral smile, relaxed standing pose, arms at her sides and both hands visible. Make her face, hair and outfit different from the reference woman. Approximately three heads tall, matching the reference's sophisticated warm hand-painted cartoon style, cream sticker outline, fine brown contours and subtle warm fabric shading. No bag, flowers, jewelry, story symbols or props. One full-body person, silhouette completely visible with generous margin, perfectly flat pure magenta background, no floor or shadow, no text.",
+    "tags": [
+      "sticker",
+      "cream-outline",
+      "unnamed",
+      "female",
+      "neutral-cast-v1"
+    ],
+    "reference": {
+      "id": "binh-sticker-idle",
+      "version": 2
+    },
+    "sprite": null,
+    "new_character": {
+      "id": "female-02",
+      "name": "Nữ 02"
+    },
+    "key_color": "magenta"
+  },
+  "model": "cx/gpt-image-2",
+  "style": "Hoạt hình minh họa 2D dạng sticker, viền kem rõ, nét vẽ tay tinh gọn, gương mặt biểu cảm, tỷ lệ chibi khoảng 3 đầu, màu hồng đất/nâu gỗ/xanh sage, đổ sắc độ ấm nhẹ. Nhân vật PNG trong suốt từ ảnh mẫu đã duyệt; bối cảnh vẽ có chiều sâu, phối cảnh nhất quán và ánh sáng một hướng.",
+  "imported": false,
+  "image": {
+    "path": "library/images/39128a9a69f867f73f88963834eac59559416b3f14f73f7c16cb5797df6f0e0a.png",
+    "sha256": "39128a9a69f867f73f88963834eac59559416b3f14f73f7c16cb5797df6f0e0a",
+    "width": 1000,
+    "height": 1000
+  },
+  "seconds": 47.7,
+  "approved": false,
+  "spritegen": {
+    "repository": "https://github.com/aldegad/sprite-gen",
+    "revision": "594923f5a704735f58bd7d4e7877a57fcd6bff4f",
+    "version": "4.8.0",
+    "url": "https://codeload.github.com/aldegad/sprite-gen/zip/594923f5a704735f58bd7d4e7877a57fcd6bff4f",
+    "sha256": "f8fd41c5322d428820f9ba8f0c3a27d0c43ffc875c3b5a7ed3d8a4842c3840de",
+    "license": "Apache-2.0"
+  },
+  "character": {
+    "id": "female-02",
+    "version": 1,
+    "name": "Nữ 02",
+    "render_mode": "sprite",
+    "base_sprite": {
+      "id": "female-02-neutral",
+      "version": 1
+    },
+    "body": null,
+    "hair": null,
+    "outfit": null,
+    "skin": "#f4c7ab",
+    "scale": 1.0,
+    "approved": false
+  },
+  "gender_design": "female",
+  "identity": null
+}

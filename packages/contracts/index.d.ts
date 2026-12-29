@@ -483,8 +483,10 @@ export type Tags1 =
       string,
       string
     ];
-export type KeyColor = "magenta" | "green";
 export type Id10 = string;
+export type Name4 = string;
+export type KeyColor = "magenta" | "green";
+export type Id11 = string;
 export type State1 = string;
 export type Step = string;
 export type Attempts1 = number;
@@ -689,10 +691,15 @@ export interface ArtworkRequest {
   tags: Tags1;
   reference: PartRef | null;
   sprite: SpriteBinding | null;
+  new_character: NewCharacter | null;
   key_color: KeyColor;
 }
-export interface ArtworkJob {
+export interface NewCharacter {
   id: Id10;
+  name: Name4;
+}
+export interface ArtworkJob {
+  id: Id11;
   request: ArtworkRequest;
   state: State1;
   step: Step;

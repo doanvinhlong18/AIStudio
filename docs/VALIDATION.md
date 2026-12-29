@@ -2,7 +2,7 @@
 
 Kết quả thu thập từ bài kiểm thử và file media thật trên máy này.
 
-- Pytest hiện tại: 26 bài; 0 failures; 0 errors.
+- Pytest hiện tại: 28 bài; 0 failures; 0 errors.
 - Ruff, TypeScript và Next.js production build đã chạy thành công trong lượt triển khai.
 - Bốn vai trò Codex thật qua 9Router: Creative, Art, Production và Quality đều trả dữ liệu đúng schema.
 - TTS local: đã tạo 20 câu thử, chưa thay người dùng nghe duyệt.
@@ -42,3 +42,9 @@ Lệnh và giới hạn tính năng: [SPRITE_ART.md](SPRITE_ART.md).
 - Đối chiếu sau chuyển đổi: 3 snapshot tập phim và 15 file đầu ra giữ nguyên; có backup SQLite trước chuyển đổi.
 - Seed máy mới chỉ có Bình PNG và nền phòng vẽ; khởi động lại không tạo An hoặc các module nhân vật SVG. Các bài kiểm thử mới kiểm tra seed, chuyển đổi có thể chạy lại, chặn fallback và tự chọn ảnh tham chiếu chuẩn.
 - Bộ kiểm thử rig cũ dùng fixture lịch sử riêng, không khởi tạo thư viện đang sử dụng. Dữ liệu giọng, cấu hình người xem và quy tắc nội dung của series được giữ nguyên.
+
+## Bộ năm mẫu chưa đặt danh tính
+
+- Thêm Nam 01–03, Nữ 01–02, mỗi mẫu một ảnh chuẩn đứng nghỉ. Tham chiếu từ Bình chỉ để giữ phong cách; không gán danh tính hoặc vai trò.
+- Luồng mới tạo nhân vật và sprite trong cùng giao dịch, giữ trạng thái chờ duyệt; không cần nhân vật SVG tạm. Kiểm thử bao gồm công bố đầy đủ, chặn ID trùng, idempotency và phân biệt tạo nhân vật mới với thêm tư thế cho nhân vật cũ.
+- Bộ PNG có manifest/checksum, ảnh gốc, prompt và metadata để cài trên máy khác mà không tạo ảnh lại. Khởi tạo mới có sáu nhân vật PNG; cài lại bộ mẫu không thay trạng thái duyệt đã có.

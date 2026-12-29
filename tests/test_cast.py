@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -26,13 +27,17 @@ def test_fresh_studio_uses_only_independent_sticker_characters(config):
     app = create_app(config)
     client, db = TestClient(app), app.state.db
     characters = client.get("/api/characters").json()
-    assert len(characters) == 1 and characters[0]["id"] == "binh"
-    char = CharacterDefinition.model_validate(characters[0])
+    assert (Path(__file__).resolve().parents[1] / "output/imagegen/cast-neutral-v1/manifest.json").is_file()
+    expected_ids = {"binh", "male-01", "male-02", "male-03", "female-01", "female-02"}
+    assert {c["id"] for c in characters} == expected_ids
+    char = CharacterDefinition.model_validate(next(c for c in characters if c["id"] == "binh"))
     assert char.render_mode == "sprite" and not any((char.body, char.hair, char.outfit))
     validate_character(db, char)
     parts = client.get("/api/library/parts").json()
     assert {p["kind"] for p in parts} == {"sprite", "background"}
-    assert len(parts) == 3 and not any(p["approved"] for p in parts)
+    assert len(parts) == len(expected_ids) + 2 and not any(p["approved"] for p in parts)
+    assert sum("male" in p["tags"] for p in parts) == 3
+    assert sum("female" in p["tags"] for p in parts) == 2
     assert client.get("/api/characters/binh/1/preview").headers["content-type"] == "image/png"
     assert client.get("/api/series").json()["style"] == STICKER_STYLE
     before = db.list("characters", all_versions=True), db.list("parts", all_versions=True)

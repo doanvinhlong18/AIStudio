@@ -79,7 +79,7 @@ def store_part(db, part):
     db.put("parts", part, part.version)
 
 
-def validate_image(db, part):
+def validate_image(db, part, *, check_character=True):
     image = part.image
     root = (db.path.parent / "library/images").resolve()
     target = (db.path.parent / image.path).resolve()
@@ -98,7 +98,7 @@ def validate_image(db, part):
         ):
             raise ValueError("Sprite/đạo cụ cần nền trong suốt")
         value.load()
-    if part.sprite:
+    if part.sprite and check_character:
         db.get("characters", part.sprite.character.id, part.sprite.character.version)
 
 

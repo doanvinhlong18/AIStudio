@@ -11,6 +11,8 @@ The upstream sprite-gen CLI is pinned by `tools/spritegen-manifest.json`, instal
 
 Create an approved reference still for each character first. For subsequent poses, pass its exact version as `reference`. Generate one full-body pose per image with generous edge margin, flat magenta/green absent from the character, no cast shadow, no text. Tag the exact character version, expression and pose in `sprite`. The pose is a still; the renderer adds subtle breathing only. Do not describe it as a walk cycle or lip sync.
 
+For a new character, use `kind=sprite` with `new_character: {id,name}` and leave `sprite` null. An optional `reference` is a style reference in this mode; preserve the visual technique while designing a distinct face, hair and outfit. Publication creates the pending character and its base sprite in one transaction. Use neutral numbered labels when the user has not assigned identities; do not invent biographies, occupations or story roles. Generation for an existing character continues to use `sprite` and preserves identity.
+
 For backgrounds, preserve one perspective, a clear acting area, consistent lighting and separate foreground props. Never use a repeating tile to disguise broken room perspective. Choose scale and foot position by visual review.
 
 Imported and generated assets remain unapproved. Review the original, transparent result and alpha edges, then explicitly approve the asset in the dashboard. Never silently replace an episode's existing asset references. Scene edits invalidate dependent video approval. Reuse content-addressed PNGs and their exact part versions.
