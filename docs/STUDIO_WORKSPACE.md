@@ -35,7 +35,7 @@ Lần đầu kết nối Codex/9Router và cài dependency vẫn theo README. Nh
 
 ## API và kiểm thử
 
-Storyboard và kế hoạch dựng nhận schema riêng theo đúng các cảnh cần xử lý. Kết quả phải đủ cảnh, mỗi mã xuất hiện một lần; thứ tự được khôi phục theo mã, không đổi mã theo vị trí. Danh sách rỗng, thiếu/trùng cảnh hoặc mã lạ được yêu cầu AI sửa một lần trước khi chuyển sang cần xử lý. Thử lại bước này giữ kịch bản và audio đã duyệt.
+Storyboard và kế hoạch dựng nhận schema riêng theo đúng các cảnh cần xử lý. Kết quả phải đủ cảnh, mỗi mã xuất hiện một lần; thứ tự được khôi phục theo mã, không đổi mã theo vị trí. Nếu thiếu cảnh, studio lưu những cảnh đã hợp lệ vào SQLite rồi tự gọi AI bổ sung đúng các mã còn thiếu một lần. Lời kể, storyboard nguồn và thời lượng gửi cho lượt bù chỉ gồm các cảnh còn thiếu; các cảnh đã xong được cung cấp làm tham chiếu và không bị ghi đè. Cảnh sai dữ liệu hoặc trùng mã chưa xác định được cũng được yêu cầu tạo lại riêng. Chỉ công nhận kế hoạch hoàn chỉnh khi đã đủ tất cả cảnh. Nếu bổ sung chưa xong hoặc gặp lỗi mạng, Thử lại/khởi động lại worker tiếp tục từ phần đã lưu khi đầu vào không đổi. Sửa đầu vào tạo phần tiến độ mới; kịch bản và audio đã duyệt giữ nguyên.
 
 - `GET/POST /api/studio/requests`: đọc hội thoại hoặc lưu một yêu cầu; POST không gọi model trong tiến trình API.
 - `GET /api/character-identities`: tên hiện tại, tên gọi trước đây và revision theo mã nhân vật.

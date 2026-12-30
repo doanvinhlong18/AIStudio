@@ -420,9 +420,8 @@ class Pipeline:
                 source_script["scenes"] = [s for s in source_script["scenes"] if s["id"] in ep.dirty_scenes]
             expected_ids = [s["id"] for s in source_script["scenes"]]
             schema = plan_schema(ArtPlan, expected_ids)
-            generated = await self.runtime.run(
-                "art", {**context, "script": source_script, "expected_scene_ids": expected_ids}, schema, ep.id
-            )
+            art_context = {**context, "script": source_script, "expected_scene_ids": expected_ids}
+            generated = await self.runtime.run("art", art_context, schema, ep.id)
             generated = schema.model_validate(generated.model_dump())
             if [s.id for s in generated.scenes] != [s["id"] for s in source_script["scenes"]]:
                 raise ValueError("Art plan sai ID hoặc thứ tự cảnh")
@@ -439,7 +438,13 @@ class Pipeline:
                 ep.art.new_characters += generated.new_characters
             else:
                 ep.art = generated
-            self.resolve_assets(ep, approved=False)
+            try:
+                self.resolve_assets(ep, approved=False)
+            except (ValueError, KeyError):
+                # Schema-valid output still needs asset validation; never reuse a rejected complete plan.
+                if hasattr(self.runtime, "discard_plan"):
+                    self.runtime.discard_plan("art", art_context, schema, ep.id)
+                raise
             try:
                 self.resolve_assets(ep, approved=True)
                 ep.assets_approved = True
