@@ -52,7 +52,7 @@ Ví dụ render request:
 
 `kind=prop` và object_ids cụ thể cho yêu cầu sửa đạo cụ. Dùng reference đúng version để giữ chi tiết không đổi, ghi correction chỉ cho phần cần sửa. Không có reference capability thì dừng, không tự tạo lại toàn bộ. Engine do config hoặc `--engine codex-native` chọn rõ; không tự fallback.
 
-Render trả job dùng chung worker hiện có. Một request giống nhau trong cùng thiết kế/engine/model được dùng lại giữa các tập; request_key mới là chủ ý yêu cầu biến thể mới. Worker chỉ sinh khi chưa có raw image đã lưu. Không tự phát lại generation không rõ trạng thái quota.
+Render trả job dùng chung worker hiện có. Một request giống nhau trong cùng thiết kế/engine/model được dùng lại giữa các tập; request_key mới là chủ ý yêu cầu biến thể mới. Dashboard giữ request_key theo địa điểm và nội dung yêu cầu trong session trình duyệt, kể cả khi tải lại trang. Bấm lại **Tạo ảnh bối cảnh** dùng lại công việc; chọn **Tạo biến thể khác** rồi tạo ảnh mới khi muốn dùng thêm hạn mức. Worker chỉ sinh khi chưa có raw image đã lưu. Không tự phát lại generation không rõ trạng thái quota.
 
 Collect request:
 

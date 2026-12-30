@@ -38,6 +38,7 @@ jobs:
       - run: npm run contracts
       - run: node scripts/run_python.mjs -m ruff check backend scripts tests
       - run: npm test
+      - run: npm run test:web
       - run: node scripts/run_python.mjs scripts/audit_project_skills.py
       - run: node scripts/run_python.mjs scripts/verify_environments.py
       - run: npm run build

@@ -194,15 +194,19 @@ class Pipeline:
             if not ep.script_approved:
                 raise ValueError("Cần duyệt kịch bản trước khi chỉnh hình ảnh / diễn xuất")
             art_scene = next(s for s in ep.art.scenes if s.id == scene_id)
+            background_changed = False
             if "background" in fields:
-                art_scene.background = PartRef.model_validate(fields["background"])
+                background = PartRef.model_validate(fields["background"])
+                background_changed = background != art_scene.background
+                art_scene.background = background
+            layers_changed = "layers" in fields and (edit.layers or []) != art_scene.layers
             if "environment" in fields:
                 art_scene.environment = edit.environment
-            elif "background" in fields or "layers" in fields:
+            elif background_changed or layers_changed:
                 art_scene.environment = None
             if "layers" in fields:
                 art_scene.layers = edit.layers or []
-            elif "background" in fields:
+            elif background_changed:
                 art_scene.layers = []
             # Validate list-level invariants as well as each layer's model.
             ArtScene.model_validate(art_scene.model_dump())

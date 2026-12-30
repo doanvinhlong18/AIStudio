@@ -15,11 +15,11 @@ from studio.artwork import Artwork
 from studio.db import Conflict
 from studio.environment_models import (
     EnvironmentBrief, EnvironmentCollect, EnvironmentQA, EnvironmentRender,
-    EnvironmentApply, EnvironmentReview, EnvironmentSpecification, PhaseSubmission,
+    EnvironmentApply, EnvironmentReview, EnvironmentSpecification, PhaseSubmission, EnvironmentLayerStack,
 )
 from studio.environments import Environments, PHASES
 from studio.image_engines import CodexNativeImageEngine, RouterImageEngine
-from studio.models import ArtPlan, ArtScene, Actor, EnvironmentLayer, EpisodeSpec, PartRef, Script, ScriptScene
+from studio.models import ArtPlan, ArtScene, Actor, EnvironmentLayer, EpisodeSpec, PartRef, SceneEdit, Script, ScriptScene
 from studio.runtime import CodexRuntime
 from studio.settings import ROOT
 from studio.skills import skill_path
@@ -119,10 +119,13 @@ async def test_image_job_reuse_collect_quality_and_explicit_human_approval(confi
     with pytest.raises(ValueError, match="chưa hoàn tất"):
         service.collect(id, EnvironmentCollect(job_ids=[job.id], expected_version=0))
     part = await artwork.execute(job, "test-worker")
-    snapshot = service.collect(id, EnvironmentCollect(job_ids=[job.id], expected_version=0))
+    ref = PartRef(id=part.id, version=part.version)
+    foreground = EnvironmentLayer(id="foreground-fixture", role="foreground", asset=ref,
+                                  z_index=70, size=(100, 180), occlusion=True)
+    stack = EnvironmentLayerStack(camera_id="main", variant_id="day-dry", layers=[foreground])
+    snapshot = service.collect(id, EnvironmentCollect(job_ids=[job.id], expected_version=0, layer_stacks=[stack]))
     assert snapshot["version"] == 1 and len(calls) == 1
     assert service.collect(id, EnvironmentCollect(job_ids=[job.id], expected_version=1))["reused"]
-    ref = PartRef(id=part.id, version=part.version)
     continuity = copy.deepcopy(fixture["phases"]["visual-continuity"])
     continuity.update(visual_input_available=True, inspected_assets=[ref.model_dump()], checked_camera_ids=["main"], checked_object_ids=["door-01", "window-01", "wooden-table"])
     submit(service, id, "visual-continuity", continuity)
@@ -159,8 +162,24 @@ async def test_image_job_reuse_collect_quality_and_explicit_human_approval(confi
     updated = service.apply(id, EnvironmentApply(episode_id=episode.id, scene_id="s1", image_version=1,
         camera_id="main", variant_id="day-dry"), Pipeline(config, db, None, None))
     assert updated.art.scenes[0].environment == PartRef(id=id) and updated.art.scenes[0].background == ref
+    assert updated.art.scenes[0].layers == [foreground]
     assert not updated.video_approved and updated.revision == 2
-    scene = ArtScene(id="s1", background=ref, actors=[Actor(character=PartRef(id="an"))], environment=PartRef(id=id))
+    pipeline = Pipeline(config, db, None, None)
+    # Match the dashboard payload: it sends the unchanged background with actor controls.
+    updated = pipeline.edit_scene(episode.id, "s1", SceneEdit(background=ref, motion="wave", expression="happy", camera="static"))
+    assert updated.art.scenes[0].environment == PartRef(id=id)
+    assert updated.art.scenes[0].layers == [foreground]
+    service.validate_scene(updated.art.scenes[0])
+    updated = pipeline.edit_scene(episode.id, "s1", SceneEdit(background=ref, layers=[foreground]))
+    assert updated.art.scenes[0].environment == PartRef(id=id)
+    # Explicit layer changes detach the snapshot, even when the base background stays the same.
+    detached = pipeline.edit_scene(episode.id, "s1", SceneEdit(layers=[]))
+    assert detached.art.scenes[0].environment is None and not detached.art.scenes[0].layers
+    service.apply(id, EnvironmentApply(episode_id=episode.id, scene_id="s1", image_version=1,
+                                     camera_id="main", variant_id="day-dry"), pipeline)
+    changed = pipeline.edit_scene(episode.id, "s1", SceneEdit(background=PartRef(id="bg-room")))
+    assert changed.art.scenes[0].environment is None and not changed.art.scenes[0].layers
+    scene = ArtScene(id="s1", background=ref, actors=[Actor(character=PartRef(id="an"))], environment=PartRef(id=id), layers=[foreground])
     service.validate_scene(scene)
     scene.background = PartRef(id="bg-room")
     with pytest.raises(ValueError, match="khớp snapshot"):
@@ -238,6 +257,28 @@ async def test_router_probe_checks_real_model_discovery_and_native_auth(config, 
     assert len(requests) == 2
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=1, stdout="", stderr="Not logged in"))
     assert not (await CodexNativeImageEngine(config).probe())["available"]
+
+
+@pytest.mark.parametrize("metadata,supported", [
+    ({"capabilities": ["text2img", "edit", "multiImage"]}, True),
+    ({"data": {"capabilities": ["text2img", "edit"]}}, True),
+    ({"capabilities": ["text2img"]}, False),
+    ({"capabilities": {"edit": False, "image": True}}, True),
+    ({"capabilities": [None, {"edit": True}]}, False),
+])
+@pytest.mark.asyncio
+async def test_router_reference_capabilities(config, metadata, supported):
+    config.router_key = "synthetic-test-key"
+
+    def transport(request):
+        if request.url.path.endswith("/models/image"):
+            return httpx.Response(200, json={"data": [{"id": config.image_model}]})
+        return httpx.Response(200, json=metadata)
+
+    engine = RouterImageEngine(config, lambda **kwargs: httpx.AsyncClient(**kwargs, transport=httpx.MockTransport(transport)))
+    result = await engine.probe()
+    assert result["available"] and result["reference_supported"] is supported
+    assert not result["generation_verified"]
 
 
 @pytest.mark.asyncio

@@ -44,7 +44,9 @@ class RouterImageEngine:
                 if not isinstance(metadata, dict):
                     raise ValueError("Invalid model metadata")
                 capabilities = metadata.get("capabilities", {})
-                if not isinstance(capabilities, dict):
+                if isinstance(capabilities, list):
+                    capabilities = {name: True for name in capabilities if isinstance(name, str)}
+                elif not isinstance(capabilities, dict):
                     capabilities = {}
                 return {"engine": self.name, "available": True, "model": cfg.image_model,
                         "reference_supported": bool(capabilities.get("edit") or capabilities.get("image")),

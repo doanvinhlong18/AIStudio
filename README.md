@@ -132,6 +132,7 @@ Windows là nền tảng đã kiểm thử thực tế. Workflow CI kiểm tra c
 
 ```powershell
 npm test
+npm run test:web
 node scripts/run_python.mjs -m ruff check backend scripts tests
 npm run contracts
 npm run typecheck
