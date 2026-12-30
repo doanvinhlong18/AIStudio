@@ -683,6 +683,705 @@ export type VideoApproved = boolean;
 export type Passed = boolean;
 export type Issues = string[];
 export type Notes = string[];
+export type Action = "storyboard" | "production" | "render" | "script" | "needs_assets" | "manual";
+/**
+ * @minItems 1
+ * @maxItems 20
+ */
+export type SceneIds =
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+export type Instructions = string;
+/**
+ * @maxItems 20
+ */
+export type Blockers =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+/**
+ * @maxItems 20
+ */
+export type ScriptEdits =
+  | []
+  | [QAScriptFix]
+  | [QAScriptFix, QAScriptFix]
+  | [QAScriptFix, QAScriptFix, QAScriptFix]
+  | [QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix]
+  | [QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix]
+  | [QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix]
+  | [QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix]
+  | [QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix, QAScriptFix]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ]
+  | [
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix,
+      QAScriptFix
+    ];
+export type SceneId = string;
+export type Narration1 = string | null;
+export type Dialogue1 =
+  | (
+      | []
+      | [DialogueTurn]
+      | [DialogueTurn, DialogueTurn]
+      | [DialogueTurn, DialogueTurn, DialogueTurn]
+      | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+      | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+      | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+      | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+      | [DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn, DialogueTurn]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+      | [
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn,
+          DialogueTurn
+        ]
+    )
+  | null;
+export type Visual1 = string | null;
 export type Error = string | null;
 export type DirtyScenes = string[];
 export type CreatedAt = number;
@@ -989,6 +1688,8 @@ export interface EpisodeSpec {
   assets_approved: AssetsApproved;
   video_approved: VideoApproved;
   qa: QAReport | null;
+  qa_feedback: QAReport | null;
+  qa_repair: QARepairPlan | null;
   artifacts: Artifacts;
   error: Error;
   dirty_scenes: DirtyScenes;
@@ -1111,6 +1812,19 @@ export interface QAReport {
   passed: Passed;
   issues: Issues;
   notes: Notes;
+}
+export interface QARepairPlan {
+  action: Action;
+  scene_ids: SceneIds;
+  instructions: Instructions;
+  blockers: Blockers;
+  script_edits: ScriptEdits;
+}
+export interface QAScriptFix {
+  scene_id: SceneId;
+  narration: Narration1;
+  dialogue: Dialogue1;
+  visual: Visual1;
 }
 export interface Artifacts {
   [k: string]: string;

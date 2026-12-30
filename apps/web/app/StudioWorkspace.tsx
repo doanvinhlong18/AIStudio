@@ -6,6 +6,7 @@ import type {AssetPart,ArtworkJob,CharacterDefinition,CharacterIdentity,EpisodeS
 import {CharacterCast} from './CharacterCast';
 import {StoryCast} from './StoryCast';
 import {storyName} from './storyNames';
+import {QARecovery} from './QARecovery';
 
 type Health={worker_online:boolean;router_configured:boolean;runtime:string;voice_installed:boolean};
 type Props={series:Series;health:Health;characters:CharacterDefinition[];identities:CharacterIdentity[];parts:AssetPart[];characterVersions:CharacterDefinition[];episodes:EpisodeSpec[];jobs:Job[];requests:StudioRequest[];artworkJobs:ArtworkJob[];selected:string|null;onSelect:(id:string|null)=>void;onAdvanced:(tab:string,id?:string)=>void;refresh:()=>Promise<void>};
@@ -80,7 +81,7 @@ export function StudioWorkspace(props:Props){
         </div>
         {!!episodes.length&&<details className="studio-recent"><summary>Tiếp tục câu chuyện trước</summary>{episodes.slice(0,8).map(e=><button key={e.id} onClick={()=>onSelect(e.id)}><span>{e.script?.title||e.idea}</span><ChevronRight size={14}/></button>)}</details>}
       </section>
-      {episode&&<EpisodeReview episode={episode} jobs={props.jobs} characters={props.characterVersions} busy={busy} act={act} action={name=>actions(episode,name)} edit={()=>{suggest('Sửa cảnh ');input.current?.focus();}} advanced={()=>onAdvanced('episodes',episode.id)}/>}
+      {episode&&<EpisodeReview episode={episode} jobs={props.jobs} characters={props.characterVersions} busy={busy} act={act} action={name=>actions(episode,name)} edit={()=>{suggest('Sửa cảnh ');input.current?.focus();}} advanced={()=>onAdvanced('episodes',episode.id)} assets={()=>onAdvanced('library')}/>}
     </div>
   </div>;
 }
@@ -96,9 +97,9 @@ function ArtworkResult({job,parts,characters,busy,act}:{job?:ArtworkJob;parts:As
   </section>;
 }
 
-function EpisodeReview({episode:e,jobs,characters,busy,act,action,edit,advanced}:{episode:EpisodeSpec;jobs:Job[];characters:CharacterDefinition[];busy:boolean;act:Act;action:(name:string)=>Promise<void>;edit:()=>void;advanced:()=>void}){
+function EpisodeReview({episode:e,jobs,characters,busy,act,action,edit,advanced,assets}:{episode:EpisodeSpec;jobs:Job[];characters:CharacterDefinition[];busy:boolean;act:Act;action:(name:string)=>Promise<void>;edit:()=>void;advanced:()=>void;assets:()=>void}){
   const stage=jobs.find(j=>j.episode_id===e.id&&j.state==='running')?.stage;
-  const progress:Record<string,string>={creative:'Mình đang viết và đọc thử lời thoại.',art:'Mình đang ghép nhân vật và bối cảnh.',production:'Mình đang chuẩn bị bản dựng.',render:'Mình đang dựng hình và phụ đề.',qa:'Mình đang kiểm tra bản xem thử.'};
+  const progress:Record<string,string>={creative:'Mình đang viết và đọc thử lời thoại.',art:'Mình đang ghép nhân vật và bối cảnh.',production:'Mình đang chuẩn bị bản dựng.',render:'Mình đang dựng hình và phụ đề.',qa:'Mình đang kiểm tra bản xem thử.',qa_repair:'Mình đang đọc báo cáo QA và tìm cách sửa.'};
   return <aside className="studio-review panel" aria-label="Bản nháp của bạn">
     <div className="studio-review-heading"><span className="round-icon"><Sparkles size={19}/></span><div><span className="eyebrow">BẢN NHÁP CỦA BẠN</span><h2>{e.script?.title||'Câu chuyện đang thành hình'}</h2></div></div>
     {e.duration>0&&<p className="studio-duration">{e.duration.toFixed(0)} giây · Video dọc</p>}
@@ -106,7 +107,7 @@ function EpisodeReview({episode:e,jobs,characters,busy,act,action,edit,advanced}
     {e.status==='running'&&<div className="studio-running"><LoaderCircle className="spin" size={22}/><p>{progress[stage||'creative']||'Mình đang chuẩn bị bản nháp.'}</p><button className="text-button" disabled={busy} onClick={()=>action('pause')}><Pause size={14}/>Tạm dừng</button></div>}
     {e.status==='draft'&&<><p>{e.idea}</p><button className="button primary" disabled={busy} onClick={()=>action('run')}><Play size={15}/>Làm bản nháp</button></>}
     {e.status==='paused'&&<><p>Bản nháp đã được giữ lại.</p><button className="button primary" disabled={busy} onClick={()=>action('resume')}><Play size={15}/>Tiếp tục</button></>}
-    {e.status==='attention'&&<div className="studio-review-error"><p>{e.error||'Có một phần cần bạn xem lại.'}</p><button className="button" disabled={busy} onClick={()=>action('retry')}>Thử lại</button></div>}
+    {e.status==='attention'&&<QARecovery episode={e} busy={busy} retry={()=>{void action('retry');}} assets={assets} edit={edit}/>}
     {e.status==='script_review'&&e.script&&<><p>Xem lời thoại trước khi mình dựng nhé. Bạn có thể nhắn để sửa một cảnh.</p><div className="studio-script">{e.script.scenes.map((scene,i)=><section key={scene.id}><h3>Cảnh {i+1}</h3>{scene.dialogue.length?scene.dialogue.map((t,n)=><p key={n}><strong>{storyName(e,characters,t.speaker_id)}:</strong> {t.text}</p>):<p>{scene.narration}</p>}<small>{scene.visual}</small></section>)}</div><div className="studio-review-actions"><button className="button primary" disabled={busy} onClick={()=>action('approve_script')}><Check size={15}/>{e.script.cast?.length?'Dùng kịch bản và dàn vai':'Dùng kịch bản, làm tiếp'}</button><button className="text-button" onClick={edit}>Nhắn yêu cầu sửa</button></div></>}
     {e.status==='asset_review'&&<AssetReview episode={e} busy={busy} act={act}/>}
     {e.artifacts.video&&<video controls preload="metadata" className="studio-film" src={file(e.artifacts.video)} poster={e.artifacts.thumbnail?file(e.artifacts.thumbnail):undefined}/>}

@@ -148,6 +148,11 @@ class Database:
                 raise Conflict("Tập phim đã thay đổi trong khi xử lý; kết quả cũ bị bỏ qua.")
             if job_id and row and json.loads(row[0])["status"] == "paused":
                 raise PausedConflict("Tập phim đã được tạm dừng")
+            if row and json.loads(row[0])["revision"] != episode.revision:
+                c.execute(
+                    "INSERT OR IGNORE INTO documents VALUES('episode_history',?,?,?)",
+                    (episode.id, json.loads(row[0])["revision"], row[0]),
+                )
             c.execute(
                 "INSERT INTO documents VALUES('episodes',?,1,?) ON CONFLICT(collection,id,version) "
                 "DO UPDATE SET body=excluded.body",

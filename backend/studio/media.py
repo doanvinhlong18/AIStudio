@@ -160,7 +160,7 @@ class Media:
                 )
             return results
 
-    async def render(self, timeline, episode_id, revision):
+    async def render(self, timeline, episode_id, revision, *, refresh_scene_ids=None):
         async with self.render_slots:
             cfg = self.config
             version = (
@@ -204,7 +204,7 @@ class Media:
                         "engine": engine,
                     }
                 )
-                cached = self.db.cache_get(key)
+                cached = None if scene.id in (refresh_scene_ids or []) else self.db.cache_get(key)
                 path = Path(cached["path"]) if cached else cfg.data_dir / "artifacts" / f"{key}.mp4"
                 if not cached:
 

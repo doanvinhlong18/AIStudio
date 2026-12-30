@@ -329,6 +329,42 @@ class QAReport(Model):
     notes: list[str]
 
 
+class QAScriptFix(Model):
+    scene_id: str
+    narration: str | None = Field(default=None, max_length=900)
+    dialogue: list[DialogueTurn] | None = Field(default=None, max_length=20)
+    visual: str | None = Field(default=None, min_length=1, max_length=600)
+
+    @model_validator(mode="after")
+    def actual_change(self):
+        if not self.model_dump(exclude_none=True, exclude={"scene_id"}):
+            raise ValueError("Cần ít nhất một thay đổi cho cảnh")
+        return self
+
+
+class QARepairPlan(Model):
+    action: Literal["storyboard", "production", "render", "script", "needs_assets", "manual"]
+    scene_ids: list[str] = Field(min_length=1, max_length=20)
+    instructions: str = Field(min_length=10, max_length=6000)
+    blockers: list[str] = Field(default_factory=list, max_length=20)
+    script_edits: list[QAScriptFix] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def valid_repair(self):
+        if len(set(self.scene_ids)) != len(self.scene_ids):
+            raise ValueError("Không lặp mã cảnh cần sửa")
+        if self.action in {"needs_assets", "manual"} and not self.blockers:
+            raise ValueError("Cần mô tả phần còn thiếu để tiếp tục")
+        if self.action not in {"needs_assets", "manual"} and self.blockers:
+            raise ValueError("Phải xử lý phần còn thiếu trước khi tự dựng lại")
+        if (self.action == "script") != bool(self.script_edits):
+            raise ValueError("Chỉ bước sửa kịch bản được trả thay đổi lời nói hoặc mô tả")
+        edits = [v.scene_id for v in self.script_edits]
+        if len(set(edits)) != len(edits) or not set(edits).issubset(self.scene_ids):
+            raise ValueError("Thay đổi kịch bản phải thuộc đúng các cảnh cần sửa")
+        return self
+
+
 class EpisodeSpec(Model):
     id: str
     series_id: str = "main"
@@ -348,6 +384,8 @@ class EpisodeSpec(Model):
     assets_approved: bool = False
     video_approved: bool = False
     qa: QAReport | None = None
+    qa_feedback: QAReport | None = None
+    qa_repair: QARepairPlan | None = None
     artifacts: dict[str, str] = Field(default_factory=dict)
     error: str | None = None
     dirty_scenes: list[str] = Field(default_factory=list)

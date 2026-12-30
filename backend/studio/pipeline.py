@@ -22,6 +22,7 @@ from .models import (
 )
 from .voices import Voices
 from .planning import plan_schema
+from .qa_repair import apply_repair, prepare_retry, repair_schema
 
 
 class Pipeline:
@@ -58,6 +59,7 @@ class Pipeline:
             "art_ready": "production",
             "production_ready": "render",
             "render_ready": "qa",
+            "qa_repair_pending": "qa_repair",
         }.get(ep.checkpoint)
 
     def action(self, id, action, expected_revision=None):
@@ -74,6 +76,7 @@ class Pipeline:
                 return ep  # Idempotent repeated click.
             if ep.status not in allowed:
                 raise ValueError("Cần hoàn tất bước duyệt trước khi tiếp tục")
+            prepare_retry(ep)
             if ep.art:
                 active = {
                     (c["id"], c["version"]) for c in self.db.active_library("characters", all_versions=True)
@@ -90,7 +93,7 @@ class Pipeline:
                     ep.assets_approved = ep.video_approved = False
                     ep.checkpoint = "script_ready" if ep.script_approved else "draft"
             if not self.next_stage(ep):
-                raise ValueError("Hãy sửa cảnh có lỗi trước khi chạy lại video chưa đạt QA")
+                raise ValueError("Bản nháp chưa có bước để tiếp tục; hãy chọn yêu cầu sửa cảnh")
             series = Series.model_validate(self.db.get("series", "main"))
             if not series.artwork_approved or (ep.speech_mode == "narration" and not series.voice_approved):
                 raise ValueError("Hãy nghe duyệt giọng và duyệt bộ nhân vật mẫu trong phần Series trước")
@@ -145,6 +148,7 @@ class Pipeline:
                     )
                 )
             ep.revision += 1
+            ep.qa_feedback = ep.qa_repair = None
             ep.script_approved = ep.assets_approved = ep.video_approved = False
             ep.timeline = ep.qa = None
             ep.artifacts, ep.error = {}, None
@@ -153,6 +157,7 @@ class Pipeline:
             if not ep.script:
                 raise ValueError("Chưa có kịch bản để sửa")
             ep.revision += 1
+            ep.qa_feedback = ep.qa_repair = None
             ep.script_approved = ep.assets_approved = ep.video_approved = False
             ep.art = ep.production = ep.timeline = ep.qa = None
             ep.artifacts, ep.audio = {}, {}
@@ -200,6 +205,7 @@ class Pipeline:
         ep.script.scenes = [updated if s.id == scene_id else s for s in ep.script.scenes]
         self.validate_speech(ep)
         ep.revision += 1
+        ep.qa_feedback = ep.qa_repair = None
         ep.video_approved = False
         ep.qa, ep.timeline, ep.artifacts, ep.error = None, None, {}, None
         if any(k in fields for k in ("narration", "dialogue", "visual")):
@@ -365,6 +371,10 @@ class Pipeline:
 
         context["environments"] = Environments(self.config, self.db).catalog()
         context["speech_mode"] = ep.speech_mode
+        if ep.qa_feedback:
+            context["qa_feedback"] = ep.qa_feedback.model_dump()
+        if ep.qa_repair:
+            context["repair_instructions"] = ep.qa_repair.instructions
         context["story_cast"] = [r.model_dump() for r in ep.script.cast] if ep.script else []
         context["voice_cast"] = {
             id: {"version": v.version, "preset": v.preset} for id, v in ep.voice_cast.items()
@@ -373,7 +383,36 @@ class Pipeline:
             context["library"]["characters"] = [
                 c for c in context["library"]["characters"] if c["id"] in ep.voice_cast
             ]
-        if job.stage == "creative":
+        if job.stage == "qa_repair":
+            if ep.qa_repair and ep.checkpoint != "qa_repair_pending":
+                return ep  # Recovery was saved before a worker restart.
+            if not ep.script or not ep.qa_feedback:
+                raise ValueError("Thiếu kịch bản hoặc báo cáo QA để phân tích sửa")
+            schema = repair_schema([s.id for s in ep.script.scenes])
+            plan = await self.runtime.run(
+                "quality",
+                {
+                    **context,
+                    "script": ep.script.model_dump(),
+                    "art": ep.art.model_dump() if ep.art else None,
+                    "timeline": ep.timeline.model_dump() if ep.timeline else None,
+                    "renderer_capabilities": {
+                        "camera": ["static", "push", "pan"],
+                        "actors_per_scene": 2,
+                        "actor_animation": "One fixed PNG pose/expression per scene with gentle breathing; SVG rigs support preset motions. No per-actor fade/entry/exit keyframes or pull-back camera preset.",
+                        "asset_generation": "Separate Artwork/environment workflows and human review; never fabricate assets.",
+                        "render_repair": "Refreshes selected scene caches and export only; cannot change subtitle layout algorithms, font styles or renderer code. Such deterministic defects need a manual repair.",
+                    },
+                },
+                schema,
+                ep.id,
+                skill_name="qa-repair",
+            )
+            plan = schema.model_validate(plan.model_dump())
+            apply_repair(ep, plan)
+            if plan.action == "script":
+                self.validate_speech(ep)
+        elif job.stage == "creative":
             edited = ep.script is not None
             if not ep.script:
                 ep.script = await self.runtime.run("creative", context, Script, ep.id)
@@ -469,6 +508,8 @@ class Pipeline:
                     "art": source_art,
                     "audio_durations": {k: sum(a.duration for a in v) for k, v in ep.audio.items()},
                     "expected_scene_ids": expected_ids,
+                    "qa_feedback": context.get("qa_feedback"),
+                    "repair_instructions": context.get("repair_instructions"),
                 },
                 schema,
                 ep.id,
@@ -510,7 +551,13 @@ class Pipeline:
                 voice_cast=ep.voice_cast,
                 story_cast=ep.script.cast,
             )
-            ep.artifacts = await self.media.render(ep.timeline, ep.id, ep.revision)
+            if ep.qa_repair and ep.qa_repair.action == "render":
+                ep.artifacts = await self.media.render(
+                    ep.timeline, ep.id, ep.revision, refresh_scene_ids=ep.qa_repair.scene_ids
+                )
+            else:
+                ep.artifacts = await self.media.render(ep.timeline, ep.id, ep.revision)
+            ep.dirty_scenes = []
             ep.checkpoint = "render_ready"
         elif job.stage == "qa":
             if not ep.timeline:
@@ -563,6 +610,8 @@ class Pipeline:
             ep.checkpoint = "video_ready"
             if not ep.qa.passed:
                 ep.error = "; ".join(ep.qa.issues) or "QA yêu cầu kiểm tra lại video"
+            else:
+                ep.qa_feedback = None
         current = self.db.episode(ep.id)
         if current.status == Status.PAUSED:
             raise asyncio.CancelledError()

@@ -8,13 +8,14 @@ import {CharacterVoices} from './CharacterVoices';
 import {StudioWorkspace} from './StudioWorkspace';
 import {StoryCast} from './StoryCast';
 import {storyName} from './storyNames';
+import {QARecovery} from './QARecovery';
 
 type Health={worker_online:boolean;router_configured:boolean;runtime:string;model:string;voice_installed:boolean;vision:boolean;cache:{items:number;hits:number}};
 type Preview={id:string;duration:number;artifacts:Record<string,string>;human_approved:boolean};
 type Metrics={agents:{role:string;calls:number;seconds:number;input_tokens:number;output_tokens:number;cached_tokens:number}[];stages:{stage:string;calls:number;seconds:number}[]};
 type Data={series:Series;health:Health;parts:AssetPart[];allParts:AssetPart[];characters:CharacterDefinition[];allCharacters:CharacterDefinition[];identities:CharacterIdentity[];episodes:EpisodeSpec[];jobs:Job[];previews:Preview[];metrics:Metrics;requests:StudioRequest[];artworkJobs:ArtworkJob[]};
 const labels:Record<string,string>={draft:'Bản nháp',running:'Đang sản xuất',script_review:'Duyệt kịch bản',asset_review:'Duyệt tài nguyên',video_review:'Duyệt video',approved:'Hoàn thành',paused:'Tạm dừng',attention:'Cần xử lý',queued:'Trong hàng đợi',completed:'Đã xong',failed:'Gặp lỗi',cancelled:'Đã bỏ qua'};
-const stages:Record<string,string>={creative:'Kịch bản & giọng kể',art:'Storyboard & tài nguyên',production:'Kế hoạch dựng',render:'Dựng video',qa:'Kiểm tra chất lượng'};
+const stages:Record<string,string>={creative:'Kịch bản & giọng kể',art:'Storyboard & tài nguyên',production:'Kế hoạch dựng',render:'Dựng video',qa:'Kiểm tra chất lượng',qa_repair:'Phân tích và sửa lỗi QA'};
 const fileUrl=(path:string,download=false)=>`/api/files/${path}${download?'?download=true':''}`;
 function latestVersions<T extends {id:string;version:number}>(values:T[]):T[]{
   const latest=new Map<string,T>();
@@ -90,7 +91,7 @@ export default function Studio(){
           <div className="page-heading"><div className="eyebrow">TỪ Ý TƯỞNG ĐẾN KHUNG HÌNH</div><h1>{episode?episode.script?.title||'Chi tiết tập phim':'Những câu chuyện của bạn'}</h1><p>Mỗi bước đều được lưu để bạn có thể tiếp tục bất cứ lúc nào.</p></div>
           {episode?<>
             <button className="text-button back" onClick={()=>setSelected(null)}>← Tất cả tập phim</button>
-            <section className="panel episode-detail"><div className="section-heading"><div><Badge status={episode.status}/><p>Phiên bản {episode.revision} · {episode.duration.toFixed(1)} giây</p></div>{episodeButtons(episode)}</div><p className="idea-text">{episode.idea}</p>{episode.error&&<div className="error">{episode.error}</div>}
+            <section className="panel episode-detail"><div className="section-heading"><div><Badge status={episode.status}/><p>Phiên bản {episode.revision} · {episode.duration.toFixed(1)} giây</p></div>{episodeButtons(episode)}</div><p className="idea-text">{episode.idea}</p>{episode.status==='attention'?<QARecovery episode={episode} busy={!!busy} retry={()=>{void action(episode.id,'retry');}} assets={()=>setTab('library')} edit={()=>setTab('studio')}/>:episode.error&&<div className="error">{episode.error}</div>}
               {episode.speech_mode==='dialogue'&&<div className="qa-box"><h3>Giọng đã lưu cho tập này</h3>{Object.values(episode.voice_cast).filter(v=>!episode.script?.cast?.length||episode.script.cast.some(r=>r.character.id===v.id)).map(v=><p key={v.id}>{data.characters.find(c=>c.id===v.id)?.name||v.id}: {v.preset} · giọng v{v.version}</p>)}<button className="button small" disabled={!!busy||episode.status==='running'} onClick={()=>action(episode.id,'refresh_voices')}>Áp dụng giọng mới — duyệt lại tập</button></div>}
               {episode.status==='running'&&<div className="progress-line"><LoaderCircle size={17} className="spin"/><span>Đang thực hiện: {stages[data.jobs.find(j=>j.episode_id===episode.id&&j.state==='running')?.stage||'creative']}{progress[episode.id]!==undefined?` · ${progress[episode.id]}%`:''}</span></div>}
               {episode.artifacts.video&&<video className="video-preview" controls src={fileUrl(episode.artifacts.video)} poster={fileUrl(episode.artifacts.thumbnail)}/>}

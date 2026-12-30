@@ -1054,6 +1054,28 @@
           ],
           "default": null
         },
+        "qa_feedback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QAReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "qa_repair": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QARepairPlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "artifacts": {
           "additionalProperties": {
             "type": "string"
@@ -1104,6 +1126,8 @@
         "assets_approved",
         "video_approved",
         "qa",
+        "qa_feedback",
+        "qa_repair",
         "artifacts",
         "error",
         "dirty_scenes",
@@ -1284,6 +1308,63 @@
       "title": "ProductionScene",
       "type": "object"
     },
+    "QARepairPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "storyboard",
+            "production",
+            "render",
+            "script",
+            "needs_assets",
+            "manual"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "scene_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Scene Ids",
+          "type": "array"
+        },
+        "instructions": {
+          "maxLength": 6000,
+          "minLength": 10,
+          "title": "Instructions",
+          "type": "string"
+        },
+        "blockers": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Blockers",
+          "type": "array"
+        },
+        "script_edits": {
+          "items": {
+            "$ref": "#/$defs/QAScriptFix"
+          },
+          "maxItems": 20,
+          "title": "Script Edits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "action",
+        "scene_ids",
+        "instructions",
+        "blockers",
+        "script_edits"
+      ],
+      "title": "QARepairPlan",
+      "type": "object"
+    },
     "QAReport": {
       "additionalProperties": false,
       "properties": {
@@ -1312,6 +1393,66 @@
         "notes"
       ],
       "title": "QAReport",
+      "type": "object"
+    },
+    "QAScriptFix": {
+      "additionalProperties": false,
+      "properties": {
+        "scene_id": {
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "narration": {
+          "anyOf": [
+            {
+              "maxLength": 900,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Narration"
+        },
+        "dialogue": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/DialogueTurn"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dialogue"
+        },
+        "visual": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visual"
+        }
+      },
+      "required": [
+        "scene_id",
+        "narration",
+        "dialogue",
+        "visual"
+      ],
+      "title": "QAScriptFix",
       "type": "object"
     },
     "RasterImage": {
