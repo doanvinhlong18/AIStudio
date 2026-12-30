@@ -25,6 +25,7 @@ from .models import (
 )
 from .process import run_process
 from .settings import ROOT
+from .r2_sync import queue_document, queue_file, queue_manifest
 
 MAX_BYTES = 18_000_000
 MAX_PIXELS = 16_000_000
@@ -111,7 +112,7 @@ class Artwork:
         }
 
     def enqueue(self, request, imported=None):
-        if request.kind != "background" and not self.status()["installed"]:
+        if request.kind != "background" and not request.character_draft and not self.status()["installed"]:
             raise ValueError("Chưa cài sprite-gen. Chạy python scripts/setup_spritegen.py")
         if (
             imported is None
@@ -279,7 +280,7 @@ class Artwork:
             char = CharacterNames(self.db).display([char])[0]
             common += f"Character {char['name']}. Draw one full-body still pose: {request.sprite.motion}; expression: {request.sprite.expression}. Preserve the reference's face, outfit, hair and proportions when supplied. No sprite grid, no multiple figures.\n"
         if request.new_character:
-            common += "Create a NEW distinct character design, one full-body relaxed standing pose, neutral friendly expression. The attached person is a STYLE REFERENCE ONLY: match the illustration technique, cream outline, approximately three-head proportions, scale, warm shading and line weight. Replace their gender presentation, face, hair and clothes according to the brief. Do NOT copy the reference person's identity or outfit. No biography, job, story role, lettering or handheld props.\n"
+            common += "Create a NEW distinct character design, one full-body relaxed standing pose, neutral friendly expression. If a style reference is supplied, use it as a STYLE REFERENCE ONLY: match the illustration technique, cream outline, approximately three-head proportions, scale, warm shading and line weight. Choose gender presentation, face, hair and clothes according to the brief. Do NOT copy an existing character's identity or outfit. Use a role or occupation explicitly supplied in the brief to guide appearance, clothing and relevant props. Do not invent a biography, name or role that the user did not supply. No lettering.\n"
         return common + "Art brief:\n" + request.prompt
 
     async def generate(self, job, model, style):
@@ -322,6 +323,24 @@ class Artwork:
             write_atomic(raw_path, raw)
         if not self.heartbeat(job.id, owner):
             raise Conflict("Artwork worker đã mất lease")
+        if request.character_draft:
+            metadata = {"request": request.model_dump(mode="json"), "model": payload["model"],
+                        "engine": payload.get("engine", "9router"), "style": payload["style"],
+                        "character_draft": True, "approved": False, "seconds": round(time.monotonic() - started, 2)}
+            atomic_json(folder / "provenance.json", metadata)
+            with self.db.connect() as c:
+                c.execute("BEGIN IMMEDIATE")
+                updated = c.execute(
+                    "UPDATE artwork_jobs SET state='completed',step='review',result=NULL,owner=NULL,lease_until=NULL,error=NULL,updated_at=? "
+                    "WHERE id=? AND owner=? AND state='running' AND lease_until>?",
+                    (time.time(), job.id, owner, time.time())).rowcount
+                if not updated:
+                    raise Conflict("Artwork worker đã mất lease; chưa công bố bản nháp")
+                if self.db.r2_auto_upload:
+                    files = [queue_file(c, self.db, raw_path), queue_file(c, self.db, folder / "provenance.json")]
+                    queue_manifest(c, self.db, "character-design", metadata, files)
+            self.db.event("artwork.completed", {"id": job.id, "character_draft": True})
+            return None
         with self.db.connect() as c:
             c.execute(
                 "UPDATE artwork_jobs SET step='process',updated_at=? WHERE id=? AND owner=?",
@@ -463,6 +482,13 @@ class Artwork:
             c.execute(
                 "INSERT INTO documents VALUES('parts',?,?,?)", (part.id, part.version, part.model_dump_json())
             )
+            queue_document(c, self.db, "parts", part.model_dump(mode="json"))
+            if request.new_character:
+                queue_document(c, self.db, "characters", char.model_dump(mode="json"))
+            if self.db.r2_auto_upload:
+                original = queue_file(c, self.db, raw_path)
+                provenance = queue_file(c, self.db, folder / "provenance.json")
+                queue_manifest(c, self.db, "artwork", {"job_id": job.id, "part": part.model_dump(mode="json")}, [original, provenance])
             c.execute(
                 "UPDATE artwork_jobs SET state='completed',step='review',result=?,owner=NULL,lease_until=NULL,error=NULL,updated_at=? WHERE id=? AND owner=?",
                 (PartRef(id=part.id, version=part.version).model_dump_json(), time.time(), job.id, owner),

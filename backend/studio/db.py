@@ -5,6 +5,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from .models import EpisodeSpec, Job, Status
+from .r2_sync import SCHEMA as R2_SCHEMA, queue_document, queue_file, queue_manifest
 
 
 class Conflict(ValueError):
@@ -16,10 +17,12 @@ class PausedConflict(Conflict):
 
 
 class Database:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, r2_auto_upload=False):
         self.path = path
+        self.r2_auto_upload = r2_auto_upload
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as c:
+            c.executescript(R2_SCHEMA)
             c.executescript("""
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS documents (
@@ -64,6 +67,7 @@ class Database:
                 "DO UPDATE SET body=excluded.body",
                 (collection, body["id"], version, json.dumps(body)),
             )
+            queue_document(c, self, collection, body)
 
     def get(self, collection, id, version=None):
         with self.connect() as c:
@@ -158,6 +162,7 @@ class Database:
                 "DO UPDATE SET body=excluded.body",
                 (episode.id, episode.model_dump_json()),
             )
+            queue_document(c, self, "episodes", episode.model_dump(mode="json"))
             if operation_id:
                 c.execute(
                     "INSERT INTO capabilities VALUES(?,?)",
@@ -290,6 +295,9 @@ class Database:
                 "INSERT OR REPLACE INTO cache(key,kind,path,metadata) VALUES(?,?,?,?)",
                 (key, kind, str(path), json.dumps(metadata)),
             )
+            if kind == "audio" and self.r2_auto_upload:
+                file = queue_file(c, self, path)
+                queue_manifest(c, self, "audio", metadata, [file])
 
     def metrics(self):
         with self.connect() as c:

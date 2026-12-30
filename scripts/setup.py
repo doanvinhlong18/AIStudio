@@ -100,7 +100,7 @@ def main():
     if actual != [3, 11]:
         raise RuntimeError("Existing .venv is not Python 3.11. Use a fresh clone; setup will not delete it.")
     run(
-        [venv_python, "-m", "pip", "install", "-r", "requirements-build.lock", "-r", "requirements.lock"], env
+        [venv_python, "-m", "pip", "install", "-r", "requirements-build.lock", "-r", "requirements.lock", "-r", "requirements-r2.lock"], env
     )
     run([venv_python, "-m", "pip", "install", "--no-deps", "--no-build-isolation", "-e", "."], env)
     run([*npm, "ci"], env)

@@ -1,0 +1,9 @@
+# R2 runtime SDK, installed alongside the main studio environment.
+boto3==1.45.10
+botocore==1.45.10
+jmespath==1.1.0
+python-dateutil==4.0.0
+python-dotenv==1.2.5
+s3transfer==0.19.5
+tzdata==2026.6
+urllib3==2.8.1

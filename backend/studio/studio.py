@@ -5,6 +5,7 @@ import time
 
 from .assets import catalog, digest, validate_character, validate_image
 from .character_names import CharacterNames
+from .r2_sync import queue_document
 from .db import Conflict
 from .models import (
     AssetPart,
@@ -392,6 +393,7 @@ class Studio:
                         "UPDATE documents SET body=? WHERE collection=? AND id=? AND version=?",
                         (json.dumps(body), collection, value.id, value.version),
                     )
+                    queue_document(c, self.db, collection, body)
         self.db.event("studio.artwork_approved", {"parts": len(parts), "characters": len(characters)})
 
     def approve_artwork(self, value):

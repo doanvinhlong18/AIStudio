@@ -1799,8 +1799,13 @@ export type Key = string;
 export type Path2 = string;
 export type Kind1 = string;
 export type RequestKey = string;
-export type AssetId = string;
+export type Description1 = string;
 export type Name6 = string;
+export type Count = number;
+export type KeyColor = "magenta" | "green";
+export type RequestKey1 = string;
+export type AssetId = string;
+export type Name7 = string;
 export type Kind2 = "background" | "prop" | "sprite";
 export type Prompt = string;
 /**
@@ -1940,8 +1945,9 @@ export type Tags1 =
       string
     ];
 export type Id13 = string;
-export type Name7 = string;
-export type KeyColor = "magenta" | "green";
+export type Name8 = string;
+export type KeyColor1 = "magenta" | "green";
+export type CharacterDraft = boolean;
 export type Id14 = string;
 export type State1 = string;
 export type Step = string;
@@ -1949,7 +1955,7 @@ export type Attempts1 = number;
 export type Error2 = string | null;
 export type CreatedAt2 = number;
 export type UpdatedAt1 = number;
-export type RequestKey1 = string;
+export type RequestKey2 = string;
 export type Text3 = string;
 export type EpisodeId1 = string | null;
 export type CharacterId = string | null;
@@ -1980,6 +1986,7 @@ export interface Contracts {
   episode: EpisodeSpec;
   job: Job;
   artifact: Artifact;
+  character_design_request: CharacterDesignRequest;
   artwork_request: ArtworkRequest;
   artwork_job: ArtworkJob;
   studio_message: StudioMessage;
@@ -2270,21 +2277,30 @@ export interface Artifact {
 export interface Metadata {
   [k: string]: unknown;
 }
-export interface ArtworkRequest {
+export interface CharacterDesignRequest {
   request_key: RequestKey;
-  asset_id: AssetId;
+  description: Description1;
   name: Name6;
+  count: Count;
+  reference: PartRef | null;
+  key_color: KeyColor;
+}
+export interface ArtworkRequest {
+  request_key: RequestKey1;
+  asset_id: AssetId;
+  name: Name7;
   kind: Kind2;
   prompt: Prompt;
   tags: Tags1;
   reference: PartRef | null;
   sprite: SpriteBinding | null;
   new_character: NewCharacter | null;
-  key_color: KeyColor;
+  key_color: KeyColor1;
+  character_draft: CharacterDraft;
 }
 export interface NewCharacter {
   id: Id13;
-  name: Name7;
+  name: Name8;
 }
 export interface ArtworkJob {
   id: Id14;
@@ -2298,7 +2314,7 @@ export interface ArtworkJob {
   updated_at: UpdatedAt1;
 }
 export interface StudioMessage {
-  request_key: RequestKey1;
+  request_key: RequestKey2;
   text: Text3;
   episode_id: EpisodeId1;
   character_id: CharacterId;

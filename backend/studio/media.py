@@ -9,6 +9,7 @@ from .models import AudioSegment, PartRef
 from .process import run_process
 from .captions import caption_timing
 from .settings import ROOT
+from .r2_sync import queue_file, queue_manifest
 
 
 def atomic_json(path, value):
@@ -307,7 +308,7 @@ class Media:
                 offset += scene.duration_frames / timeline.fps
             srt.write_text("\n".join(cues), encoding="utf-8-sig")
             atomic_json(output_dir / "timeline.json", payload)
-            return {
+            artifacts = {
                 name: path.relative_to(cfg.data_dir).as_posix()
                 for name, path in {
                     "video": final,
@@ -316,6 +317,18 @@ class Media:
                     "timeline": output_dir / "timeline.json",
                 }.items()
             }
+            if self.db.r2_auto_upload:
+                try:
+                    episode = self.db.get("episodes", episode_id)
+                except KeyError:
+                    episode = {}
+                with self.db.connect() as c:
+                    files = [queue_file(c, self.db, cfg.data_dir / p) for p in artifacts.values()]
+                    queue_manifest(c, self.db, "video", {"episode_id": episode_id, "revision": revision, "artifacts": artifacts,
+                        "title": (episode.get("script") or {}).get("title") or episode.get("idea", episode_id),
+                        "duration": sum(s.duration_frames for s in timeline.scenes) / timeline.fps,
+                        "created_at": episode.get("created_at", 0)}, files)
+            return artifacts
 
 
 def scene_timing(audio, fps=30):

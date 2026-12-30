@@ -3,10 +3,11 @@ import base64
 import json
 import time
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse, RedirectResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .assets import character_sprite, character_svg, seed, store_character, store_part, validate_image
 from .artwork import Artwork
+from .character_designs import CharacterDesigns
 from .character_names import CharacterNames
 from .environments import Environments
 from .environment_models import (
@@ -27,6 +28,8 @@ from .models import (
     AssetPart,
     ArtworkImport,
     ArtworkRequest,
+    CharacterDesignRequest,
+    ChooseCharacterDesign,
     CharacterDefinition,
     RenameCharacter,
     DialogueTurn,
@@ -44,12 +47,14 @@ from .runtime import CodexRuntime
 from .settings import settings
 from .voices import Voices, voice_manifest
 from .studio import Studio
+from .r2_sync import status as r2_status
+from .video_library import VideoLibrary
 
 
 def create_app(config=None):
     cfg = config or settings()
     cfg.prepare()
-    db = Database(cfg.data_dir / "studio.sqlite3")
+    db = Database(cfg.data_dir / "studio.sqlite3", r2_auto_upload=cfg.r2_auto_upload)
     seed(db)
     media = Media(cfg, db)
     pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), media)
@@ -61,8 +66,12 @@ def create_app(config=None):
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     app.state.db, app.state.pipeline, app.state.config = db, pipeline, cfg
     app.state.artwork = artwork
+    designs = CharacterDesigns(db, artwork)
+    app.state.character_designs = designs
     app.state.environments = environments
     app.state.studio = studio
+    videos = VideoLibrary(cfg, db)
+    app.state.video_library = videos
 
     @app.get("/api/studio/requests")
     def studio_requests():
@@ -166,6 +175,39 @@ def create_app(config=None):
             media_type="application/json",
         )
 
+    @app.get("/api/storage/r2")
+    def storage_status():
+        return r2_status(db)
+
+    @app.get("/api/storage/r2/videos")
+    def video_catalog(refresh: bool = False, limit: int = Query(default=100, ge=1, le=1000)):
+        return videos.list(refresh=refresh, limit=limit)
+
+    @app.get("/api/storage/r2/videos/{id}/files/{name}")
+    def r2_video_file(id: str, name: str, download: bool = False):
+        try:
+            url = videos.file_url(id, name, download)
+        except (KeyError, ValueError):
+            raise
+        except Exception:
+            raise HTTPException(502, "Không tạo được liên kết R2; hãy thử lại sau") from None
+        return RedirectResponse(url, status_code=307, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/storage/r2/videos/{id}/link/{name}")
+    def r2_video_link(id: str, name: str):
+        try:
+            url = videos.file_url(id, name)
+        except (KeyError, ValueError):
+            raise
+        except Exception:
+            raise HTTPException(502, "Không tạo được liên kết R2; hãy thử lại sau") from None
+        return JSONResponse({"url": url, "expires_in": 900}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/storage/r2/episodes/{id}/sync")
+    def sync_video(id: str):
+        videos.sync(id)
+        return {"queued": True}
+
     @app.get("/api/health")
     def health():
         worker = db.capability("worker")
@@ -247,6 +289,27 @@ def create_app(config=None):
     @app.get("/api/artwork/status")
     async def artwork_status():
         return await artwork.capability_status()
+
+    @app.get("/api/artwork/character-designs")
+    def character_designs():
+        return designs.list()
+
+    @app.post("/api/artwork/character-designs")
+    def create_character_design(value: CharacterDesignRequest):
+        return designs.create(value)
+
+    @app.post("/api/artwork/character-designs/{id}/prepare")
+    def prepare_character_design(id: str):
+        return designs.prepare(id)
+
+    @app.post("/api/artwork/character-designs/{id}/select")
+    def select_character_design(id: str, value: ChooseCharacterDesign):
+        return designs.select(id, value.job_id)
+
+    @app.post("/api/artwork/character-designs/{id}/approve")
+    def approve_character_design(id: str):
+        studio.approve_artwork(designs.approval(id))
+        return designs.get(id)
 
     @app.get("/api/artwork/jobs")
     def artwork_jobs():

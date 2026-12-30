@@ -11,11 +11,12 @@ from .pipeline import Pipeline
 from .runtime import CodexRuntime, RetryableError
 from .settings import settings
 from .studio import Studio
+from .r2_sync import R2Sync
 
 
 async def run_worker():
     cfg = settings()
-    db = Database(cfg.data_dir / "studio.sqlite3")
+    db = Database(cfg.data_dir / "studio.sqlite3", r2_auto_upload=cfg.r2_auto_upload)
     seed(db)
     pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), Media(cfg, db))
     artwork = Artwork(cfg, db, pipeline.runtime)
@@ -127,6 +128,8 @@ async def run_worker():
             delay = exc.delay if isinstance(exc, RetryableError) and request["attempts"] < 2 else None
             studio.fail(request["id"], owner, exc, delay=delay)
 
+    sync = R2Sync(db)
+    sync_task = None
     active = set()
     art_task = None
     studio_task = None
@@ -135,6 +138,13 @@ async def run_worker():
         if not db.acquire_worker(owner):
             stopping.set()
             break
+        if cfg.r2_auto_upload and (sync_task is None or sync_task.done()):
+            if sync_task is not None:
+                try:
+                    sync_task.result()
+                except Exception as exc:
+                    db.event("r2.error", {"error": type(exc).__name__})
+            sync_task = asyncio.create_task(asyncio.to_thread(sync.process_one))
         # Recover the gap between committing a stage result and queueing its successor.
         for body in db.list("episodes"):
             if body["status"] == "running":
@@ -167,6 +177,8 @@ async def run_worker():
     if studio_task and not studio_task.done():
         studio_task.cancel()
         await asyncio.gather(studio_task, return_exceptions=True)
+    if sync_task is not None:
+        await asyncio.gather(sync_task, return_exceptions=True)
     if db.capability("worker").get("owner") == owner:
         db.capability("worker", {"owner": owner, "heartbeat": 0})
 

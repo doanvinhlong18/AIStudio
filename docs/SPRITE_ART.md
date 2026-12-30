@@ -32,6 +32,16 @@ Setup thông thường cài luôn công cụ vào `.runtime/spritegen-venv`. Đ�
 
 Archive khoảng 64 MB được ghim commit và kiểm checksum trước khi pip cài. Dependency Python của công cụ được ghim trong `requirements-spritegen.lock`. Có thể bỏ công cụ khi chỉ phát triển phần khác bằng `-SkipSpritegen` / `--skip-spritegen`.
 
+## Tạo nhân vật mới từ mô tả
+
+Mở **Thư viện → Xưởng hình ảnh → Nhân vật mới**. Viết một đoạn mô tả tự nhiên: vai trò hoặc nghề trong câu chuyện, độ tuổi, dáng người, gương mặt, tóc, trang phục, màu sắc, vật dụng cần có và tính cách thể hiện qua ngoại hình. Chọn 1–4 bản nháp rồi bấm **Tạo bản nháp**. Xưởng tạo từng ảnh đầy đủ độc lập; chưa có nhân vật hay tài nguyên nào được thêm vào thư viện ở bước này.
+
+Xem các bản nháp và chọn một mẫu. Xưởng sẽ dùng chính file ảnh đã chọn để tách nền, không gọi model thêm lần nữa. Kiểm tra đường viền, khuôn mặt, bàn chân và vật dụng; sau đó bấm **Duyệt và dùng nhân vật** để cho phép dùng nhân vật PNG mới trong tập phim. Nếu chưa đạt, giữ mẫu ở trạng thái chờ duyệt để xem xét tiếp. Nhân vật mới không bắt buộc phải dựa trên An/Bình. Ảnh tham chiếu tùy chọn chỉ hướng dẫn kỹ thuật minh họa, còn role và ngoại hình trong mô tả của bạn là ràng buộc thiết kế.
+
+## Tạo tư thế cho nhân vật đã có
+
+Chọn **Tư thế & biểu cảm** khi muốn giữ một nhân vật hiện tại. Luồng này yêu cầu nhân vật và ảnh chuẩn cụ thể, rồi mới tạo pose mới theo `sprite.character`.
+
 ## Sử dụng trong dashboard
 
 1. Mở **Thư viện → Xưởng hình ảnh**. Chọn bối cảnh, đạo cụ hoặc nhân vật/tư thế PNG.

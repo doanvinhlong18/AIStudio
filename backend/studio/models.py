@@ -500,15 +500,36 @@ class ArtworkRequest(Model):
     sprite: SpriteBinding | None = None
     new_character: NewCharacter | None = None
     key_color: Literal["magenta", "green"] = "magenta"
+    character_draft: bool = False
 
     @model_validator(mode="after")
     def binding(self):
+        if self.character_draft and not self.new_character:
+            raise ValueError("Bản phác thảo cần mô tả một nhân vật mới")
         if self.kind == "sprite":
             if bool(self.sprite) == bool(self.new_character):
                 raise ValueError("Chọn một nhân vật hiện có hoặc tạo nhân vật mới")
         elif self.sprite or self.new_character:
             raise ValueError("Chỉ ảnh sprite được gắn nhân vật")
         return self
+
+
+class CharacterDesignRequest(Model):
+    request_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
+    description: str = Field(min_length=10, max_length=4500)
+    name: str = Field(default="", max_length=120)
+    count: int = Field(default=3, ge=1, le=4)
+    reference: PartRef | None = None
+    key_color: Literal["magenta", "green"] = "magenta"
+
+    @field_validator("description", "name", mode="before")
+    @classmethod
+    def trim_brief(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class ChooseCharacterDesign(Model):
+    job_id: str = Field(pattern=r"^[a-f0-9]{24}$")
 
 
 class ArtworkImport(ArtworkRequest):
@@ -618,6 +639,7 @@ class Contracts(Model):
     episode: EpisodeSpec
     job: Job
     artifact: Artifact
+    character_design_request: CharacterDesignRequest
     artwork_request: ArtworkRequest
     artwork_job: ArtworkJob
     studio_message: StudioMessage

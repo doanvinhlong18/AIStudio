@@ -393,6 +393,11 @@
           ],
           "title": "Key Color",
           "type": "string"
+        },
+        "character_draft": {
+          "default": false,
+          "title": "Character Draft",
+          "type": "boolean"
         }
       },
       "required": [
@@ -405,7 +410,8 @@
         "reference",
         "sprite",
         "new_character",
-        "key_color"
+        "key_color",
+        "character_draft"
       ],
       "title": "ArtworkRequest",
       "type": "object"
@@ -687,6 +693,65 @@
         "approved"
       ],
       "title": "CharacterDefinition",
+      "type": "object"
+    },
+    "CharacterDesignRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "request_key": {
+          "pattern": "^[a-zA-Z0-9_-]{8,80}$",
+          "title": "Request Key",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 4500,
+          "minLength": 10,
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Name",
+          "type": "string"
+        },
+        "count": {
+          "default": 3,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "key_color": {
+          "default": "magenta",
+          "enum": [
+            "magenta",
+            "green"
+          ],
+          "title": "Key Color",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_key",
+        "description",
+        "name",
+        "count",
+        "reference",
+        "key_color"
+      ],
+      "title": "CharacterDesignRequest",
       "type": "object"
     },
     "CharacterIdentity": {
@@ -2349,6 +2414,9 @@
     "artifact": {
       "$ref": "#/$defs/Artifact"
     },
+    "character_design_request": {
+      "$ref": "#/$defs/CharacterDesignRequest"
+    },
     "artwork_request": {
       "$ref": "#/$defs/ArtworkRequest"
     },
@@ -2376,6 +2444,7 @@
     "episode",
     "job",
     "artifact",
+    "character_design_request",
     "artwork_request",
     "artwork_job",
     "studio_message",

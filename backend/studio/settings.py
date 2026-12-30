@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="STUDIO_", env_file=ROOT / ".env", extra="ignore")
     data_dir: Path = ROOT / "data"
+    r2_auto_upload: bool = False
     runtime: str = "router"
     codex_model: str = ""
     codex_bin: str = "codex"

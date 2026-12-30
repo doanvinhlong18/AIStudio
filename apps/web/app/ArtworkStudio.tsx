@@ -1,6 +1,7 @@
 'use client';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {LoaderCircle,RefreshCw,Sparkles,Upload} from 'lucide-react';
+import {CharacterDesigner} from './CharacterDesigner';
 import type {ArtworkJob,ArtworkRequest,AssetPart,CharacterDefinition,PartRef} from '@studio/contracts';
 
 type ToolStatus={installed:boolean;version:string;model:string;router_configured:boolean;generation_provider:string;image_capability?:{available:boolean;reason?:string}};
@@ -15,6 +16,7 @@ async function request<T>(path:string,body?:unknown):Promise<T>{
 }
 
 export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];characters:CharacterDefinition[];onChange:()=>Promise<void>}){
+  const [mode,setMode]=useState<'new'|'pose'|'background'|'prop'>('new');
   const [status,setStatus]=useState<ToolStatus|null>(null),[jobs,setJobs]=useState<ArtworkJob[]>([]);
   const [kind,setKind]=useState<ArtworkRequest['kind']>('sprite'),[name,setName]=useState(''),[assetId,setAssetId]=useState(''),[prompt,setPrompt]=useState(''),[tags,setTags]=useState('');
   const [character,setCharacter]=useState(characters[0]?refValue(characters[0]):''),[expression,setExpression]=useState<Binding['expression']>('neutral'),[motion,setMotion]=useState<Binding['motion']>('idle');
@@ -56,13 +58,14 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
   const references=parts.filter(p=>p.image&&(!p.sprite||kind!=='sprite'||refValue(p.sprite.character)===character));
   return <section className="panel artwork-panel">
     <div className="section-heading"><div><h2><Sparkles size={19}/> Xưởng hình ảnh</h2><p>Tạo ảnh qua {status?.generation_provider==='codex-native'?'Codex ChatGPT':'9Router'}, tách nền và lưu bản nháp có phiên bản.</p></div><span className="subtle">sprite-gen {status?.version||'…'} · {status?.installed?'Đã cài':'Chưa cài'}</span></div>
+    <div className="artwork-modes" role="group" aria-label="Bạn muốn tạo gì?">{([{id:'new',name:'Nhân vật mới',detail:'Mô tả rồi chọn bản nháp'},{id:'pose',name:'Tư thế & biểu cảm',detail:'Cho nhân vật đã có'},{id:'background',name:'Bối cảnh',detail:'Không gian cho câu chuyện'},{id:'prop',name:'Đạo cụ',detail:'Đồ vật, vật dụng'}] as const).map(item=><button key={item.id} className={mode===item.id?'selected':''} aria-pressed={mode===item.id} onClick={()=>{setMode(item.id);setKind(item.id==='new'||item.id==='pose'?'sprite':item.id);setReference('');setError('');setMessage('');}}><strong>{item.name}</strong><span>{item.detail}</span></button>)}</div>
+    {mode==='new'?<CharacterDesigner parts={parts} status={status} onChange={onChange}/>:<>
     {error&&<p className="error" role="alert">{error}</p>}{message&&<p role="status" className="hint">{message}</p>}
     <div className="artwork-fields">
-      <label className="field"><span>Loại tài nguyên</span><select value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setReference('');}}><option value="sprite">Nhân vật / tư thế PNG</option><option value="background">Bối cảnh</option><option value="prop">Đạo cụ</option></select></label>
       <label className="field"><span>Tên hiển thị</span><input value={name} maxLength={150} placeholder="Nhân vật vui vẻ, vẫy tay" onChange={e=>setName(e.target.value)}/></label>
       <label className="field"><span>ID thư viện</span><input value={assetId} maxLength={80} pattern="[A-Za-z0-9_-]+" placeholder="character-happy-wave" onChange={e=>setAssetId(e.target.value)}/><small>Dùng lại ID để tạo phiên bản mới.</small></label>
       {kind==='sprite'&&<>
-        <label className="field"><span>Nhân vật cố định</span><select value={character} onChange={e=>{setCharacter(e.target.value);const c=characters.find(c=>refValue(c)===e.target.value);setReference(c?.base_sprite?refValue(c.base_sprite):'');}}>{characters.map(c=><option key={refValue(c)} value={refValue(c)}>{c.name} · v{c.version}</option>)}</select></label>
+        <label className="field"><span>Nhân vật cần tạo tư thế</span><select value={character} onChange={e=>{setCharacter(e.target.value);const c=characters.find(c=>refValue(c)===e.target.value);setReference(c?.base_sprite?refValue(c.base_sprite):'');}}>{characters.map(c=><option key={refValue(c)} value={refValue(c)}>{c.name} · v{c.version}</option>)}</select></label>
         <label className="field"><span>Biểu cảm</span><select value={expression} onChange={e=>setExpression(e.target.value as typeof expression)}>{['neutral','happy','sad','angry','surprised','thinking'].map(v=><option key={v}>{v}</option>)}</select></label>
         <label className="field"><span>Tư thế minh họa</span><select value={motion} onChange={e=>setMotion(e.target.value as typeof motion)}>{['idle','nod','wave','point','walk','sit'].map(v=><option key={v}>{v}</option>)}</select></label>
       </>}
@@ -78,7 +81,7 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
     <p className="hint">{upload?'Ảnh nhập không gọi model.':`Dùng tài khoản ${status?.generation_provider==='codex-native'?'Codex ChatGPT':'9Router'} đã cấu hình, có tính vào hạn mức.`} Sprite là tư thế tĩnh có chuyển động thở nhẹ. Chọn ảnh PNG chuẩn làm tham chiếu để tạo các tư thế tiếp theo.</p>
     {!upload&&status?.image_capability&&!status.image_capability.available&&<p className="hint">{status.image_capability.reason}</p>}
     {status&&!status.installed&&<p className="hint">Cài công cụ bằng: <code>python scripts/setup_spritegen.py</code></p>}
-    {jobs.length>0&&<div className="artwork-jobs">{jobs.map(job=>{
+    {jobs.length>0&&<div className="artwork-jobs">{jobs.filter(job=>!job.request.character_draft).map(job=>{
       const part=job.result&&parts.find(p=>p.id===job.result!.id&&p.version===job.result!.version);
       return <article className="artwork-job" key={job.id}>
         <div><strong>{job.request.name}</strong><span className="subtle"> · {({queued:'Trong hàng đợi',running:job.step==='process'?'Đang tách nền / chuẩn hóa':'Đang tạo ảnh',completed:'Chờ duyệt trong thư viện',failed:'Cần xử lý'} as Record<string,string>)[job.state]} · lần {job.attempts}</span></div>
@@ -88,5 +91,6 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
         {job.result&&<a className="text-button" href={`/api/artwork/jobs/${job.id}/provenance`}>Tải thông tin nguồn</a>}
       </article>;
     })}</div>}
+    </>}
   </section>;
 }

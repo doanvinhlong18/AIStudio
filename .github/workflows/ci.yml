@@ -24,6 +24,7 @@ jobs:
           cache-dependency-path: |
             requirements.lock
             requirements-build.lock
+            requirements-r2.lock
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
@@ -32,7 +33,7 @@ jobs:
         run: python -m venv .venv
       - name: Install Python dependencies
         run: |
-          node scripts/run_python.mjs -m pip install -r requirements-build.lock -r requirements.lock
+          node scripts/run_python.mjs -m pip install -r requirements-build.lock -r requirements.lock -r requirements-r2.lock
           node scripts/run_python.mjs -m pip install --no-deps --no-build-isolation -e .
       - run: npm ci
       - run: npm run contracts

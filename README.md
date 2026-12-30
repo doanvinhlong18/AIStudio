@@ -73,7 +73,7 @@ Mở **Sáng tạo cùng Mầm**, nhập điều bạn muốn làm. Ví dụ: �
 
 ## Tạo nền đẹp hơn, không cần OpenAI API key riêng
 
-Mở **Thư viện → Xưởng hình ảnh** để tạo nền, nhân vật/tư thế và đạo cụ qua 9Router; hoặc nhập ảnh có sẵn. Sprite-gen tách nền, thư viện giữ version và Remotion dựng PNG cùng SVG. Không cần OpenAI API key riêng; hạn mức tài khoản 9Router vẫn áp dụng. [Cách dùng và cài sprite-gen](docs/SPRITE_ART.md), [nguồn ảnh nền mẫu](docs/IMAGE_ASSETS.md). Tài nguyên mới luôn chờ duyệt, không tự thay hình trong các tập cũ.
+Mở **Thư viện → Xưởng hình ảnh** để tạo nhân vật mới từ mô tả (vai trò, ngoại hình, trang phục), xem 1–4 bản nháp rồi chọn mẫu; hoặc chuyển sang luồng tư thế cho nhân vật đã có. Mẫu đã chọn được lưu ở trạng thái chờ duyệt; sau khi bạn duyệt mới dùng được trong tập phim. Bạn cũng có thể tạo nền/đạo cụ qua 9Router hoặc nhập ảnh có sẵn. Sprite-gen tách nền, thư viện giữ version và Remotion dựng PNG cùng SVG. Không cần OpenAI API key riêng; hạn mức tài khoản 9Router vẫn áp dụng. [Cách dùng và cài sprite-gen](docs/SPRITE_ART.md), [nguồn ảnh nền mẫu](docs/IMAGE_ASSETS.md). Tài nguyên mới luôn chờ duyệt, không tự thay hình trong các tập cũ.
 
 Dàn mặc định hiện dùng **Bình dạng sticker PNG** và [năm mẫu chưa đặt danh tính: 3 nam, 2 nữ](output/imagegen/cast-neutral-v1/README.md), viền kem, màu ấm và nền vẽ có chiều sâu. Không tạo lại nhân vật An/Bình SVG hoặc các module tóc/áo cũ. Thư viện cũ chuyển bằng `scripts/adopt_sticker_cast.py`; phiên bản lịch sử vẫn đọc được, còn AI và giao diện chỉ chọn dàn đang dùng.
 
@@ -158,6 +158,10 @@ Pipeline 8 phase dùng các vai trò hiện có: nghiên cứu → world → art
 Trong **Thư viện → Thiết kế bối cảnh**, tạo hồ sơ địa điểm, chạy từng phase khi runtime đã cấu hình, tạo/collect ảnh thật và xem gate trước khi duyệt. Engine ảnh được chọn rõ bằng `STUDIO_IMAGE_ENGINE=9router` hoặc `codex-native`; công cụ kiểm tra khả năng thực tế, không tự fallback. Bối cảnh đã duyệt được tái sử dụng theo version, hỗ trợ flat hoặc nhiều layer với parallax/occlusion.
 
 Kiểm tra offline: `python scripts/audit_project_skills.py` và `python scripts/verify_environments.py`. Ba bộ mẫu chỉ kiểm thử contract/handoff, không phải bằng chứng đã sinh ảnh hay QA thị giác.
+
+## Tự lưu media lên Cloudflare R2
+
+Bật `STUDIO_R2_AUTO_UPLOAD=true` trong `.env`, điền khóa có quyền **Object Read & Write** của bucket vào `.env.r2`, chạy `scripts/setup_r2.ps1` và khởi động lại studio. Ảnh mới (kể cả ảnh nhập), ảnh gốc/provenance, âm thanh, video MP4, thumbnail, phụ đề và metadata sẽ được lưu lên R2 qua hàng đợi bền vững. Mất mạng được tự thử lại, không tạo lại ảnh hoặc render lại video. Bản local vẫn được giữ để studio hoạt động. [Cấu hình và kiểm tra hàng đợi](docs/R2_STORAGE.md).
 
 ## Dữ liệu và kiến trúc
 

@@ -9,6 +9,7 @@ import {StudioWorkspace} from './StudioWorkspace';
 import {StoryCast} from './StoryCast';
 import {storyName} from './storyNames';
 import {QARecovery} from './QARecovery';
+import {VideoLibrary} from './VideoLibrary';
 
 type Health={worker_online:boolean;router_configured:boolean;runtime:string;model:string;voice_installed:boolean;vision:boolean;cache:{items:number;hits:number}};
 type Preview={id:string;duration:number;artifacts:Record<string,string>;human_approved:boolean};
@@ -110,8 +111,8 @@ export default function Studio(){
           <div className="section-heading"><div><h2>Nhân vật & biểu cảm</h2></div><select value={expression} onChange={e=>setExpression(e.target.value)}>{['neutral','happy','sad','angry','surprised','thinking'].map(e=><option key={e}>{e}</option>)}</select></div><div className="character-grid">{data.characters.map(c=><div className="character-card character-0" key={`${c.id}-${c.version}`}><div className="character-art"><img src={`/api/characters/${c.id}/${c.version}/preview?expression=${expression}`} alt={c.name}/></div><div className="character-info"><strong>{c.name} · v{c.version}</strong>{!c.approved&&<button className="button small" disabled={!!busy} onClick={()=>act(`char-${c.id}`,()=>api(`characters/${c.id}/${c.version}/approve`,'POST'))}>Duyệt nhân vật</button>}</div></div>)}</div>
         </>}
         {tab==='results'&&<>
-          <div className="page-heading"><div className="eyebrow">NHỮNG CÂU CHUYỆN ĐÃ THÀNH HÌNH</div><h1>Góc chiếu phim nhỏ</h1><p>Xem lại video và tải bộ file để lưu trữ hoặc đăng kênh thủ công.</p></div>
-          <section className="panel">{episodeRows(data.episodes.filter(e=>!!e.artifacts.video))}</section>
+          <div className="page-heading"><div className="eyebrow">NHỮNG CÂU CHUYỆN ĐÃ THÀNH HÌNH</div><h1>Góc chiếu phim nhỏ</h1><p>Video trên máy và trên R2, cùng trạng thái lưu trữ của từng bản.</p></div>
+          <VideoLibrary episodes={data.episodes} onOpenEpisode={goEpisode}/>
           {data.previews.length>0&&<><div className="section-heading"><div><h2>Video kiểm thử kỹ thuật</h2><p>Truyện mẫu gốc kiểm tra TTS, hoạt hình và phụ đề. Các mẫu này chưa được người dùng duyệt.</p></div></div><div className="preview-grid">{data.previews.map(p=><section className="panel fixture-card" key={p.id}><video controls preload="metadata" src={fileUrl(p.artifacts.video)} poster={fileUrl(p.artifacts.thumbnail)}/><h3>{p.id}</h3><p>{p.duration.toFixed(2)} giây · 1080×1920 · 30 fps</p><span className="tiny-status">Video kiểm thử · Chưa duyệt</span><div className="download-row">{Object.entries(p.artifacts).map(([name,path])=><a className="button small" key={name} href={fileUrl(path,true)}><ArrowDownToLine size={13}/>{name}</a>)}</div></section>)}</div></>}
         </>}
         {tab==='production'&&<>
