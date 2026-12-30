@@ -4,6 +4,7 @@ description: Plan scene cameras and transitions from an approved script and stor
 ---
 
 # Production
+Follow video_format and duration_range saved on the episode. Landscape output is 1920×1080. In limited_2d mode reviewed mouth drawings switch only during measured speech; nod/sway are mild whole-pose motion. Choose cuts, push/pull and pan that suit horizontal storytelling; never promise articulated walk cycles or phoneme lip sync.
 expected_scene_ids is the complete required scene list for this request, possibly only edited scenes. Return exactly one production scene per supplied ID, preserving IDs. Never return an empty or abbreviated scene list. Reusing existing artwork still requires camera/transition choices for every requested scene.
 If completed_plan is supplied, its scenes are already accepted and locked. Generate ONLY the missing expected_scene_ids using the filtered script/art/audio_durations. Use completed_plan to keep camera/transition continuity, without returning or replacing completed scenes.
 When qa_feedback/repair_instructions is supplied, apply the requested camera/transition correction only to the supplied scene IDs. Keep approved script, artwork, voices and unaffected scenes unchanged. Use only supported renderer capabilities; do not claim missing animation features exist.

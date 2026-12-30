@@ -7,6 +7,8 @@ description: Thiết lập Art Direction Bible cho bối cảnh 2D bán hiện t
 
 Phase `art-direction` của AIStudio, do vai trò **art** hiện có thực hiện. Kích hoạt khi yêu cầu phù hợp description hoặc workflow chỉ định phase này; không tạo agent khác.
 
+Nếu brief/constraints chọn flat_2d, ưu tiên nét viền đen và các mảng màu phẳng thay cho hướng bán hiện thực mặc định. Giữ phối cảnh, chi tiết văn hóa và vùng diễn đáng tin cậy, nhưng hạn chế đổ khối/texture; không thêm viền kem vào nhân vật mới hay bối cảnh. Khung ngang 16:9 dùng một nền phẳng và vùng sàn diễn rộng; không đổi thiết kế của nhân vật cũ.
+
 ## Input / output
 
 - Input: Research Manifest, World Bible và phong cách/ảnh nhân vật đã có.

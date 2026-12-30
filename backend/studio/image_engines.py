@@ -58,7 +58,7 @@ class RouterImageEngine:
     async def generate(self, prompt, model, kind, reference, folder):
         cfg = self.cfg
         fields = {"model": model, "prompt": prompt, "n": 1,
-                  "size": "1152x2048" if kind == "background" else "1024x1024",
+                  "size": "2048x1152" if kind == "background-landscape" else "1152x2048" if kind == "background" else "1024x1024",
                   "quality": "high", "response_format": "b64_json", "output_format": "png"}
         if reference:
             fields["image"] = "data:image/png;base64," + base64.b64encode(reference.read_bytes()).decode("ascii")

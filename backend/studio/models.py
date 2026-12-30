@@ -2,6 +2,7 @@ from enum import StrEnum
 import unicodedata
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from .visual_styles import VisualStyle, VideoFormat, AnimationMode
 
 
 class Model(BaseModel):
@@ -32,6 +33,11 @@ class Series(Model):
     name: str = "Chuyện nhỏ mỗi ngày"
     audience: str = "Người xem phổ thông"
     style: str = STICKER_STYLE
+    visual_style: VisualStyle = "series"
+    video_format: VideoFormat = "portrait"
+    animation_mode: AnimationMode = "still"
+    target_seconds: int = Field(default=75, ge=60, le=1800)
+    show_captions: bool = True
     rules: str = "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng."
     voice: Literal["vi_VN-vais1000-medium"] = "vi_VN-vais1000-medium"
     speech_mode: Literal["narration", "dialogue"] = "narration"
@@ -96,6 +102,7 @@ class SpriteBinding(Model):
     character: PartRef
     expression: Expression = "neutral"
     motion: Motion = "idle"
+    mouth: Literal["unspecified", "closed", "open"] = "unspecified"
 
 
 class AssetPart(Model):
@@ -248,6 +255,9 @@ class Visibility(Model):
 class Actor(Visibility):
     character: PartRef
     sprite: PartRef | None = None
+    rest_sprite: PartRef | None = None
+    talking_sprite: PartRef | None = None
+    narrates: bool = False
     expression: Expression = "neutral"
     motion: Motion = "idle"
     x: float = Field(default=0.5, ge=0.18, le=0.82)
@@ -273,6 +283,8 @@ class ArtScene(Model):
 
     @model_validator(mode="after")
     def layer_order(self):
+        if sum(a.narrates for a in self.actors) > 1:
+            raise ValueError("Một cảnh chỉ có tối đa một nhân vật dẫn chuyện")
         if len({v.id for v in self.layers}) != len(self.layers):
             raise ValueError("Scene layer IDs must be unique")
         return self
@@ -331,14 +343,23 @@ class Cue(Model):
     speaker_id: str | None = None
 
 
+class SpeechWindow(Model):
+    start: float = Field(ge=0)
+    end: float = Field(gt=0)
+    speaker_id: str | None = None
+
+
 class ScenePlan(ArtScene):
     duration_frames: int = Field(ge=1)
     audio: list[AudioSegment]
     cues: list[Cue]
+    speech_windows: list[SpeechWindow] = Field(default_factory=list)
     transition: Literal["cut", "fade"] = "cut"
 
 
 class Timeline(Model):
+    animation_mode: AnimationMode = "still"
+    show_captions: bool = True
     series_name: str = "Chuyện nhỏ mỗi ngày"
     width: int = 1080
     height: int = 1920
@@ -408,6 +429,12 @@ class EpisodeSpec(Model):
     timeline: Timeline | None = None
     duration: float = 0
     duration_range: tuple[float, float] = (60, 90)
+    video_format: VideoFormat = "portrait"
+    animation_mode: AnimationMode = "still"
+    visual_style: VisualStyle = "series"
+    style_snapshot: str = ""
+    performance_retry: bool = False
+    show_captions: bool = True
     auto_repair: bool = True
     auto_repair_attempts: int = Field(default=0, ge=0)
     timing_repair_requested: bool = False
@@ -424,8 +451,8 @@ class EpisodeSpec(Model):
 
     @model_validator(mode="after")
     def duration_bounds(self):
-        if not 60 <= self.duration_range[0] <= self.duration_range[1] <= 90:
-            raise ValueError("Mục tiêu thời lượng phải nằm trong 60–90 giây")
+        if not 60 <= self.duration_range[0] <= self.duration_range[1] <= 1800:
+            raise ValueError("Mục tiêu thời lượng phải nằm trong 60–1800 giây")
         return self
 
 
@@ -470,6 +497,7 @@ class Action(Model):
 
 
 class SceneEdit(Model):
+    narrates: bool | None = None
     narration: str | None = Field(default=None, max_length=900)
     dialogue: list[DialogueTurn] | None = Field(default=None, max_length=20)
     visual: str | None = Field(default=None, min_length=1, max_length=600)
@@ -503,6 +531,8 @@ class ArtworkRequest(Model):
     new_character: NewCharacter | None = None
     key_color: Literal["magenta", "green"] = "magenta"
     character_draft: bool = False
+    visual_style: VisualStyle = "series"
+    image_format: VideoFormat = "portrait"
 
     @model_validator(mode="after")
     def binding(self):
@@ -527,6 +557,7 @@ class CharacterDesignRequest(Model):
     reference_upload: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     reference_mode: Literal["style", "identity"] = "identity"
     source_mode: Literal["reference", "import"] = "reference"
+    visual_style: VisualStyle = "series"
     key_color: Literal["magenta", "green"] = "magenta"
 
     @field_validator("description", "name", mode="before")

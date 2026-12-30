@@ -45,6 +45,33 @@
           ],
           "default": null
         },
+        "rest_sprite": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "talking_sprite": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "narrates": {
+          "default": false,
+          "title": "Narrates",
+          "type": "boolean"
+        },
         "expression": {
           "default": "neutral",
           "enum": [
@@ -93,6 +120,9 @@
         "fade_out",
         "character",
         "sprite",
+        "rest_sprite",
+        "talking_sprite",
+        "narrates",
         "expression",
         "motion",
         "x",
@@ -420,6 +450,25 @@
           "default": false,
           "title": "Character Draft",
           "type": "boolean"
+        },
+        "visual_style": {
+          "default": "series",
+          "enum": [
+            "series",
+            "flat_2d",
+            "sticker"
+          ],
+          "title": "Visual Style",
+          "type": "string"
+        },
+        "image_format": {
+          "default": "portrait",
+          "enum": [
+            "portrait",
+            "landscape"
+          ],
+          "title": "Image Format",
+          "type": "string"
         }
       },
       "required": [
@@ -435,7 +484,9 @@
         "sprite",
         "new_character",
         "key_color",
-        "character_draft"
+        "character_draft",
+        "visual_style",
+        "image_format"
       ],
       "title": "ArtworkRequest",
       "type": "object"
@@ -788,6 +839,16 @@
           "title": "Source Mode",
           "type": "string"
         },
+        "visual_style": {
+          "default": "series",
+          "enum": [
+            "series",
+            "flat_2d",
+            "sticker"
+          ],
+          "title": "Visual Style",
+          "type": "string"
+        },
         "key_color": {
           "default": "magenta",
           "enum": [
@@ -807,6 +868,7 @@
         "reference_upload",
         "reference_mode",
         "source_mode",
+        "visual_style",
         "key_color"
       ],
       "title": "CharacterDesignRequest",
@@ -1211,6 +1273,49 @@
           "title": "Duration Range",
           "type": "array"
         },
+        "video_format": {
+          "default": "portrait",
+          "enum": [
+            "portrait",
+            "landscape"
+          ],
+          "title": "Video Format",
+          "type": "string"
+        },
+        "animation_mode": {
+          "default": "still",
+          "enum": [
+            "still",
+            "limited_2d"
+          ],
+          "title": "Animation Mode",
+          "type": "string"
+        },
+        "visual_style": {
+          "default": "series",
+          "enum": [
+            "series",
+            "flat_2d",
+            "sticker"
+          ],
+          "title": "Visual Style",
+          "type": "string"
+        },
+        "style_snapshot": {
+          "default": "",
+          "title": "Style Snapshot",
+          "type": "string"
+        },
+        "performance_retry": {
+          "default": false,
+          "title": "Performance Retry",
+          "type": "boolean"
+        },
+        "show_captions": {
+          "default": true,
+          "title": "Show Captions",
+          "type": "boolean"
+        },
         "auto_repair": {
           "default": true,
           "title": "Auto Repair",
@@ -1322,6 +1427,12 @@
         "timeline",
         "duration",
         "duration_range",
+        "video_format",
+        "animation_mode",
+        "visual_style",
+        "style_snapshot",
+        "performance_retry",
+        "show_captions",
         "auto_repair",
         "auto_repair_attempts",
         "timing_repair_requested",
@@ -1869,6 +1980,13 @@
           "title": "Cues",
           "type": "array"
         },
+        "speech_windows": {
+          "items": {
+            "$ref": "#/$defs/SpeechWindow"
+          },
+          "title": "Speech Windows",
+          "type": "array"
+        },
         "transition": {
           "default": "cut",
           "enum": [
@@ -1891,6 +2009,7 @@
         "duration_frames",
         "audio",
         "cues",
+        "speech_windows",
         "transition"
       ],
       "title": "ScenePlan",
@@ -2006,6 +2125,46 @@
           "title": "Style",
           "type": "string"
         },
+        "visual_style": {
+          "default": "series",
+          "enum": [
+            "series",
+            "flat_2d",
+            "sticker"
+          ],
+          "title": "Visual Style",
+          "type": "string"
+        },
+        "video_format": {
+          "default": "portrait",
+          "enum": [
+            "portrait",
+            "landscape"
+          ],
+          "title": "Video Format",
+          "type": "string"
+        },
+        "animation_mode": {
+          "default": "still",
+          "enum": [
+            "still",
+            "limited_2d"
+          ],
+          "title": "Animation Mode",
+          "type": "string"
+        },
+        "target_seconds": {
+          "default": 75,
+          "maximum": 1800,
+          "minimum": 60,
+          "title": "Target Seconds",
+          "type": "integer"
+        },
+        "show_captions": {
+          "default": true,
+          "title": "Show Captions",
+          "type": "boolean"
+        },
         "rules": {
           "default": "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng.",
           "title": "Rules",
@@ -2042,6 +2201,11 @@
         "name",
         "audience",
         "style",
+        "visual_style",
+        "video_format",
+        "animation_mode",
+        "target_seconds",
+        "show_captions",
         "rules",
         "voice",
         "speech_mode",
@@ -2049,6 +2213,40 @@
         "artwork_approved"
       ],
       "title": "Series",
+      "type": "object"
+    },
+    "SpeechWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "number"
+        },
+        "speaker_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker Id"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "speaker_id"
+      ],
+      "title": "SpeechWindow",
       "type": "object"
     },
     "SpriteBinding": {
@@ -2082,12 +2280,23 @@
           ],
           "title": "Motion",
           "type": "string"
+        },
+        "mouth": {
+          "default": "unspecified",
+          "enum": [
+            "unspecified",
+            "closed",
+            "open"
+          ],
+          "title": "Mouth",
+          "type": "string"
         }
       },
       "required": [
         "character",
         "expression",
-        "motion"
+        "motion",
+        "mouth"
       ],
       "title": "SpriteBinding",
       "type": "object"
@@ -2308,6 +2517,20 @@
     "Timeline": {
       "additionalProperties": false,
       "properties": {
+        "animation_mode": {
+          "default": "still",
+          "enum": [
+            "still",
+            "limited_2d"
+          ],
+          "title": "Animation Mode",
+          "type": "string"
+        },
+        "show_captions": {
+          "default": true,
+          "title": "Show Captions",
+          "type": "boolean"
+        },
         "series_name": {
           "default": "Chuyện nhỏ mỗi ngày",
           "title": "Series Name",
@@ -2366,6 +2589,8 @@
         }
       },
       "required": [
+        "animation_mode",
+        "show_captions",
         "series_name",
         "width",
         "height",

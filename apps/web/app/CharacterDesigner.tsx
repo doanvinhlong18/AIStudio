@@ -2,6 +2,7 @@
 
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Check,ChevronDown,LoaderCircle,RefreshCw,Sparkles} from 'lucide-react';
+import {VisualStyleSelect} from './StorySettings';
 import {ImageUploader,type UploadedImage} from './ImageUploader';
 import type {ArtworkJob,AssetPart} from '@studio/contracts';
 
@@ -16,6 +17,7 @@ export function CharacterDesigner({parts,status,onChange}:{parts:AssetPart[];sta
   const [description,setDescription]=useState(''),[name,setName]=useState(''),[count,setCount]=useState(3),[reference,setReference]=useState(''),[keyColor,setKeyColor]=useState('magenta');
   const [groups,setGroups]=useState<Design[]>([]),[busy,setBusy]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState('');
   const [uploaded,setUploaded]=useState<UploadedImage|null>(null),[uploadBusy,setUploadBusy]=useState(false),[sourceMode,setSourceMode]=useState<'reference'|'import'>('reference'),[referenceMode,setReferenceMode]=useState<'identity'|'style'>('identity');
+  const [visualStyle,setVisualStyle]=useState('series');
   const direct=!!uploaded&&sourceMode==='import',effectiveCount=direct?1:count;
   const lastRequest=useRef({signature:'',key:''});
   const load=useCallback(async()=>{setGroups(await call<Design[]>('character-designs'));},[]);
@@ -24,7 +26,7 @@ export function CharacterDesigner({parts,status,onChange}:{parts:AssetPart[];sta
   async function create(fresh=false){
     const [id,version]=reference.split('@');
     const brief=description.trim();
-    const body={description:brief.length>=10?brief:uploaded?(direct?'Nhập nhân vật từ ảnh đã tải lên. ':'Tạo nhân vật minh họa từ ảnh đã tải lên. ')+brief:brief,name:name.trim(),count:effectiveCount,reference:!uploaded&&reference?{id,version:Number(version)}:null,reference_upload:uploaded?.id??null,reference_mode:referenceMode,source_mode:direct?'import':'reference',key_color:keyColor};
+    const body={visual_style:visualStyle,description:brief.length>=10?brief:uploaded?(direct?'Nhập nhân vật từ ảnh đã tải lên. ':'Tạo nhân vật minh họa từ ảnh đã tải lên. ')+brief:brief,name:name.trim(),count:effectiveCount,reference:!uploaded&&reference?{id,version:Number(version)}:null,reference_upload:uploaded?.id??null,reference_mode:referenceMode,source_mode:direct?'import':'reference',key_color:keyColor};
     const signature=JSON.stringify(body);
     if(fresh||lastRequest.current.signature!==signature)lastRequest.current={signature,key:crypto.randomUUID()};
     await act('create',async()=>{await call('character-designs',{...body,request_key:lastRequest.current.key});setMessage(`Đã xếp ${effectiveCount} phương án. Bản nháp sẽ hiện bên dưới; chưa thêm nhân vật vào thư viện.`);});
@@ -33,6 +35,7 @@ export function CharacterDesigner({parts,status,onChange}:{parts:AssetPart[];sta
   return <div className="character-designer">
     <div className="character-design-intro"><h3>Bạn mô tả, xưởng đưa ra vài phương án</h3><p>Vai trò trong câu chuyện, độ tuổi, dáng người, gương mặt, tóc, trang phục, tính cách… Bạn có thể viết tự nhiên trong một đoạn.</p></div>
     {error&&<p className="error" role="alert">{error}</p>}{message&&<p className="character-design-message" role="status">{message}</p>}
+    <VisualStyleSelect value={visualStyle} onChange={setVisualStyle} disabled={direct}/>
     <ImageUploader value={uploaded} onChange={setUploaded} onBusy={setUploadBusy} label="Tải ảnh nhân vật lên"/>
     {uploaded&&<div className="character-design-options"><label className="field"><span>Cách dùng ảnh</span><select value={sourceMode} onChange={e=>setSourceMode(e.target.value as typeof sourceMode)}><option value="reference">Tạo bản nháp từ ảnh</option><option value="import">Dùng ảnh này làm nhân vật</option></select></label>{!direct&&<label className="field"><span>Tham khảo từ ảnh</span><select value={referenceMode} onChange={e=>setReferenceMode(e.target.value as typeof referenceMode)}><option value="identity">Giữ ngoại hình, đổi theo mô tả</option><option value="style">Chỉ học nét vẽ, tạo ngoại hình mới</option></select></label>}</div>}
     <label className="field"><span>{uploaded?'Mô tả bổ sung (không bắt buộc)':'Mô tả nhân vật bạn muốn tạo'}</span><textarea rows={5} maxLength={4500} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Ví dụ: Một cô giáo khoảng 30 tuổi, dáng nhỏ nhắn, mặt tròn, tóc đen ngang vai, đeo kính tròn và mặc áo dài xanh nhạt. Tính cách kiên nhẫn, hơi vụng về nhưng rất gần gũi. Nhân vật sẽ hướng dẫn các em nhỏ khám phá thiên nhiên."/></label>

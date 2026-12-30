@@ -34,6 +34,7 @@ class CharacterDesigns:
                         "Create one complete full-body character, not a contact sheet. Preserve every explicit "
                         "role, age, appearance and clothing constraint in the brief. Explore a distinct face, "
                         "silhouette and visual details only where the brief leaves room; do not change fixed attributes."),
+                visual_style=request.visual_style,
                 reference=request.reference,
                 reference_upload=request.reference_upload if request.source_mode == "reference" else None,
                 reference_mode=request.reference_mode if request.reference_upload else "style",
@@ -91,7 +92,7 @@ class CharacterDesigns:
             approved = bool(part["approved"] and character["approved"])
         return {"id": id, "name": request.name or f"Nhân vật mới {row['sequence']}",
                 "description": request.description, "count": request.count, "drafts": drafts,
-                "source_mode": request.source_mode,
+                "source_mode": request.source_mode, "visual_style": request.visual_style,
                 "source_url": f"/api/artwork/uploads/{request.reference_upload}" if request.reference_upload else None,
                 "chosen": row["chosen"], "publication": publication, "approved": approved,
                 "created_at": row["created_at"]}
@@ -117,7 +118,7 @@ class CharacterDesigns:
         request = CharacterDesignRequest.model_validate_json(row["request"])
         chosen = ArtworkRequest(
             request_key=f"design-choice-{id}", asset_id=f"character-{id}-base", name=group["name"], kind="sprite",
-            prompt=request.description, new_character={"id": f"character-{id}", "name": group["name"]},
+            prompt=request.description, visual_style=request.visual_style, new_character={"id": f"character-{id}", "name": group["name"]},
             key_color=request.key_color, tags=["character-design", id, f"source-{job_id}"],
         )
         with self.db.connect() as c:

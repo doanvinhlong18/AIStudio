@@ -73,6 +73,8 @@ Mở **Sáng tạo cùng Mầm**, nhập điều bạn muốn làm. Ví dụ: �
 
 ## Tạo nền đẹp hơn, không cần OpenAI API key riêng
 
+Muốn làm video kể chuyện nét vẽ 2D viền đen, màu phẳng, mở **Series & giọng kể → Hình ảnh & cách dựng → Chọn mẫu Kể chuyện 2D**. Mẫu hỗ trợ khung ngang 16:9, thời lượng 1–30 phút, phụ đề tùy chọn và bộ ảnh miệng nói có duyệt. [Cách dùng và giới hạn diễn xuất](docs/STORY_2D.md).
+
 Mở **Thư viện → Xưởng hình ảnh** để tạo nhân vật mới từ mô tả (vai trò, ngoại hình, trang phục), xem 1–4 bản nháp rồi chọn mẫu; hoặc chuyển sang luồng tư thế cho nhân vật đã có. Mẫu đã chọn được lưu ở trạng thái chờ duyệt; sau khi bạn duyệt mới dùng được trong tập phim. Trong **Nhân vật mới** và **Bối cảnh**, có thể tải ảnh PNG/JPEG/WebP lên để tạo bản nháp dựa theo ảnh hoặc dùng chính ảnh đó, không gọi AI. Bạn cũng có thể tạo nền/đạo cụ qua 9Router hoặc nhập ảnh có sẵn. Sprite-gen tách nền, thư viện giữ version và Remotion dựng PNG cùng SVG. Không cần OpenAI API key riêng; hạn mức tài khoản 9Router vẫn áp dụng. [Cách dùng và cài sprite-gen](docs/SPRITE_ART.md), [nguồn ảnh nền mẫu](docs/IMAGE_ASSETS.md). Tài nguyên mới luôn chờ duyệt, không tự thay hình trong các tập cũ.
 
 Dàn mặc định hiện dùng **Bình dạng sticker PNG** và [năm mẫu chưa đặt danh tính: 3 nam, 2 nữ](output/imagegen/cast-neutral-v1/README.md), viền kem, màu ấm và nền vẽ có chiều sâu. Không tạo lại nhân vật An/Bình SVG hoặc các module tóc/áo cũ. Thư viện cũ chuyển bằng `scripts/adopt_sticker_cast.py`; phiên bản lịch sử vẫn đọc được, còn AI và giao diện chỉ chọn dàn đang dùng.

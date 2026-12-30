@@ -39,6 +39,6 @@ class AutomaticAssetPlan(Model):
             raise ValueError("Đạo cụ cần gắn với bối cảnh có nguồn tham chiếu")
         if any(e.reuse and any(p.project_key == e.key for p in self.props) for e in self.environments):
             raise ValueError("Không thay đổi project đã duyệt để thêm đạo cụ; tạo một project mới")
-        if self.duration_range and not 60 <= self.duration_range[0] <= self.duration_range[1] <= 90:
-            raise ValueError("Thời lượng phải nằm trong 60–90 giây")
+        if self.duration_range and not 60 <= self.duration_range[0] <= self.duration_range[1] <= 1800:
+            raise ValueError("Thời lượng phải nằm trong 60–1800 giây")
         return self

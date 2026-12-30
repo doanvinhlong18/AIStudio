@@ -35,7 +35,8 @@ class AutomaticAssets:
                 "episode": ep.id,
                 "script": ep.script.model_dump(),
                 "qa": ep.qa_feedback.model_dump() if ep.qa_feedback else None,
-                "style": self.db.get("series", "main")["style"],
+                "style": ep.style_snapshot or self.db.get("series", "main")["style"],
+                **({"visual_style": ep.visual_style, "video_format": ep.video_format} if ep.style_snapshot else {}),
             }
         )
 
@@ -60,7 +61,8 @@ class AutomaticAssets:
                     "qa_feedback": ep.qa_feedback.model_dump() if ep.qa_feedback else None,
                     "library": catalog(self.db),
                     "environments": self.environments.catalog(),
-                    "series": self.db.get("series", "main"),
+                    "series": {**self.db.get("series", "main"), "style": ep.style_snapshot or self.db.get("series", "main")["style"]},
+                    "duration_range": ep.duration_range, "video_format": ep.video_format, "visual_style": ep.visual_style,
                 },
                 AutomaticAssetPlan,
                 ep.id,
@@ -80,6 +82,10 @@ class AutomaticAssets:
             self.check(ep)
             self.save(key, state)
         plan = AutomaticAssetPlan.model_validate(state["plan"])
+        if plan.duration_range and not (ep.duration_range[0] <= plan.duration_range[0] <= plan.duration_range[1] <= ep.duration_range[1]):
+            plan.duration_range = None
+            state["plan"] = plan.model_dump(mode="json")
+            self.save(key, state)
         if state.get("last_revision") != ep.revision:
             # This is an explicit new retry, not a worker restart; failed image requests remain opt-in.
             for id in state["jobs"]:
@@ -108,7 +114,8 @@ class AutomaticAssets:
                     {
                         "task": task.model_dump(mode="json"),
                         "props": [p.model_dump() for p in props],
-                        "style": self.db.get("series", "main")["style"],
+                        "style": ep.style_snapshot or self.db.get("series", "main")["style"],
+                        **({"visual_style": ep.visual_style, "video_format": ep.video_format} if ep.style_snapshot else {}),
                     }
                 )[:24]
                 brief = EnvironmentBrief(
@@ -118,7 +125,7 @@ class AutomaticAssets:
                     region=task.region,
                     period=task.period,
                     constraints=[
-                        "One main camera and one daylight variant. Flat painted background; clear floor for existing chibi characters. Keep handoff JSON concise.",
+                        f"One main camera and one daylight variant. Output format {ep.video_format}; art direction: {ep.style_snapshot}. Clear floor for actors. Keep handoff JSON concise.",
                         "Props requested as separate images MUST appear as exact non-fixed layout object IDs and prop registry IDs: "
                         + ", ".join(p.key for p in props),
                         *[f"{p.key}: {p.name}. {p.brief}" for p in props],
@@ -205,6 +212,7 @@ class AutomaticAssets:
                     variant_id=variant,
                     object_ids=objects,
                     correction=project.get("correction", ""),
+                    visual_style=ep.visual_style, image_format=ep.video_format,
                 )
                 request_jobs = project.setdefault("request_jobs", {})
                 request_id = f"{attempt}:{part_key}"
@@ -372,7 +380,7 @@ class AutomaticAssets:
 
     def resume(self, ep, plan):
         ep.timing_repair_requested = False
-        if plan.duration_range:
+        if plan.duration_range and ep.duration_range[0] <= plan.duration_range[0] <= plan.duration_range[1] <= ep.duration_range[1]:
             ep.duration_range = plan.duration_range
         ep.qa_repair = QARepairPlan(
             action="storyboard",

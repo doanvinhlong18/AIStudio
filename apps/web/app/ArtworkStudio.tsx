@@ -1,6 +1,7 @@
 'use client';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {LoaderCircle,RefreshCw,Sparkles} from 'lucide-react';
+import {VisualStyleSelect} from './StorySettings';
 import {CharacterDesigner} from './CharacterDesigner';
 import {ImageUploader,type UploadedImage} from './ImageUploader';
 import type {ArtworkJob,ArtworkRequest,AssetPart,CharacterDefinition,PartRef} from '@studio/contracts';
@@ -24,6 +25,7 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
   const [reference,setReference]=useState(''),[keyColor,setKeyColor]=useState<'magenta'|'green'>('magenta');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
   const [uploaded,setUploaded]=useState<UploadedImage|null>(null),[uploadBusy,setUploadBusy]=useState(false),[uploadMode,setUploadMode]=useState<'reference'|'import'>('reference');
+  const [visualStyle,setVisualStyle]=useState('series'),[imageFormat,setImageFormat]=useState('landscape');
   const direct=!!uploaded&&(kind==='sprite'||uploadMode==='import');
   const lastRequest=useRef({signature:'',key:''});
   useEffect(()=>{
@@ -41,7 +43,7 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
     try{
       const brief=prompt.trim();
       const imagePrompt=brief.length>=10?brief:uploaded?(direct?'Ảnh nhập từ thư viện cá nhân. ':kind==='background'?'Tạo bối cảnh minh họa dựa trên ảnh đã tải lên. ':'Tạo đạo cụ minh họa dựa trên ảnh đã tải lên. ')+brief:brief;
-      const body={asset_id:assetId,name,kind,prompt:imagePrompt,tags:tags.split(',').map(t=>t.trim()).filter(Boolean),reference:!uploaded&&reference?parseRef(reference):null,reference_upload:uploaded&&!direct?uploaded.id:null,
+      const body={visual_style:visualStyle,image_format:imageFormat,asset_id:assetId,name,kind,prompt:imagePrompt,tags:tags.split(',').map(t=>t.trim()).filter(Boolean),reference:!uploaded&&reference?parseRef(reference):null,reference_upload:uploaded&&!direct?uploaded.id:null,
         sprite:kind==='sprite'?{character:parseRef(character),expression,motion}:null,key_color:keyColor};
       const signature=JSON.stringify({...body,upload_id:uploaded?.id,direct});
       if(lastRequest.current.signature!==signature)lastRequest.current={signature,key:crypto.randomUUID()};
@@ -61,6 +63,7 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
     <ImageUploader value={uploaded} onChange={image=>{setUploaded(image);if(image){if(!name.trim())setName(image.name.replace(/\.[^.]+$/,'').slice(0,150));if(!assetId.trim())setAssetId(`${kind}-${crypto.randomUUID()}`);}}} onBusy={setUploadBusy} label={kind==='background'?'Tải ảnh bối cảnh lên':'Tải ảnh lên'}/>
     {uploaded&&kind!=='sprite'&&<label className="field"><span>Cách dùng ảnh</span><select value={uploadMode} onChange={e=>setUploadMode(e.target.value as typeof uploadMode)}><option value="reference">Tạo bản nháp từ ảnh</option><option value="import">Dùng ảnh này làm {kind==='background'?'bối cảnh':'đạo cụ'}</option></select></label>}
     <div className="artwork-fields">
+      <VisualStyleSelect value={visualStyle} onChange={setVisualStyle} disabled={direct||kind==='sprite'}/>{kind==='background'&&<label className="field"><span>Khung ảnh</span><select value={imageFormat} disabled={direct} onChange={e=>setImageFormat(e.target.value)}><option value="landscape">Ngang 16:9</option><option value="portrait">Dọc 9:16</option></select></label>}
       <label className="field"><span>Tên hiển thị</span><input value={name} maxLength={150} placeholder="Nhân vật vui vẻ, vẫy tay" onChange={e=>setName(e.target.value)}/></label>
       <label className="field"><span>ID thư viện</span><input value={assetId} maxLength={80} pattern="[A-Za-z0-9_-]+" placeholder="character-happy-wave" onChange={e=>setAssetId(e.target.value)}/><small>Dùng lại ID để tạo phiên bản mới.</small></label>
       {kind==='sprite'&&<>
@@ -77,7 +80,7 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
       <button className="button primary" disabled={busy||uploadBusy||!status||!name.trim()||!/^[A-Za-z0-9_-]{1,80}$/.test(assetId)||(kind==='sprite'&&!character)||(!direct&&(!status.image_capability?.available||(!uploaded&&prompt.trim().length<10)||(!!uploaded&&status.image_capability?.reference_supported===false)))||(kind!=='background'&&!status.installed)} onClick={submit}>{busy?<LoaderCircle size={16} className="spin"/>:<Sparkles size={16}/>} {direct?'Xử lý ảnh nhập':uploaded?'Tạo bản nháp từ ảnh':'Tạo bản nháp'}</button>
       <button className="text-button" disabled={busy} onClick={()=>{lastRequest.current={signature:'',key:''};setMessage('Đã mở yêu cầu mới. Lần tạo tiếp theo sẽ tạo một biến thể khác.');}}>Tạo biến thể khác</button>
     </div>
-    <p className="hint">{direct?'Ảnh nhập không gọi model.':`Dùng tài khoản ${status?.generation_provider==='codex-native'?'Codex ChatGPT':'9Router'} đã cấu hình, có tính vào hạn mức.`} Sprite là tư thế tĩnh có chuyển động thở nhẹ. Chọn ảnh PNG chuẩn làm tham chiếu để tạo các tư thế tiếp theo.</p>
+    <p className="hint">{direct?'Ảnh nhập không gọi model.':`Dùng tài khoản ${status?.generation_provider==='codex-native'?'Codex ChatGPT':'9Router'} đã cấu hình, có tính vào hạn mức.`} Tư thế và biểu cảm được lưu thành ảnh riêng. Chế độ Kể chuyện 2D có thêm bộ miệng nói chờ duyệt. Chọn ảnh PNG chuẩn làm tham chiếu để tạo các tư thế tiếp theo.</p>
     {!direct&&status?.image_capability&&!status.image_capability.available&&<p className="hint">{status.image_capability.reason}</p>}
     {uploaded&&!direct&&status?.image_capability?.reference_supported===false&&<p className="hint">Model đang chọn chưa hỗ trợ ảnh tham chiếu. Chọn Dùng ảnh này để nhập trực tiếp.</p>}
     {status&&!status.installed&&<p className="hint">Cài công cụ bằng: <code>python scripts/setup_spritegen.py</code></p>}

@@ -153,7 +153,7 @@ async def test_cast_is_saved_reviewed_and_carried_through_render_and_metadata(
         return {}
 
     monkeypatch.setattr("studio.pipeline.probe", fake_probe)
-    monkeypatch.setattr("studio.pipeline.validate_media", lambda *args: [])
+    monkeypatch.setattr("studio.pipeline.validate_media", lambda *args, **kwargs: [])
     ep = pipeline.create("Kể truyện Tấm Cám và tự gán tên vai cho mẫu có sẵn")
     pipeline.action(ep.id, "run")
     for stage in ("creative", "art", "production", "render", "qa"):

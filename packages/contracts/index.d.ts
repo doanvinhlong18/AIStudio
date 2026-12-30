@@ -9,6 +9,11 @@ export type Id = string;
 export type Name = string;
 export type Audience = string;
 export type Style = string;
+export type VisualStyle = "series" | "flat_2d" | "sticker";
+export type VideoFormat = "portrait" | "landscape";
+export type AnimationMode = "still" | "limited_2d";
+export type TargetSeconds = number;
+export type ShowCaptions = boolean;
 export type Rules = string;
 export type Voice = "vi_VN-vais1000-medium";
 export type SpeechMode = "narration" | "dialogue";
@@ -36,6 +41,7 @@ export type Id2 = string;
 export type Version1 = number;
 export type Expression = "neutral" | "happy" | "sad" | "angry" | "surprised" | "thinking";
 export type Motion = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
+export type Mouth = "unspecified" | "closed" | "open";
 export type Source = string;
 export type Id3 = string;
 export type Version2 = number;
@@ -556,6 +562,7 @@ export type VisibleFrom = number;
 export type VisibleUntil = number;
 export type FadeIn = number;
 export type FadeOut = number;
+export type Narrates = boolean;
 export type Expression1 = "neutral" | "happy" | "sad" | "angry" | "surprised" | "thinking";
 export type Motion1 = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
 export type X = number;
@@ -805,6 +812,8 @@ export type Path1 = string;
 export type Duration = number;
 export type CacheKey = string;
 export type SpeakerId1 = string | null;
+export type AnimationMode1 = "still" | "limited_2d";
+export type ShowCaptions1 = boolean;
 export type SeriesName = string;
 export type Width1 = number;
 export type Height1 = number;
@@ -1021,6 +1030,10 @@ export type Start = number;
 export type End = number;
 export type SpeakerId2 = string | null;
 export type Cues = Cue[];
+export type Start1 = number;
+export type End1 = number;
+export type SpeakerId3 = string | null;
+export type SpeechWindows = SpeechWindow[];
 export type Transition1 = "cut" | "fade";
 export type Scenes3 = ScenePlan[];
 export type Characters = CharacterDefinition[];
@@ -1073,6 +1086,12 @@ export type Duration1 = number;
  * @maxItems 2
  */
 export type DurationRange = [number, number];
+export type VideoFormat1 = "portrait" | "landscape";
+export type AnimationMode2 = "still" | "limited_2d";
+export type VisualStyle1 = "series" | "flat_2d" | "sticker";
+export type StyleSnapshot = string;
+export type PerformanceRetry = boolean;
+export type ShowCaptions2 = boolean;
 export type AutoRepair = boolean;
 export type AutoRepairAttempts = number;
 export type TimingRepairRequested = boolean;
@@ -1806,6 +1825,7 @@ export type Count = number;
 export type ReferenceUpload = string | null;
 export type ReferenceMode = "style" | "identity";
 export type SourceMode = "reference" | "import";
+export type VisualStyle2 = "series" | "flat_2d" | "sticker";
 export type KeyColor = "magenta" | "green";
 export type RequestKey1 = string;
 export type AssetId = string;
@@ -1954,6 +1974,8 @@ export type Id13 = string;
 export type Name8 = string;
 export type KeyColor1 = "magenta" | "green";
 export type CharacterDraft = boolean;
+export type VisualStyle3 = "series" | "flat_2d" | "sticker";
+export type ImageFormat = "portrait" | "landscape";
 export type Id14 = string;
 export type State1 = string;
 export type Step = string;
@@ -2005,6 +2027,11 @@ export interface Series {
   name: Name;
   audience: Audience;
   style: Style;
+  visual_style: VisualStyle;
+  video_format: VideoFormat;
+  animation_mode: AnimationMode;
+  target_seconds: TargetSeconds;
+  show_captions: ShowCaptions;
   rules: Rules;
   voice: Voice;
   speech_mode: SpeechMode;
@@ -2036,6 +2063,7 @@ export interface SpriteBinding {
   character: PartRef;
   expression: Expression;
   motion: Motion;
+  mouth: Mouth;
 }
 export interface PartRef {
   id: Id2;
@@ -2098,6 +2126,12 @@ export interface EpisodeSpec {
   timeline: Timeline | null;
   duration: Duration1;
   duration_range: DurationRange;
+  video_format: VideoFormat1;
+  animation_mode: AnimationMode2;
+  visual_style: VisualStyle1;
+  style_snapshot: StyleSnapshot;
+  performance_retry: PerformanceRetry;
+  show_captions: ShowCaptions2;
   auto_repair: AutoRepair;
   auto_repair_attempts: AutoRepairAttempts;
   timing_repair_requested: TimingRepairRequested;
@@ -2158,6 +2192,9 @@ export interface Actor {
   fade_out: FadeOut;
   character: PartRef;
   sprite: PartRef | null;
+  rest_sprite: PartRef | null;
+  talking_sprite: PartRef | null;
+  narrates: Narrates;
   expression: Expression1;
   motion: Motion1;
   x: X;
@@ -2208,6 +2245,8 @@ export interface AudioSegment {
   voice: PartRef | null;
 }
 export interface Timeline {
+  animation_mode: AnimationMode1;
+  show_captions: ShowCaptions1;
   series_name: SeriesName;
   width: Width1;
   height: Height1;
@@ -2230,6 +2269,7 @@ export interface ScenePlan {
   duration_frames: DurationFrames;
   audio: Audio1;
   cues: Cues;
+  speech_windows: SpeechWindows;
   transition: Transition1;
 }
 export interface Cue {
@@ -2237,6 +2277,11 @@ export interface Cue {
   start: Start;
   end: End;
   speaker_id: SpeakerId2;
+}
+export interface SpeechWindow {
+  start: Start1;
+  end: End1;
+  speaker_id: SpeakerId3;
 }
 export interface VoiceCast1 {
   [k: string]: CharacterVoice;
@@ -2296,6 +2341,7 @@ export interface CharacterDesignRequest {
   reference_upload: ReferenceUpload;
   reference_mode: ReferenceMode;
   source_mode: SourceMode;
+  visual_style: VisualStyle2;
   key_color: KeyColor;
 }
 export interface ArtworkRequest {
@@ -2312,6 +2358,8 @@ export interface ArtworkRequest {
   new_character: NewCharacter | null;
   key_color: KeyColor1;
   character_draft: CharacterDraft;
+  visual_style: VisualStyle3;
+  image_format: ImageFormat;
 }
 export interface NewCharacter {
   id: Id13;

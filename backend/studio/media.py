@@ -198,14 +198,18 @@ class Media:
                         needed.add((c["base_sprite"]["id"], c["base_sprite"]["version"]))
                 needed |= {(f"expression-{a.expression}", 1) for a in scene.actors if not a.sprite}
                 needed |= {(a.sprite.id, a.sprite.version) for a in scene.actors if a.sprite}
+                needed |= {(ref.id, ref.version) for actor in scene.actors for ref in (actor.rest_sprite, actor.talking_sprite) if ref}
                 needed |= {(v.asset.id, v.asset.version) for v in scene.prop_tracks}
+                needed |= {(v.asset.id, v.asset.version) for v in scene.layers if v.asset}
                 used_parts = [p for p in payload["parts"] if (p["id"], p["version"]) in needed]
                 key = digest(
                     {
                         "scene": scene.model_dump(),
                         "characters": characters,
                         "parts": used_parts,
-                        "engine": engine,
+                        "engine": engine, "canvas": [timeline.width, timeline.height, timeline.fps],
+                        "animation_mode": timeline.animation_mode, "show_captions": timeline.show_captions,
+                        "series_name": timeline.series_name,
                     }
                 )
                 cached = None if scene.id in (refresh_scene_ids or []) else self.db.cache_get(key)
@@ -346,23 +350,23 @@ async def probe(path):
     )
 
 
-def validate_media(report, target_duration):
+def validate_media(report, target_duration, *, width=1080, height=1920, duration_range=(60, 90)):
     issues = []
     video = next((s for s in report["streams"] if s["codec_type"] == "video"), {})
     audio = next((s for s in report["streams"] if s["codec_type"] == "audio"), {})
     if (video.get("width"), video.get("height"), video.get("codec_name"), video.get("pix_fmt")) != (
-        1080,
-        1920,
+        width,
+        height,
         "h264",
         "yuv420p",
     ):
-        issues.append("Sai định dạng hình ảnh 1080×1920 H.264 yuv420p")
+        issues.append(f"Sai định dạng hình ảnh {width}×{height} H.264 yuv420p")
     if video.get("r_frame_rate") != "30/1":
         issues.append("Video không đạt 30 fps")
     if audio.get("codec_name") != "aac" or audio.get("sample_rate") != "48000":
         issues.append("Sai định dạng âm thanh AAC 48 kHz")
     if abs(float(report["format"]["duration"]) - target_duration) > 0.4:
         issues.append("Thời lượng video lệch timeline")
-    if not 60 <= target_duration <= 90:
-        issues.append("Thời lượng không nằm trong 60–90 giây")
+    if not duration_range[0] <= target_duration <= duration_range[1]:
+        issues.append(f"Thời lượng không nằm trong {duration_range[0]:g}–{duration_range[1]:g} giây")
     return issues

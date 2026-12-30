@@ -27,6 +27,7 @@ from .models import (
 )
 from .process import run_process
 from .settings import ROOT
+from .visual_styles import direction
 from .r2_sync import queue_document, queue_file, queue_manifest
 
 MAX_BYTES = 18_000_000
@@ -111,6 +112,8 @@ class Artwork:
             "model": self.cfg.image_model,
             "router_configured": bool(self.cfg.router_key),
             "generation_provider": self.cfg.image_engine,
+            "visual_style": self.db.get("series", "main").get("visual_style", "series"),
+            "video_format": self.db.get("series", "main").get("video_format", "portrait"),
         }
 
     def upload(self, raw):
@@ -134,7 +137,7 @@ class Artwork:
             raise ValueError("Ảnh tải lên không đúng checksum")
         return path
 
-    def enqueue(self, request, imported=None):
+    def enqueue(self, request, imported=None, *, style_override=None):
         if request.kind != "background" and not request.character_draft and not self.status()["installed"]:
             raise ValueError("Chưa cài sprite-gen. Chạy python scripts/setup_spritegen.py")
         if (
@@ -163,13 +166,17 @@ class Artwork:
         uploaded = self.uploaded_path(request.reference_upload).read_bytes() if request.reference_upload else None
         data = png_bytes(imported) if imported is not None else None
         # Model and series art direction are snapshots; queued work cannot silently change.
+        series = self.db.get("series", "main")
+        preset = request.visual_style if request.visual_style != "series" else series.get("visual_style", "series")
+        if preset != "series":
+            request = request.model_copy(update={"visual_style": preset})
         payload = {
             "request": request.model_dump(mode="json"),
             "input_sha256": hashlib.sha256(data).hexdigest() if data else None,
             "reference_upload_sha256": request.reference_upload,
             "model": self.cfg.image_model,
             "engine": self.cfg.image_engine,
-            "style": self.db.get("series", "main")["style"],
+            "style": style_override or direction(preset, series["style"]),
         }
         id = digest({"request_key": request.request_key})[:24]
         now = time.time()
@@ -289,17 +296,21 @@ class Artwork:
 
     def prompt(self, request, style):
         common = f"Original artwork for a Vietnamese 2D cartoon series. Art direction: {style}. No text, watermark or logo.\n"
-        if "environment" in request.tags:
+        flat = request.visual_style == "flat_2d"
+        if "environment" in request.tags and not flat:
             common = "Original semi-realistic 2D Vietnamese environment artwork. Follow the environment art direction and metric layout in the brief. The fixed chibi cast has a separate sticker style; do not apply sticker proportions or decorative borders to architecture and environment props. No text, watermark, logo or people.\n"
         if request.kind == "background":
-            common += "A polished vertical 9:16 painted environment, coherent perspective, one light direction, clear floor for actors in the lower half. No characters. Keep architectural edges complete.\n"
+            composition = "horizontal 16:9" if request.image_format == "landscape" else "vertical 9:16"
+            common += f"A polished {composition} illustrated environment, coherent perspective, one light direction, clear floor for actors in the lower half. No characters. Keep architectural edges complete.\n"
             if "environment" in request.tags:
-                common += "The studio's default character foot line is about 75 percent of image height; preserve clear believable floor contact there unless a character-plane layer explicitly changes that staging.\n"
+                foot_line = 83 if request.image_format == "landscape" else 75
+                common += f"The character foot line is about {foot_line} percent of image height; preserve clear believable floor contact there unless a character-plane layer explicitly changes that staging.\n"
         else:
             color = "pure magenta #ff00ff" if request.key_color == "magenta" else "pure green #00ff00"
             silhouette = (
                 "Semi-realistic environment prop, natural materials and physically supported construction. No decorative sticker border."
-                if request.kind == "prop" and "environment" in request.tags
+                if request.kind == "prop" and "environment" in request.tags and not flat
+                else "Dark ink outline and flat color silhouette; no cream sticker border." if flat
                 else "Clean illustrated sticker silhouette and cream outline."
             )
             common += f"One isolated subject on a perfectly flat {color} background, with that color absent from the subject. No gradients or cast shadow on the background. {silhouette} Full silhouette visible, 10 percent margin on every edge.\n"
@@ -310,7 +321,11 @@ class Artwork:
         if request.new_character and request.reference_upload and request.reference_mode == "identity":
             common += "Create a new illustrated full-body character based on the uploaded subject. Preserve the visible face, hair, clothing and distinctive appearance, except for changes explicitly requested in the brief. Adapt to the series illustration style. Do not identify the person or invent a name, biography or role. No lettering.\n"
         elif request.new_character:
-            common += "Create a NEW distinct character design, one full-body relaxed standing pose, neutral friendly expression. If a style reference is supplied, use it as a STYLE REFERENCE ONLY: match the illustration technique, cream outline, approximately three-head proportions, scale, warm shading and line weight. Choose gender presentation, face, hair and clothes according to the brief. Do NOT copy an existing character's identity or outfit. Use a role or occupation explicitly supplied in the brief to guide appearance, clothing and relevant props. Do not invent a biography, name or role that the user did not supply. No lettering.\n"
+            common += "Create a NEW distinct character design, one full-body relaxed standing pose, neutral friendly expression. If a style reference is supplied, use it as a STYLE REFERENCE ONLY: match its illustration technique, palette, scale and line weight, while following the selected art direction. Choose gender presentation, face, hair and clothes according to the brief. Do NOT copy an existing character's identity or outfit. Use a role or occupation explicitly supplied in the brief to guide appearance, clothing and relevant props. Do not invent a biography, name or role that the user did not supply. No lettering.\n"
+        if request.sprite and request.sprite.mouth != "unspecified":
+            common += f"Mouth state: {request.sprite.mouth}. Change only the mouth; preserve the reference body, camera, head position, eyes, outfit, scale and proportions exactly. Keep the full body aligned to the same canvas, with no extra objects.\n"
+        if request.new_character and not request.reference_upload:
+            common += "Use a relaxed closed mouth at rest, with a neutral friendly expression.\n"
         if request.kind == "background" and request.reference_upload:
             common += "Use the uploaded background as a visual reference. Preserve its camera angle, architectural layout and key objects unless the brief explicitly requests changes. Apply the requested illustration style and lighting.\n"
         return common + "Art brief:\n" + request.prompt
@@ -336,7 +351,7 @@ class Artwork:
         self.db.event("artwork.requested", {"id": job.id, "model": model, "engine": selected})
         async with self.runtime.slots:
             raw = await image_engine(self.cfg, selected, client_factory=httpx.AsyncClient).generate(
-                self.prompt(request, style), model, request.kind, reference, self.folder(job.id)
+                self.prompt(request, style), model, ("background-landscape" if request.kind == "background" and request.image_format == "landscape" else request.kind), reference, self.folder(job.id)
             )
         return png_bytes(raw)
 
@@ -435,10 +450,14 @@ class Artwork:
                     raise ValueError(
                         "Kết quả tách nền rỗng hoặc chưa trong suốt; sửa ảnh nền phẳng rồi thử lại"
                     )
-                crop = value.crop(box)
-                crop.thumbnail((900, 900), Image.Resampling.LANCZOS)
-                image = Image.new("RGBA", (1000, 1000))
-                image.alpha_composite(crop, ((1000 - crop.width) // 2, 950 - crop.height))
+                if request.sprite and request.sprite.mouth != "unspecified" and "performance" in request.tags:
+                    # Keep the reference canvas: separate bounding-box fits cause mouth-frame jitter.
+                    image = value.resize((1000, 1000), Image.Resampling.LANCZOS)
+                else:
+                    crop = value.crop(box)
+                    crop.thumbnail((900, 900), Image.Resampling.LANCZOS)
+                    image = Image.new("RGBA", (1000, 1000))
+                    image.alpha_composite(crop, ((1000 - crop.width) // 2, 950 - crop.height))
         out = io.BytesIO()
         image.save(out, format="PNG")
         content = out.getvalue()

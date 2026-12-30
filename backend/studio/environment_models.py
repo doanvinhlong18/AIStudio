@@ -346,6 +346,8 @@ class EnvironmentRun(Model):
 
 
 class EnvironmentRender(Model):
+    visual_style: Literal["series", "flat_2d", "sticker"] = "series"
+    image_format: Literal["portrait", "landscape"] = "portrait"
     request_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
     asset_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     name: str = Field(min_length=1, max_length=150)

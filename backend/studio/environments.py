@@ -327,7 +327,10 @@ class Environments:
             # Movable props are generated separately and composited by the episode.
             layout["objects"] = [obj for obj in layout["objects"] if obj.get("fixed", True)]
         layout["objects"] = [{k:v for k,v in item.items() if k in {"id","kind","position_m","footprint_m","height_m","material","mounting","interactive"}} for item in layout["objects"]]
-        direction = heads["art-direction"]["payload"]
+        direction = dict(heads["art-direction"]["payload"])
+        if request.visual_style == "flat_2d":
+            direction.update(style="Original flat 2D story cartoon", linework="Clear dark ink outlines",
+                             lighting="Broad flat colors, minimal shading", character_harmony="Match outlined 2D characters; no sticker borders")
         compact_direction = {k:(v[:100] if isinstance(v,str) else [str(item)[:60] for item in v[:4]]) for k,v in direction.items()}
         compact_direction["palette"] = [re.search(r"#[a-fA-F0-9]{6}",v).group(0) if re.search(r"#[a-fA-F0-9]{6}",v) else v[:30] for v in direction["palette"]]
         columns=["id","kind","position_m","footprint_m","height_m","material","mounting","interactive"]
@@ -337,17 +340,19 @@ class Environments:
                  "layout": layout, "camera": camera, "lighting": {k:v for k,v in variant.items() if k!="unchanged_object_ids"},
                  "correction": request.correction,
                  "invariants": "Preserve fixed layout, identity, materials, proportions and all non-target details. No text or people. Semi-realistic 2D Vietnamese environment; preserve acting space for chibi characters."}
+        if request.visual_style == "flat_2d":
+            brief["invariants"] = "Preserve fixed layout, identity, materials and non-target details. Original flat 2D ink-and-color Vietnamese environment, not semi-realistic. No text or people. Clear acting space."
         if request.kind == "prop":
             brief["prop_specifications"] = [p for p in heads["prop-design"]["payload"]["props"] if p["id"] in request.object_ids]
         prompt = fit_environment_prompt(brief)
         # Identical requests across episodes reuse the same queued/completed artwork job.
-        key = fingerprint({"environment": id, "dependencies": dependencies, "request": request.model_dump(mode="json"),
+        key = fingerprint({"environment": id, "dependencies": dependencies, "request": request.model_dump(mode="json", exclude={"visual_style", "image_format"}) if request.visual_style == "series" and request.image_format == "portrait" else request.model_dump(mode="json"),
                            "engine": self.cfg.image_engine, "model": self.cfg.image_model})
         if self.inputs(id, "image-generation")[1] != dependencies:
             raise Conflict("Thiết kế thay đổi trong lúc kiểm tra engine; chưa xếp hàng ảnh")
         job = self.artwork.enqueue(ArtworkRequest(request_key="env-" + key[:60], asset_id=request.asset_id,
                                                   name=request.name, kind=request.kind, prompt=prompt,
-                                                  reference=request.reference, tags=["environment", id, request.camera_id, request.variant_id]))
+                                                  reference=request.reference, visual_style=request.visual_style, image_format=request.image_format, tags=["environment", id, request.camera_id, request.variant_id]))
         with self.db.connect() as c:
             c.execute("INSERT OR IGNORE INTO environment_renders VALUES(?,?,?,?)",
                       (job.id, id, request.model_dump_json(), json.dumps(dependencies)))
