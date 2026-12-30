@@ -542,6 +542,10 @@ export type Cast =
       StoryRole
     ];
 export type Name5 = string;
+/**
+ * @minItems 1
+ */
+export type Scenes1 = [ArtScene, ...ArtScene[]];
 export type Id8 = string;
 /**
  * @minItems 1
@@ -586,13 +590,15 @@ export type BlendMode = "normal" | "multiply" | "screen";
  * @maxItems 32
  */
 export type Layers = EnvironmentLayer[];
-export type Scenes1 = ArtScene[];
 export type NewParts = AssetPart[];
 export type NewCharacters = CharacterDefinition[];
+/**
+ * @minItems 1
+ */
+export type Scenes2 = [ProductionScene, ...ProductionScene[]];
 export type Id10 = string;
 export type Camera1 = "static" | "push" | "pan";
 export type Transition = "cut" | "fade";
-export type Scenes2 = ProductionScene[];
 export type Text1 = string;
 export type Path1 = string;
 export type Duration = number;

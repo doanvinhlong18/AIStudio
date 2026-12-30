@@ -21,6 +21,7 @@ from .models import (
     Timeline,
 )
 from .voices import Voices
+from .planning import plan_schema
 
 
 class Pipeline:
@@ -417,7 +418,12 @@ class Pipeline:
             partial = bool(ep.art and ep.dirty_scenes)
             if partial:
                 source_script["scenes"] = [s for s in source_script["scenes"] if s["id"] in ep.dirty_scenes]
-            generated = await self.runtime.run("art", {**context, "script": source_script}, ArtPlan, ep.id)
+            expected_ids = [s["id"] for s in source_script["scenes"]]
+            schema = plan_schema(ArtPlan, expected_ids)
+            generated = await self.runtime.run(
+                "art", {**context, "script": source_script, "expected_scene_ids": expected_ids}, schema, ep.id
+            )
+            generated = schema.model_validate(generated.model_dump())
             if [s.id for s in generated.scenes] != [s["id"] for s in source_script["scenes"]]:
                 raise ValueError("Art plan sai ID hoặc thứ tự cảnh")
             for p in generated.new_parts:
@@ -449,16 +455,20 @@ class Pipeline:
             if partial:
                 source_script["scenes"] = [s for s in source_script["scenes"] if s["id"] in ep.dirty_scenes]
                 source_art["scenes"] = [s for s in source_art["scenes"] if s["id"] in ep.dirty_scenes]
+            expected_ids = [s["id"] for s in source_script["scenes"]]
+            schema = plan_schema(ProductionPlan, expected_ids)
             generated = await self.runtime.run(
                 "production",
                 {
                     "script": source_script,
                     "art": source_art,
                     "audio_durations": {k: sum(a.duration for a in v) for k, v in ep.audio.items()},
+                    "expected_scene_ids": expected_ids,
                 },
-                ProductionPlan,
+                schema,
                 ep.id,
             )
+            generated = schema.model_validate(generated.model_dump())
             if [s.id for s in generated.scenes] != [s["id"] for s in source_script["scenes"]]:
                 raise ValueError("Production plan sai ID hoặc thứ tự cảnh")
             if partial:

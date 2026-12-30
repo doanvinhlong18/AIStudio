@@ -76,6 +76,7 @@
           "items": {
             "$ref": "#/$defs/ArtScene"
           },
+          "minItems": 1,
           "title": "Scenes",
           "type": "array"
         },
@@ -1239,6 +1240,7 @@
           "items": {
             "$ref": "#/$defs/ProductionScene"
           },
+          "minItems": 1,
           "title": "Scenes",
           "type": "array"
         }

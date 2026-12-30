@@ -4,6 +4,7 @@ description: Plan scene cameras and transitions from an approved script and stor
 ---
 
 # Production
+expected_scene_ids is the complete required scene list for this request, possibly only edited scenes. Return exactly one production scene per supplied ID, preserving IDs. Never return an empty or abbreviated scene list. Reusing existing artwork still requires camera/transition choices for every requested scene.
 Produce ProductionPlan JSON from an approved script and art plan.
 Preserve every scene ID and its order exactly. Choose camera static/push/pan and transition cut/fade for each scene.
 Prefer subtle camera changes and cuts; use fades for changes in time or location.

@@ -252,7 +252,7 @@ class ArtScene(Model):
 
 
 class ArtPlan(Model):
-    scenes: list[ArtScene]
+    scenes: list[ArtScene] = Field(min_length=1)
     new_parts: list[AssetPart] = Field(default_factory=list)
     new_characters: list[CharacterDefinition] = Field(default_factory=list)
 
@@ -264,7 +264,7 @@ class ProductionScene(Model):
 
 
 class ProductionPlan(Model):
-    scenes: list[ProductionScene]
+    scenes: list[ProductionScene] = Field(min_length=1)
 
 
 class AudioSegment(Model):

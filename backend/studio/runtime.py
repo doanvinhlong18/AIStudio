@@ -34,7 +34,16 @@ class CodexRuntime:
             text = text.replace(self.config.router_key, "[redacted]")
         return re.sub(r"(?i)(bearer\s+|sk-)[\w.\-]+", "[redacted]", text)
 
-    async def run(self, role, context, schema: type[BaseModel], episode_id=None, images=None, files=None, skill_name=None):
+    async def run(
+        self,
+        role,
+        context,
+        schema: type[BaseModel],
+        episode_id=None,
+        images=None,
+        files=None,
+        skill_name=None,
+    ):
         async with self.slots:
             cfg = self.config
             if cfg.runtime not in {"router", "native"}:
@@ -156,6 +165,11 @@ class CodexRuntime:
                         break
                     except (ValidationError, OSError) as exc:
                         if attempt:
+                            label = {"art": "Storyboard", "production": "Kế hoạch dựng"}.get(role)
+                            if label and context.get("expected_scene_ids"):
+                                raise ValueError(
+                                    f"{label} chưa khớp {len(context['expected_scene_ids'])} cảnh kịch bản sau một lần tự sửa. Bấm Thử lại để chạy tiếp bước này."
+                                ) from exc
                             raise ValueError("Codex không trả kết quả hợp lệ sau một lần sửa") from exc
                         prompt += (
                             "\nYour previous result failed schema validation. Correct it.\n" + str(exc)[:1200]
