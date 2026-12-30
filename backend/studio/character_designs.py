@@ -34,27 +34,37 @@ class CharacterDesigns:
                         "Create one complete full-body character, not a contact sheet. Preserve every explicit "
                         "role, age, appearance and clothing constraint in the brief. Explore a distinct face, "
                         "silhouette and visual details only where the brief leaves room; do not change fixed attributes."),
-                reference=request.reference, key_color=request.key_color, tags=["character-design", row["id"]],
+                reference=request.reference,
+                reference_upload=request.reference_upload if request.source_mode == "reference" else None,
+                reference_mode=request.reference_mode if request.reference_upload else "style",
+                key_color=request.key_color, tags=["character-design", row["id"]],
             )
 
     def create(self, request):
         id = digest({"character_design": request.request_key})[:24]
+        if request.reference_upload:
+            self.artwork.uploaded_path(request.reference_upload)
         body = request.model_dump_json()
         with self.db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
             old = c.execute("SELECT request FROM character_designs WHERE id=?", (id,)).fetchone()
-            if old and old["request"] != body:
+            if old and CharacterDesignRequest.model_validate_json(old["request"]) != request:
                 raise Conflict("Mã yêu cầu đã dùng cho mô tả khác")
             c.execute("INSERT OR IGNORE INTO character_designs(id,request,created_at) VALUES(?,?,?)", (id, body, time.time()))
         return self.prepare(id)
 
     def prepare(self, id):
         row = self.row(id)
+        source = CharacterDesignRequest.model_validate_json(row["request"])
+        imported = self.artwork.uploaded_path(source.reference_upload).read_bytes() if source.source_mode == "import" else None
         for request in self.requests(row):
             try:
                 self.artwork.get(digest({"request_key": request.request_key})[:24])
             except KeyError:
-                self.artwork.enqueue(request)
+                if imported is not None:
+                    self.artwork.enqueue(request, imported=imported)
+                else:
+                    self.artwork.enqueue(request)
         self.db.event("character_design.queued", {"id": id})
         return self.get(id)
 
@@ -81,6 +91,8 @@ class CharacterDesigns:
             approved = bool(part["approved"] and character["approved"])
         return {"id": id, "name": request.name or f"Nhân vật mới {row['sequence']}",
                 "description": request.description, "count": request.count, "drafts": drafts,
+                "source_mode": request.source_mode,
+                "source_url": f"/api/artwork/uploads/{request.reference_upload}" if request.reference_upload else None,
                 "chosen": row["chosen"], "publication": publication, "approved": approved,
                 "created_at": row["created_at"]}
 

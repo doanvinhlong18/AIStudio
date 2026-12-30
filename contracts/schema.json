@@ -363,6 +363,28 @@
           ],
           "default": null
         },
+        "reference_upload": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Upload"
+        },
+        "reference_mode": {
+          "default": "style",
+          "enum": [
+            "style",
+            "identity"
+          ],
+          "title": "Reference Mode",
+          "type": "string"
+        },
         "sprite": {
           "anyOf": [
             {
@@ -408,6 +430,8 @@
         "prompt",
         "tags",
         "reference",
+        "reference_upload",
+        "reference_mode",
         "sprite",
         "new_character",
         "key_color",
@@ -733,6 +757,37 @@
           ],
           "default": null
         },
+        "reference_upload": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Upload"
+        },
+        "reference_mode": {
+          "default": "identity",
+          "enum": [
+            "style",
+            "identity"
+          ],
+          "title": "Reference Mode",
+          "type": "string"
+        },
+        "source_mode": {
+          "default": "reference",
+          "enum": [
+            "reference",
+            "import"
+          ],
+          "title": "Source Mode",
+          "type": "string"
+        },
         "key_color": {
           "default": "magenta",
           "enum": [
@@ -749,6 +804,9 @@
         "name",
         "count",
         "reference",
+        "reference_upload",
+        "reference_mode",
+        "source_mode",
         "key_color"
       ],
       "title": "CharacterDesignRequest",
@@ -2321,6 +2379,22 @@
       "title": "Timeline",
       "type": "object"
     },
+    "UploadImage": {
+      "additionalProperties": false,
+      "properties": {
+        "image_base64": {
+          "maxLength": 24000000,
+          "minLength": 10,
+          "title": "Image Base64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "image_base64"
+      ],
+      "title": "UploadImage",
+      "type": "object"
+    },
     "VoiceAssignment": {
       "additionalProperties": false,
       "properties": {
@@ -2414,6 +2488,9 @@
     "artifact": {
       "$ref": "#/$defs/Artifact"
     },
+    "artwork_upload": {
+      "$ref": "#/$defs/UploadImage"
+    },
     "character_design_request": {
       "$ref": "#/$defs/CharacterDesignRequest"
     },
@@ -2444,6 +2521,7 @@
     "episode",
     "job",
     "artifact",
+    "artwork_upload",
     "character_design_request",
     "artwork_request",
     "artwork_job",

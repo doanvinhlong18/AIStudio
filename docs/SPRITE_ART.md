@@ -38,6 +38,15 @@ Mở **Thư viện → Xưởng hình ảnh → Nhân vật mới**. Viết mộ
 
 Xem các bản nháp và chọn một mẫu. Xưởng sẽ dùng chính file ảnh đã chọn để tách nền, không gọi model thêm lần nữa. Kiểm tra đường viền, khuôn mặt, bàn chân và vật dụng; sau đó bấm **Duyệt và dùng nhân vật** để cho phép dùng nhân vật PNG mới trong tập phim. Nếu chưa đạt, giữ mẫu ở trạng thái chờ duyệt để xem xét tiếp. Nhân vật mới không bắt buộc phải dựa trên An/Bình. Ảnh tham chiếu tùy chọn chỉ hướng dẫn kỹ thuật minh họa, còn role và ngoại hình trong mô tả của bạn là ràng buộc thiết kế.
 
+## Tạo nhân vật hoặc bối cảnh từ ảnh tải lên
+
+Trong **Nhân vật mới** hoặc **Bối cảnh**, bấm **Tải ảnh lên** để chọn PNG, JPEG hoặc WebP (tối đa 18 MB, 16 megapixel, cạnh tối đa 8192 px). Xem ảnh trước, đổi hoặc bỏ ảnh ngay trong form. Ảnh được chuẩn hóa thành PNG và lưu riêng; thao tác tải lên chưa gọi model hay thêm asset vào thư viện.
+
+- **Tạo bản nháp từ ảnh:** thêm mô tả những gì muốn đổi. Với nhân vật, chọn giữ ngoại hình trong ảnh hoặc chỉ học phong cách. Mỗi bản nháp dùng quota của engine đang cấu hình; ảnh đầu vào được chụp lại theo job để retry không đổi tham chiếu. Không bắt buộc nhập mô tả nếu đã có ảnh.
+- **Dùng ảnh này:** nhập chính ảnh đó, không tạo ảnh bằng AI. Với nhân vật, tạo một bản nháp, chọn rồi tách nền/duyệt như luồng thường; nên dùng PNG trong suốt hoặc nền màu phẳng. Với bối cảnh, ảnh được chuẩn hóa và lưu thành asset chờ duyệt, không tách nền.
+
+Ảnh tải lên có mã checksum, không nhận URL/file path tùy ý. Ảnh tham chiếu không buộc phải là nhân vật đã có trong thư viện. Bản gốc, tham chiếu và metadata của kết quả được đưa vào hàng đợi R2 khi tính năng tự lưu đang bật.
+
 ## Tạo tư thế cho nhân vật đã có
 
 Chọn **Tư thế & biểu cảm** khi muốn giữ một nhân vật hiện tại. Luồng này yêu cầu nhân vật và ảnh chuẩn cụ thể, rồi mới tạo pose mới theo `sprite.character`.

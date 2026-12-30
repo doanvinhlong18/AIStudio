@@ -1798,10 +1798,14 @@ export type UpdatedAt = number;
 export type Key = string;
 export type Path2 = string;
 export type Kind1 = string;
+export type ImageBase64 = string;
 export type RequestKey = string;
 export type Description1 = string;
 export type Name6 = string;
 export type Count = number;
+export type ReferenceUpload = string | null;
+export type ReferenceMode = "style" | "identity";
+export type SourceMode = "reference" | "import";
 export type KeyColor = "magenta" | "green";
 export type RequestKey1 = string;
 export type AssetId = string;
@@ -1944,6 +1948,8 @@ export type Tags1 =
       string,
       string
     ];
+export type ReferenceUpload1 = string | null;
+export type ReferenceMode1 = "style" | "identity";
 export type Id13 = string;
 export type Name8 = string;
 export type KeyColor1 = "magenta" | "green";
@@ -1986,6 +1992,7 @@ export interface Contracts {
   episode: EpisodeSpec;
   job: Job;
   artifact: Artifact;
+  artwork_upload: UploadImage;
   character_design_request: CharacterDesignRequest;
   artwork_request: ArtworkRequest;
   artwork_job: ArtworkJob;
@@ -2277,12 +2284,18 @@ export interface Artifact {
 export interface Metadata {
   [k: string]: unknown;
 }
+export interface UploadImage {
+  image_base64: ImageBase64;
+}
 export interface CharacterDesignRequest {
   request_key: RequestKey;
   description: Description1;
   name: Name6;
   count: Count;
   reference: PartRef | null;
+  reference_upload: ReferenceUpload;
+  reference_mode: ReferenceMode;
+  source_mode: SourceMode;
   key_color: KeyColor;
 }
 export interface ArtworkRequest {
@@ -2293,6 +2306,8 @@ export interface ArtworkRequest {
   prompt: Prompt;
   tags: Tags1;
   reference: PartRef | null;
+  reference_upload: ReferenceUpload1;
+  reference_mode: ReferenceMode1;
   sprite: SpriteBinding | null;
   new_character: NewCharacter | null;
   key_color: KeyColor1;

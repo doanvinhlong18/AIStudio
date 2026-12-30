@@ -30,6 +30,8 @@ from .models import (
     ArtworkRequest,
     CharacterDesignRequest,
     ChooseCharacterDesign,
+    UploadImage,
+    ArtworkUploadImport,
     CharacterDefinition,
     RenameCharacter,
     DialogueTurn,
@@ -289,6 +291,24 @@ def create_app(config=None):
     @app.get("/api/artwork/status")
     async def artwork_status():
         return await artwork.capability_status()
+
+    @app.post("/api/artwork/uploads")
+    def upload_artwork(value: UploadImage):
+        try:
+            raw = base64.b64decode(value.image_base64, validate=True)
+        except ValueError as exc:
+            raise ValueError("Dữ liệu ảnh base64 không hợp lệ") from exc
+        return artwork.upload(raw)
+
+    @app.get("/api/artwork/uploads/{id}")
+    def uploaded_artwork(id: str):
+        return FileResponse(artwork.uploaded_path(id), media_type="image/png")
+
+    @app.post("/api/artwork/import-upload")
+    def import_uploaded_artwork(value: ArtworkUploadImport):
+        raw = artwork.uploaded_path(value.upload_id).read_bytes()
+        request = ArtworkRequest.model_validate(value.model_dump(exclude={"upload_id"}))
+        return artwork.enqueue(request, imported=raw)
 
     @app.get("/api/artwork/character-designs")
     def character_designs():

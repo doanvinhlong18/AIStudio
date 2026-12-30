@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 import os
+import re
+import uuid
 import time
 
 import httpx
@@ -49,7 +51,7 @@ def png_bytes(raw):
 
 def write_atomic(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_suffix(path.suffix + ".partial")
+    partial = path.with_name(path.name + "." + uuid.uuid4().hex + ".partial")
     partial.write_bytes(data)
     partial.replace(path)
 
@@ -111,6 +113,27 @@ class Artwork:
             "generation_provider": self.cfg.image_engine,
         }
 
+    def upload(self, raw):
+        data = png_bytes(raw)
+        if len(data) > MAX_BYTES:
+            raise ValueError("Ảnh PNG sau chuẩn hóa vượt giới hạn 18 MB")
+        id = hashlib.sha256(data).hexdigest()
+        path = self.cfg.data_dir / "jobs/uploads" / (id + ".png")
+        write_atomic(path, data)
+        with Image.open(path) as image:
+            width, height = image.size
+        return {"id": id, "url": f"/api/artwork/uploads/{id}", "bytes": len(data), "width": width, "height": height}
+
+    def uploaded_path(self, id):
+        if not re.fullmatch(r"[a-f0-9]{64}", id):
+            raise ValueError("Mã ảnh tải lên không hợp lệ")
+        path = self.cfg.data_dir / "jobs/uploads" / (id + ".png")
+        if not path.is_file():
+            raise KeyError(id)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != id:
+            raise ValueError("Ảnh tải lên không đúng checksum")
+        return path
+
     def enqueue(self, request, imported=None):
         if request.kind != "background" and not request.character_draft and not self.status()["installed"]:
             raise ValueError("Chưa cài sprite-gen. Chạy python scripts/setup_spritegen.py")
@@ -124,7 +147,7 @@ class Artwork:
             char = self.db.require_active(
                 "characters", request.sprite.character.id, request.sprite.character.version
             )
-            if not request.reference and char.get("render_mode") == "sprite" and imported is None:
+            if not request.reference and not request.reference_upload and char.get("render_mode") == "sprite" and imported is None:
                 request = request.model_copy(
                     update={"reference": PartRef.model_validate(char["base_sprite"])}
                 )
@@ -137,11 +160,13 @@ class Artwork:
             validate_image(self.db, part)
             if request.sprite and part.sprite and request.sprite.character != part.sprite.character:
                 raise ValueError("Ảnh tham chiếu thuộc một phiên bản nhân vật khác")
+        uploaded = self.uploaded_path(request.reference_upload).read_bytes() if request.reference_upload else None
         data = png_bytes(imported) if imported is not None else None
         # Model and series art direction are snapshots; queued work cannot silently change.
         payload = {
             "request": request.model_dump(mode="json"),
             "input_sha256": hashlib.sha256(data).hexdigest() if data else None,
+            "reference_upload_sha256": request.reference_upload,
             "model": self.cfg.image_model,
             "engine": self.cfg.image_engine,
             "style": self.db.get("series", "main")["style"],
@@ -154,6 +179,7 @@ class Artwork:
             if old:
                 old_payload = json.loads(old["payload"])
                 old_payload.setdefault("engine", "9router")
+                old_payload.setdefault("reference_upload_sha256", None)
                 old_payload["request"] = ArtworkRequest.model_validate(old_payload["request"]).model_dump(
                     mode="json"
                 )
@@ -171,6 +197,8 @@ class Artwork:
                 ).fetchone()
                 if exists or pending:
                     raise Conflict("ID nhân vật đã tồn tại hoặc đang được tạo; hãy chọn ID khác")
+            if uploaded is not None:
+                write_atomic(self.folder(id) / "reference.png", uploaded)
             if data:
                 write_atomic(self.folder(id) / "original.png", data)
             c.execute(
@@ -279,8 +307,12 @@ class Artwork:
             char = self.db.get("characters", request.sprite.character.id, request.sprite.character.version)
             char = CharacterNames(self.db).display([char])[0]
             common += f"Character {char['name']}. Draw one full-body still pose: {request.sprite.motion}; expression: {request.sprite.expression}. Preserve the reference's face, outfit, hair and proportions when supplied. No sprite grid, no multiple figures.\n"
-        if request.new_character:
+        if request.new_character and request.reference_upload and request.reference_mode == "identity":
+            common += "Create a new illustrated full-body character based on the uploaded subject. Preserve the visible face, hair, clothing and distinctive appearance, except for changes explicitly requested in the brief. Adapt to the series illustration style. Do not identify the person or invent a name, biography or role. No lettering.\n"
+        elif request.new_character:
             common += "Create a NEW distinct character design, one full-body relaxed standing pose, neutral friendly expression. If a style reference is supplied, use it as a STYLE REFERENCE ONLY: match the illustration technique, cream outline, approximately three-head proportions, scale, warm shading and line weight. Choose gender presentation, face, hair and clothes according to the brief. Do NOT copy an existing character's identity or outfit. Use a role or occupation explicitly supplied in the brief to guide appearance, clothing and relevant props. Do not invent a biography, name or role that the user did not supply. No lettering.\n"
+        if request.kind == "background" and request.reference_upload:
+            common += "Use the uploaded background as a visual reference. Preserve its camera angle, architectural layout and key objects unless the brief explicitly requests changes. Apply the requested illustration style and lighting.\n"
         return common + "Art brief:\n" + request.prompt
 
     async def generate(self, job, model, style):
@@ -291,7 +323,11 @@ class Artwork:
             )
         selected = payload.get("engine", "9router")
         reference = None
-        if request.reference:
+        if request.reference_upload:
+            reference = self.folder(job.id) / "reference.png"
+            if not reference.is_file() or hashlib.sha256(reference.read_bytes()).hexdigest() != payload.get("reference_upload_sha256"):
+                raise ValueError("Không tìm thấy bản tham chiếu đã xác minh; chưa gọi model")
+        elif request.reference:
             part = AssetPart.model_validate(
                 self.db.get("parts", request.reference.id, request.reference.version)
             )
@@ -338,6 +374,8 @@ class Artwork:
                     raise Conflict("Artwork worker đã mất lease; chưa công bố bản nháp")
                 if self.db.r2_auto_upload:
                     files = [queue_file(c, self.db, raw_path), queue_file(c, self.db, folder / "provenance.json")]
+                    if request.reference_upload:
+                        files.append(queue_file(c, self.db, folder / "reference.png"))
                     queue_manifest(c, self.db, "character-design", metadata, files)
             self.db.event("artwork.completed", {"id": job.id, "character_draft": True})
             return None
@@ -488,7 +526,10 @@ class Artwork:
             if self.db.r2_auto_upload:
                 original = queue_file(c, self.db, raw_path)
                 provenance = queue_file(c, self.db, folder / "provenance.json")
-                queue_manifest(c, self.db, "artwork", {"job_id": job.id, "part": part.model_dump(mode="json")}, [original, provenance])
+                files = [original, provenance]
+                if request.reference_upload:
+                    files.append(queue_file(c, self.db, folder / "reference.png"))
+                queue_manifest(c, self.db, "artwork", {"job_id": job.id, "part": part.model_dump(mode="json")}, files)
             c.execute(
                 "UPDATE artwork_jobs SET state='completed',step='review',result=?,owner=NULL,lease_until=NULL,error=NULL,updated_at=? WHERE id=? AND owner=?",
                 (PartRef(id=part.id, version=part.version).model_dump_json(), time.time(), job.id, owner),

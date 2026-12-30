@@ -497,6 +497,8 @@ class ArtworkRequest(Model):
     prompt: str = Field(min_length=10, max_length=6000)
     tags: list[str] = Field(default_factory=list, max_length=20)
     reference: PartRef | None = None
+    reference_upload: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    reference_mode: Literal["style", "identity"] = "style"
     sprite: SpriteBinding | None = None
     new_character: NewCharacter | None = None
     key_color: Literal["magenta", "green"] = "magenta"
@@ -504,6 +506,8 @@ class ArtworkRequest(Model):
 
     @model_validator(mode="after")
     def binding(self):
+        if self.reference and self.reference_upload:
+            raise ValueError("Chọn một ảnh tải lên hoặc một tham chiếu thư viện")
         if self.character_draft and not self.new_character:
             raise ValueError("Bản phác thảo cần mô tả một nhân vật mới")
         if self.kind == "sprite":
@@ -520,12 +524,32 @@ class CharacterDesignRequest(Model):
     name: str = Field(default="", max_length=120)
     count: int = Field(default=3, ge=1, le=4)
     reference: PartRef | None = None
+    reference_upload: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    reference_mode: Literal["style", "identity"] = "identity"
+    source_mode: Literal["reference", "import"] = "reference"
     key_color: Literal["magenta", "green"] = "magenta"
 
     @field_validator("description", "name", mode="before")
     @classmethod
     def trim_brief(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+
+    @model_validator(mode="after")
+    def uploaded_source(self):
+        if self.reference and self.reference_upload:
+            raise ValueError("Chọn một ảnh tải lên hoặc một tham chiếu thư viện")
+        if self.source_mode == "import" and (not self.reference_upload or self.count != 1):
+            raise ValueError("Nhập trực tiếp cần một ảnh tải lên và một bản nháp")
+        return self
+
+
+class UploadImage(Model):
+    image_base64: str = Field(min_length=10, max_length=24_000_000)
+
+
+class ArtworkUploadImport(ArtworkRequest):
+    upload_id: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
 class ChooseCharacterDesign(Model):
@@ -639,6 +663,7 @@ class Contracts(Model):
     episode: EpisodeSpec
     job: Job
     artifact: Artifact
+    artwork_upload: UploadImage
     character_design_request: CharacterDesignRequest
     artwork_request: ArtworkRequest
     artwork_job: ArtworkJob
