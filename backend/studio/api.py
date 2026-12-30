@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .assets import character_sprite, character_svg, seed, store_character, store_part, validate_image
 from .artwork import Artwork
+from .character_names import CharacterNames
 from .environments import Environments
 from .environment_models import (
     EnvironmentApply,
@@ -27,6 +28,7 @@ from .models import (
     ArtworkImport,
     ArtworkRequest,
     CharacterDefinition,
+    RenameCharacter,
     DialogueTurn,
     CreateEpisode,
     SceneEdit,
@@ -317,7 +319,15 @@ def create_app(config=None):
 
     @app.get("/api/characters")
     def characters():
-        return db.active_library("characters", all_versions=True)
+        return CharacterNames(db).display(db.active_library("characters", all_versions=True))
+
+    @app.get("/api/character-identities")
+    def character_identities():
+        return CharacterNames(db).list()
+
+    @app.patch("/api/characters/{id}/name")
+    def rename_character(id: str, value: RenameCharacter):
+        return CharacterNames(db).rename(id, value)
 
     @app.get("/api/voices/catalog")
     def voice_catalog():

@@ -11,12 +11,14 @@ from studio.api import create_app
 from studio.artwork import Artwork
 from studio.assets import seed
 from studio.db import Conflict, Database
+from studio.character_names import CharacterNames
 from studio.models import (
     Actor,
     ArtPlan,
     ArtScene,
     EpisodeSpec,
     PartRef,
+    RenameCharacter,
     SceneEdit,
     Script,
     ScriptScene,
@@ -336,3 +338,81 @@ async def test_null_fields_from_model_do_not_detach_existing_scene_art(config, d
     )
     await studio.execute(studio.claim("test", 60), "test")
     assert db.episode(value.id).script.scenes[0].narration == "Lời mới."
+
+
+@pytest.mark.asyncio
+async def test_chat_rename_survives_crash_without_creating_art_or_episode(config, db, monkeypatch):
+    studio, runtime = setup(
+        config,
+        db,
+        StudioDecision(
+            action="rename_character",
+            message="Đổi tên",
+            character=PartRef(id="binh"),
+            new_name="Minh",
+            name_revision=999,
+        ),
+    )
+    request = studio.enqueue(
+        StudioMessage(
+            request_key="rename-chat-001", text="Đổi tên nhân vật này thành Minh", character_id="binh"
+        )
+    )
+    row = studio.claim("one", 60)
+    assert studio.context(row)["selected_character_id"] == "binh"
+    apply = studio.apply
+
+    def crash(*args):
+        apply(*args)
+        raise RuntimeError("Synthetic crash")
+
+    monkeypatch.setattr(studio, "apply", crash)
+    with pytest.raises(RuntimeError):
+        await studio.execute(row, "one")
+    assert CharacterNames(db).get("binh").revision == 1
+    assert db.capability(f"character-rename:{request.id}")["name"] == "Minh"
+    studio.release(request.id, "one")
+    resumed = Studio(config, db, studio.pipeline, studio.artwork)
+    result = await resumed.execute(resumed.claim("two", 60), "two")
+    assert result.state == "completed" and "Minh" in result.message
+    assert runtime.calls == 1 and CharacterNames(db).get("binh").revision == 1
+    assert not db.list("episodes") and not db.jobs() and not studio.artwork.list()
+
+
+@pytest.mark.asyncio
+async def test_manual_rename_during_ai_interpretation_is_not_overwritten(config, db, monkeypatch):
+    studio, runtime = setup(
+        config,
+        db,
+        StudioDecision(
+            action="rename_character", message="Đổi tên", character=PartRef(id="binh"), new_name="Minh"
+        ),
+    )
+    original = runtime.run
+
+    async def delayed(*args, **kwargs):
+        assert next(c for c in args[1]["library"]["characters"] if c["id"] == "binh")["name_revision"] == 0
+        CharacterNames(db).rename("binh", RenameCharacter(name="Nam", expected_revision=0))
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(runtime, "run", delayed)
+    studio.enqueue(StudioMessage(request_key="concurrent-rename-001", text="Đổi tên Bình thành Minh"))
+    with pytest.raises(Conflict):
+        await studio.execute(studio.claim("one", 60), "one")
+    assert CharacterNames(db).get("binh").name == "Nam"
+    assert not db.jobs() and not studio.artwork.list()
+
+
+@pytest.mark.asyncio
+async def test_chat_rejects_invented_name_targets(config, db):
+    studio, _ = setup(
+        config,
+        db,
+        StudioDecision(
+            action="rename_character", message="Đổi tên", character=PartRef(id="missing"), new_name="Minh"
+        ),
+    )
+    studio.enqueue(StudioMessage(request_key="unknown-rename-001", text="Đổi tên thành Minh"))
+    with pytest.raises(ValueError, match="không còn"):
+        await studio.execute(studio.claim("one", 60), "one")
+    assert not db.list("character_names") and not studio.artwork.list()

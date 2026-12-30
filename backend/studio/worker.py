@@ -121,8 +121,8 @@ async def run_worker():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
             studio.release(request["id"], owner)
-        except Conflict:
-            studio.fail(request["id"], owner, "Bản nháp đã thay đổi. Xem lại rồi gửi yêu cầu mới nhé.")
+        except Conflict as exc:
+            studio.fail(request["id"], owner, exc)
         except Exception as exc:
             delay = exc.delay if isinstance(exc, RetryableError) and request["attempts"] < 2 else None
             studio.fail(request["id"], owner, exc, delay=delay)

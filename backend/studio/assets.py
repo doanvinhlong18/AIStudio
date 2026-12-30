@@ -4,6 +4,7 @@ import re
 from PIL import Image
 from defusedxml import ElementTree as ET
 from .db import Conflict
+from .character_names import CharacterNames
 from .models import AssetPart, CharacterDefinition, PartRef, Series
 
 EXPRESSIONS = ["neutral", "happy", "sad", "angry", "surprised", "thinking"]
@@ -164,14 +165,21 @@ def character_sprite(db, char, expression="neutral"):
 
 
 def catalog(db):
+    characters = db.active_library("characters")
+    identities = {v.id: v for v in CharacterNames(db).list(characters)}
     return {
         "parts": [
             {k: p.get(k) for k in ("id", "version", "name", "kind", "tags", "approved", "sprite")}
             for p in db.active_library("parts", all_versions=True)
         ],
         "characters": [
-            {k: c.get(k) for k in ("id", "version", "name", "approved", "render_mode", "base_sprite")}
-            for c in db.active_library("characters")
+            {
+                **{k: c.get(k) for k in ("id", "version", "approved", "render_mode", "base_sprite")},
+                "name": identities[c["id"]].name,
+                "aliases": identities[c["id"]].aliases,
+                "name_revision": identities[c["id"]].revision,
+            }
+            for c in characters
         ],
         "expressions": EXPRESSIONS,
         "motions": MOTIONS,

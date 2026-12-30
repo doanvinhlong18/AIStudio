@@ -10,6 +10,7 @@ import httpx
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .assets import digest, validate_image
+from .character_names import CharacterNames
 from .db import Conflict
 from .image_engines import image_engine
 from .media import atomic_json
@@ -112,7 +113,11 @@ class Artwork:
     def enqueue(self, request, imported=None):
         if request.kind != "background" and not self.status()["installed"]:
             raise ValueError("Chưa cài sprite-gen. Chạy python scripts/setup_spritegen.py")
-        if imported is None and self.cfg.image_engine == "9router" and (not self.cfg.router_key or not self.cfg.image_model):
+        if (
+            imported is None
+            and self.cfg.image_engine == "9router"
+            and (not self.cfg.router_key or not self.cfg.image_model)
+        ):
             raise ValueError("Cấu hình STUDIO_ROUTER_KEY và STUDIO_IMAGE_MODEL để tạo ảnh qua 9Router")
         if request.sprite:
             char = self.db.require_active(
@@ -263,10 +268,15 @@ class Artwork:
                 common += "The studio's default character foot line is about 75 percent of image height; preserve clear believable floor contact there unless a character-plane layer explicitly changes that staging.\n"
         else:
             color = "pure magenta #ff00ff" if request.key_color == "magenta" else "pure green #00ff00"
-            silhouette = "Semi-realistic environment prop, natural materials and physically supported construction. No decorative sticker border." if request.kind == "prop" and "environment" in request.tags else "Clean illustrated sticker silhouette and cream outline."
+            silhouette = (
+                "Semi-realistic environment prop, natural materials and physically supported construction. No decorative sticker border."
+                if request.kind == "prop" and "environment" in request.tags
+                else "Clean illustrated sticker silhouette and cream outline."
+            )
             common += f"One isolated subject on a perfectly flat {color} background, with that color absent from the subject. No gradients or cast shadow on the background. {silhouette} Full silhouette visible, 10 percent margin on every edge.\n"
         if request.sprite:
             char = self.db.get("characters", request.sprite.character.id, request.sprite.character.version)
+            char = CharacterNames(self.db).display([char])[0]
             common += f"Character {char['name']}. Draw one full-body still pose: {request.sprite.motion}; expression: {request.sprite.expression}. Preserve the reference's face, outfit, hair and proportions when supplied. No sprite grid, no multiple figures.\n"
         if request.new_character:
             common += "Create a NEW distinct character design, one full-body relaxed standing pose, neutral friendly expression. The attached person is a STYLE REFERENCE ONLY: match the illustration technique, cream outline, approximately three-head proportions, scale, warm shading and line weight. Replace their gender presentation, face, hair and clothes according to the brief. Do NOT copy the reference person's identity or outfit. No biography, job, story role, lettering or handheld props.\n"
@@ -275,11 +285,15 @@ class Artwork:
     async def generate(self, job, model, style):
         request = job.request
         with self.db.connect() as connection:
-            payload = json.loads(connection.execute("SELECT payload FROM artwork_jobs WHERE id=?", (job.id,)).fetchone()[0])
+            payload = json.loads(
+                connection.execute("SELECT payload FROM artwork_jobs WHERE id=?", (job.id,)).fetchone()[0]
+            )
         selected = payload.get("engine", "9router")
         reference = None
         if request.reference:
-            part = AssetPart.model_validate(self.db.get("parts", request.reference.id, request.reference.version))
+            part = AssetPart.model_validate(
+                self.db.get("parts", request.reference.id, request.reference.version)
+            )
             validate_image(self.db, part)
             reference = self.cfg.data_dir / part.image.path
         self.db.event("artwork.requested", {"id": job.id, "model": model, "engine": selected})

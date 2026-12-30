@@ -646,6 +646,40 @@
       "title": "CharacterDefinition",
       "type": "object"
     },
+    "CharacterIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "revision",
+        "aliases"
+      ],
+      "title": "CharacterIdentity",
+      "type": "object"
+    },
     "CharacterVoice": {
       "additionalProperties": false,
       "properties": {
@@ -1313,6 +1347,28 @@
       "title": "RasterImage",
       "type": "object"
     },
+    "RenameCharacter": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "expected_revision": {
+          "minimum": 0,
+          "title": "Expected Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "expected_revision"
+      ],
+      "title": "RenameCharacter",
+      "type": "object"
+    },
     "ScenePlan": {
       "additionalProperties": false,
       "properties": {
@@ -1681,6 +1737,18 @@
           "default": null,
           "title": "Episode Id"
         },
+        "character_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Character Id"
+        },
         "expected_revision": {
           "anyOf": [
             {
@@ -1699,6 +1767,7 @@
         "request_key",
         "text",
         "episode_id",
+        "character_id",
         "expected_revision"
       ],
       "title": "StudioMessage",
@@ -1918,6 +1987,12 @@
     "character": {
       "$ref": "#/$defs/CharacterDefinition"
     },
+    "character_identity": {
+      "$ref": "#/$defs/CharacterIdentity"
+    },
+    "rename_character": {
+      "$ref": "#/$defs/RenameCharacter"
+    },
     "character_voice": {
       "$ref": "#/$defs/CharacterVoice"
     },
@@ -1953,6 +2028,8 @@
     "series",
     "part",
     "character",
+    "character_identity",
+    "rename_character",
     "character_voice",
     "voice_assignment",
     "episode",

@@ -2,13 +2,14 @@
 
 import React,{useEffect,useRef,useState} from 'react';
 import {ArrowDownToLine,ArrowUp,Check,ChevronRight,Flower2,LoaderCircle,Pause,Play,Plus,Sparkles} from 'lucide-react';
-import type {AssetPart,ArtworkJob,CharacterDefinition,EpisodeSpec,Job,Series,StudioAssetReview,StudioRequest} from '@studio/contracts';
+import type {AssetPart,ArtworkJob,CharacterDefinition,CharacterIdentity,EpisodeSpec,Job,Series,StudioAssetReview,StudioRequest} from '@studio/contracts';
+import {CharacterCast} from './CharacterCast';
 
 type Health={worker_online:boolean;router_configured:boolean;runtime:string;voice_installed:boolean};
-type Props={series:Series;health:Health;characters:CharacterDefinition[];parts:AssetPart[];characterVersions:CharacterDefinition[];episodes:EpisodeSpec[];jobs:Job[];requests:StudioRequest[];artworkJobs:ArtworkJob[];selected:string|null;onSelect:(id:string|null)=>void;onAdvanced:(tab:string,id?:string)=>void;refresh:()=>Promise<void>};
+type Props={series:Series;health:Health;characters:CharacterDefinition[];identities:CharacterIdentity[];parts:AssetPart[];characterVersions:CharacterDefinition[];episodes:EpisodeSpec[];jobs:Job[];requests:StudioRequest[];artworkJobs:ArtworkJob[];selected:string|null;onSelect:(id:string|null)=>void;onAdvanced:(tab:string,id?:string)=>void;refresh:()=>Promise<void>};
 const file=(path:string)=>`/api/files/${path}`;
-async function call<T=unknown>(path:string,body?:unknown):Promise<T>{
-  const response=await fetch(`/api/${path}`,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+async function call<T=unknown>(path:string,body?:unknown,method='POST'):Promise<T>{
+  const response=await fetch(`/api/${path}`,body===undefined?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const value=await response.json().catch(()=>({detail:'Studio chưa phản hồi. Bạn có thể gửi lại yêu cầu.'}));
   if(!response.ok)throw new Error(typeof value.detail==='string'?value.detail:JSON.stringify(value.detail));
   return value;
@@ -18,6 +19,9 @@ export function StudioWorkspace(props:Props){
   const {series,health,characters,episodes,requests,selected,onSelect,onAdvanced,refresh}=props;
   const [text,setText]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [voiceSample,setVoiceSample]=useState(''),[heard,setHeard]=useState(false),[viewed,setViewed]=useState(false);
+  const [characterId,setCharacterId]=useState<string|null>(null),[castOpen,setCastOpen]=useState(!requests.length);
+  const character=characters.find(c=>c.id===characterId)??characters[0];
+  const characterName=props.identities.find(c=>c.id===character?.id)?.name??character?.name??'nhân vật bạn chọn';
   const submission=useRef<{signature:string;key:string}|null>(null),followed=useRef<string|null>(null),input=useRef<HTMLTextAreaElement>(null),bottom=useRef<HTMLDivElement>(null);
   const stayAtBottom=useRef(true);
   const episode=episodes.find(e=>e.id===selected),connected=health.runtime==='native'||health.router_configured;
@@ -34,12 +38,12 @@ export function StudioWorkspace(props:Props){
   }
   async function send(){
     if(busy||text.trim().length<2)return;
-    const body={text:text.trim(),episode_id:selected,expected_revision:episode?.revision??null};
+    const body={text:text.trim(),episode_id:selected,expected_revision:episode?.revision??null,character_id:character?.id??null};
     const signature=JSON.stringify(body);
     if(submission.current?.signature!==signature)submission.current={signature,key:crypto.randomUUID()};
     const request_key=submission.current.key;
     stayAtBottom.current=true;
-    await act(async()=>{await call('studio/requests',{...body,request_key});setText('');submission.current=null;});
+    await act(async()=>{await call('studio/requests',{...body,request_key});setText('');setCastOpen(false);submission.current=null;});
   }
   const actions=(e:EpisodeSpec,name:string)=>act(()=>call(`episodes/${e.id}/actions`,{action:name,expected_revision:e.revision}));
   function suggest(value:string){setText(value);input.current?.focus();}
@@ -55,7 +59,7 @@ export function StudioWorkspace(props:Props){
     {error&&<div className="error" role="alert">{error}</div>}
     <div className={`studio-columns ${episode?'with-review':''}`}>
       <section className="studio-conversation" aria-label="Trò chuyện với studio">
-        {!requests.length&&<div className="studio-welcome"><span className="studio-welcome-icon"><Flower2 size={34}/></span><h2>Một câu yêu cầu là đủ để bắt đầu.</h2><p>Bạn có thể tạo tập phim, thêm nhân vật, tạo tư thế hoặc nhờ sửa một cảnh. Bản nháp sẽ trở lại ngay trong màn hình này.</p><div className="studio-suggestions"><button onClick={()=>suggest('Làm một tập 60–90 giây về Bình học cách kiên nhẫn khi chăm cây.')}>Làm một tập phim <ChevronRight size={15}/></button><button onClick={()=>suggest('Tạo thêm hai nhân vật mới, một nam một nữ, cùng phong cách đang có. Chưa cần đặt danh tính.')}>Tạo thêm nhân vật <ChevronRight size={15}/></button><button onClick={()=>suggest('Tạo một tư thế ngạc nhiên, chỉ tay cho Bình, giữ nguyên ngoại hình.')}>Tạo tư thế cho Bình <ChevronRight size={15}/></button></div><div className="studio-familiar-cast">{characters.slice(0,6).map(c=><img key={c.id} src={`/api/characters/${c.id}/${c.version}/preview`} alt={c.name} title={c.name}/>)}</div></div>}
+        {!requests.length&&<div className="studio-welcome"><span className="studio-welcome-icon"><Flower2 size={34}/></span><h2>Một câu yêu cầu là đủ để bắt đầu.</h2><p>Bạn có thể tạo tập phim, thêm nhân vật, tạo tư thế hoặc nhờ sửa một cảnh. Bản nháp sẽ trở lại ngay trong màn hình này.</p><div className="studio-suggestions"><button onClick={()=>suggest(`Làm một tập 60–90 giây về ${characterName} học cách kiên nhẫn khi chăm cây.`)}>Làm một tập phim <ChevronRight size={15}/></button><button onClick={()=>suggest('Tạo thêm hai nhân vật mới, một nam một nữ, cùng phong cách đang có. Chưa cần đặt danh tính.')}>Tạo thêm nhân vật <ChevronRight size={15}/></button><button disabled={!character} onClick={()=>suggest(`Tạo một tư thế ngạc nhiên, chỉ tay cho ${characterName}, giữ nguyên ngoại hình.`)}>Tạo tư thế cho {characterName} <ChevronRight size={15}/></button></div></div>}
         <div className="studio-messages" aria-live="polite" onScroll={e=>{const node=e.currentTarget;stayAtBottom.current=node.scrollHeight-node.scrollTop-node.clientHeight<120;}}>{requests.map(r=><article className="studio-turn" key={r.id}>
           <div className="studio-user-message">{r.text}</div>
           <div className={`studio-assistant-message ${r.state==='attention'?'needs-help':''}`}>
@@ -66,9 +70,10 @@ export function StudioWorkspace(props:Props){
             </div>
           </div>
         </article>)}<div ref={bottom}/></div>
+        {!!characters.length&&<CharacterCast characters={characters} identities={props.identities} selectedId={character?.id} onSelect={setCharacterId} busy={busy} open={castOpen} onOpen={setCastOpen} act={act} rename={(id,name,revision)=>call(`characters/${id}/name`,{name,expected_revision:revision},'PATCH')}/>}
         <div className="studio-composer">
           {episode&&<div className="studio-context"><span>Đang nói về: <strong>{episode.script?.title||episode.idea}</strong></span><button onClick={()=>onSelect(null)} aria-label="Bỏ chọn tập">×</button></div>}
-          <label className="sr-only" htmlFor="studio-message">Yêu cầu của bạn</label><textarea id="studio-message" ref={input} rows={3} maxLength={4000} value={text} disabled={busy} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}} placeholder={episode?'Ví dụ: Sửa cảnh 2 ngắn hơn, cho Bình ngạc nhiên hơn…':'Ví dụ: Tạo một tập vui về Bình và chiếc hộp bí mật…'}/>
+          <label className="sr-only" htmlFor="studio-message">Yêu cầu của bạn</label><textarea id="studio-message" ref={input} rows={3} maxLength={4000} value={text} disabled={busy} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}} placeholder={episode?'Ví dụ: Sửa cảnh 2 ngắn hơn, cho nhân vật ngạc nhiên hơn…':`Ví dụ: Tạo một tập vui về ${characterName} và chiếc hộp bí mật…`}/>
           <div className="studio-composer-foot"><span>{pending?'Studio tiếp tục xử lý khi bạn đóng trang.':'Enter để gửi · Shift + Enter để xuống dòng'}</span><button className="studio-send" aria-label="Gửi yêu cầu" disabled={busy||!connected||text.trim().length<2} onClick={send}>{busy?<LoaderCircle size={18} className="spin"/>:<ArrowUp size={19}/>}</button></div>
         </div>
         {!!episodes.length&&<details className="studio-recent"><summary>Tiếp tục câu chuyện trước</summary>{episodes.slice(0,8).map(e=><button key={e.id} onClick={()=>onSelect(e.id)}><span>{e.script?.title||e.idea}</span><ChevronRight size={14}/></button>)}</details>}

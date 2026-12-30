@@ -1,6 +1,7 @@
 from enum import StrEnum
+import unicodedata
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Model(BaseModel):
@@ -153,6 +154,27 @@ class CharacterDefinition(Model):
 class DialogueTurn(Model):
     speaker_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     text: str = Field(min_length=1, max_length=300)
+
+
+class CharacterIdentity(Model):
+    id: str
+    name: str
+    revision: int = Field(default=0, ge=0)
+    aliases: list[str] = Field(default_factory=list)
+
+
+class RenameCharacter(Model):
+    name: str = Field(min_length=1, max_length=150)
+    expected_revision: int = Field(ge=0)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def readable_name(cls, value):
+        if not isinstance(value, str):
+            return value
+        if any(unicodedata.category(c) in {"Cc", "Cs"} for c in value):
+            raise ValueError("Tên không được chứa ký tự điều khiển")
+        return unicodedata.normalize("NFC", " ".join(value.split()))
 
 
 class ScriptScene(Model):
@@ -414,6 +436,7 @@ class StudioMessage(Model):
     request_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
     text: str = Field(min_length=2, max_length=4000)
     episode_id: str | None = None
+    character_id: str | None = None
     expected_revision: int | None = Field(default=None, ge=1)
 
 
@@ -436,7 +459,9 @@ class StudioDesign(Model):
 
 
 class StudioDecision(Model):
-    action: Literal["reply", "create_episode", "create_characters", "create_pose", "edit_scene"]
+    action: Literal[
+        "reply", "create_episode", "create_characters", "create_pose", "edit_scene", "rename_character"
+    ]
     message: str = Field(min_length=1, max_length=2000)
     idea: str | None = Field(default=None, min_length=5, max_length=4000)
     designs: list[StudioDesign] = Field(default_factory=list, max_length=5)
@@ -445,9 +470,15 @@ class StudioDecision(Model):
     motion: Motion = "idle"
     scene_id: str | None = None
     edit: SceneEdit | None = None
+    new_name: str | None = Field(default=None, min_length=1, max_length=150)
+    name_revision: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def complete_operation(self):
+        if self.action == "rename_character" and (
+            not self.character or not self.new_name or not self.new_name.strip()
+        ):
+            raise ValueError("Renaming needs an existing character and a new name")
         if self.action == "create_episode" and not self.idea:
             raise ValueError("A new episode needs an idea")
         if self.action in {"create_characters", "create_pose"} and not self.designs:
@@ -485,6 +516,8 @@ class Contracts(Model):
     series: Series
     part: AssetPart
     character: CharacterDefinition
+    character_identity: CharacterIdentity
+    rename_character: RenameCharacter
     character_voice: CharacterVoice
     voice_assignment: VoiceAssignment
     episode: EpisodeSpec

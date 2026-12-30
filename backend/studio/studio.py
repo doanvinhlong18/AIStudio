@@ -4,6 +4,7 @@ import json
 import time
 
 from .assets import catalog, digest, validate_character, validate_image
+from .character_names import CharacterNames
 from .db import Conflict
 from .models import (
     AssetPart,
@@ -11,6 +12,7 @@ from .models import (
     CharacterDefinition,
     NewCharacter,
     PartRef,
+    RenameCharacter,
     SceneEdit,
     Series,
     SpriteBinding,
@@ -58,6 +60,8 @@ class Studio:
         text = value.text.strip()
         if len(text) < 2:
             raise ValueError("Bạn muốn studio làm gì? Viết thêm một chút nhé.")
+        if value.character_id:
+            CharacterNames(self.db).get(value.character_id)
         payload = value.model_copy(update={"text": text}).model_dump(mode="json")
         identity, now = digest({"studio_request": value.request_key})[:20], time.time()
         with self.db.connect() as c:
@@ -164,6 +168,7 @@ class Studio:
         episodes = sorted(self.db.list("episodes"), key=lambda e: e["created_at"], reverse=True)[:10]
         return {
             "request": row["text"],
+            "selected_character_id": json.loads(row["input"]).get("character_id"),
             "series": Series.model_validate(self.db.get("series", "main")).model_dump(),
             "library": catalog(self.db),
             "selected_episode": {
@@ -193,6 +198,17 @@ class Studio:
     def apply(self, row, decision):
         if decision.action == "reply":
             return decision.message, row["context_episode_id"], []
+        if decision.action == "rename_character":
+            identity = CharacterNames(self.db).rename(
+                decision.character.id,
+                RenameCharacter(name=decision.new_name, expected_revision=decision.name_revision),
+                operation_id=row["id"],
+            )
+            return (
+                f"Tên nhân vật hiện là {identity.name}. Mình sẽ dùng tên này cho các yêu cầu tiếp theo.",
+                row["context_episode_id"],
+                [],
+            )
         if decision.action == "create_episode":
             episode = self.pipeline.create(decision.idea, episode_id="studio-" + row["id"])
             episode, blocker = self.start(episode)
@@ -271,10 +287,19 @@ class Studio:
         if current["decision"]:
             decision = StudioDecision.model_validate_json(current["decision"])
         else:
+            context = self.context(current)
             decision = await self.runtime.run(
-                "creative", self.context(current), StudioDecision, skill_name="studio-assistant"
+                "creative", context, StudioDecision, skill_name="studio-assistant"
             )
             decision = StudioDecision.model_validate_json(self.runtime.redact(decision.model_dump_json()))
+            if decision.action == "rename_character":
+                target = next(
+                    (c for c in context["library"]["characters"] if c["id"] == decision.character.id), None
+                )
+                if target is None:
+                    raise ValueError("Nhân vật này không còn trong dàn đang dùng; chọn lại nhân vật nhé.")
+                # The server's pre-interpretation revision protects concurrent manual edits.
+                decision.name_revision = target["name_revision"]
             self.require_owner(row["id"], owner)
             with self.db.connect() as c:
                 changed = c.execute(

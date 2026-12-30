@@ -2,6 +2,8 @@
 
 Trang đầu **Sáng tạo cùng Mầm** là nơi làm việc chính. Nhập điều muốn làm; bản nháp và bước cần bạn chọn hiện ngay trong cùng màn hình. **Video của tôi** giữ các kết quả; **Công cụ chi tiết** mở thư viện, thiết lập và màn hình sửa chuyên sâu khi cần.
 
+Mở **Nhân vật** ngay phía trên ô chat, chọn một mẫu và bấm **bút chì** để đặt tên riêng. Các gợi ý sẽ dùng tên của mẫu đang chọn. Bạn cũng có thể chọn mẫu rồi nhắn “Đổi tên nhân vật này thành Minh”. Tên lưu theo mã nhân vật trên máy, còn hình, giọng đã khóa và nội dung các tập cũ giữ nguyên. Tên cũ được giữ làm tên gọi trước đây để trợ lý hiểu hội thoại; hai nhân vật đang dùng không được trùng tên.
+
 ## Ví dụ
 
 - “Làm một tập 60–90 giây về Bình học cách kiên nhẫn khi chăm cây.”
@@ -26,6 +28,8 @@ Lần đầu kết nối Codex/9Router và cài dependency vẫn theo README. Nh
 ## API và kiểm thử
 
 - `GET/POST /api/studio/requests`: đọc hội thoại hoặc lưu một yêu cầu; POST không gọi model trong tiến trình API.
+- `GET /api/character-identities`: tên hiện tại, tên gọi trước đây và revision theo mã nhân vật.
+- `PATCH /api/characters/{id}/name`: lưu tên với `name` và `expected_revision`; từ chối chỉnh sửa trên phiên bản tên cũ.
 - `POST /api/studio/requests/{id}/retry`: gửi lại yêu cầu đang cần xử lý.
 - `GET /api/studio/episodes/{id}/review`: đúng tài nguyên/version cần xem cho tập.
 - `POST /api/studio/episodes/{id}/approve-assets`: người dùng duyệt snapshot vừa xem và tiếp tục dựng.

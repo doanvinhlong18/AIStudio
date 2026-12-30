@@ -45,6 +45,12 @@ export type Skin = string;
 export type Scale = number;
 export type Approved1 = boolean;
 export type Id4 = string;
+export type Name3 = string;
+export type Revision = number;
+export type Aliases = string[];
+export type Name4 = string;
+export type ExpectedRevision = number;
+export type Id5 = string;
 export type Version3 = number;
 export type Preset = string;
 export type Engine = "vieneu-v3turbo";
@@ -55,10 +61,10 @@ export type PresetSha256 = string;
 export type Approved2 = boolean;
 export type Preset1 = string;
 export type ExpectedVersion = number;
-export type Id5 = string;
+export type Id6 = string;
 export type SeriesId = string;
 export type Idea = string;
-export type Revision = number;
+export type Revision1 = number;
 export type SpeechMode1 = "narration" | "dialogue";
 export type Status =
   "draft" | "running" | "script_review" | "asset_review" | "video_review" | "approved" | "paused" | "attention";
@@ -277,7 +283,7 @@ export type Scenes =
       ScriptScene,
       ScriptScene
     ];
-export type Id6 = string;
+export type Id7 = string;
 export type Narration = string;
 /**
  * @maxItems 20
@@ -493,7 +499,7 @@ export type Dialogue =
 export type SpeakerId = string;
 export type Text = string;
 export type Visual = string;
-export type Id7 = string;
+export type Id8 = string;
 /**
  * @minItems 1
  * @maxItems 2
@@ -508,7 +514,7 @@ export type Scale1 = number;
  */
 export type Props = [] | [PartRef] | [PartRef, PartRef] | [PartRef, PartRef, PartRef];
 export type Camera = "static" | "push" | "pan";
-export type Id8 = string;
+export type Id9 = string;
 export type Role =
   "sky" | "far-background" | "main-environment" | "interactive-props" | "character" | "foreground" | "lighting-effects";
 export type ZIndex = number;
@@ -540,7 +546,7 @@ export type Layers = EnvironmentLayer[];
 export type Scenes1 = ArtScene[];
 export type NewParts = AssetPart[];
 export type NewCharacters = CharacterDefinition[];
-export type Id9 = string;
+export type Id10 = string;
 export type Camera1 = "static" | "push" | "pan";
 export type Transition = "cut" | "fade";
 export type Scenes2 = ProductionScene[];
@@ -553,7 +559,7 @@ export type SeriesName = string;
 export type Width1 = number;
 export type Height1 = number;
 export type Fps = number;
-export type Id10 = string;
+export type Id11 = string;
 /**
  * @minItems 1
  * @maxItems 2
@@ -589,9 +595,9 @@ export type Notes = string[];
 export type Error = string | null;
 export type DirtyScenes = string[];
 export type CreatedAt = number;
-export type Id11 = string;
+export type Id12 = string;
 export type EpisodeId = string;
-export type Revision1 = number;
+export type Revision2 = number;
 export type Stage = string;
 export type State = string;
 export type Attempts = number;
@@ -605,7 +611,7 @@ export type Path2 = string;
 export type Kind1 = string;
 export type RequestKey = string;
 export type AssetId = string;
-export type Name3 = string;
+export type Name5 = string;
 export type Kind2 = "background" | "prop" | "sprite";
 export type Prompt = string;
 /**
@@ -744,10 +750,10 @@ export type Tags1 =
       string,
       string
     ];
-export type Id12 = string;
-export type Name4 = string;
-export type KeyColor = "magenta" | "green";
 export type Id13 = string;
+export type Name6 = string;
+export type KeyColor = "magenta" | "green";
+export type Id14 = string;
 export type State1 = string;
 export type Step = string;
 export type Attempts1 = number;
@@ -757,8 +763,9 @@ export type UpdatedAt1 = number;
 export type RequestKey1 = string;
 export type Text3 = string;
 export type EpisodeId1 = string | null;
-export type ExpectedRevision = number | null;
-export type Id14 = string;
+export type CharacterId = string | null;
+export type ExpectedRevision1 = number | null;
+export type Id15 = string;
 export type Text4 = string;
 export type ContextEpisodeId = string | null;
 export type State2 = "queued" | "running" | "completed" | "attention";
@@ -768,7 +775,7 @@ export type ArtworkJobIds = string[];
 export type CreatedAt3 = number;
 export type UpdatedAt2 = number;
 export type EpisodeId3 = string;
-export type Revision2 = number;
+export type Revision3 = number;
 export type Snapshot = string;
 export type Parts1 = AssetPart[];
 export type Characters1 = CharacterDefinition[];
@@ -777,6 +784,8 @@ export interface Contracts {
   series: Series;
   part: AssetPart;
   character: CharacterDefinition;
+  character_identity: CharacterIdentity;
+  rename_character: RenameCharacter;
   character_voice: CharacterVoice;
   voice_assignment: VoiceAssignment;
   episode: EpisodeSpec;
@@ -842,8 +851,18 @@ export interface CharacterDefinition {
   scale: Scale;
   approved: Approved1;
 }
-export interface CharacterVoice {
+export interface CharacterIdentity {
   id: Id4;
+  name: Name3;
+  revision: Revision;
+  aliases: Aliases;
+}
+export interface RenameCharacter {
+  name: Name4;
+  expected_revision: ExpectedRevision;
+}
+export interface CharacterVoice {
+  id: Id5;
   version: Version3;
   preset: Preset;
   engine: VoiceEngine;
@@ -861,10 +880,10 @@ export interface VoiceAssignment {
   expected_version: ExpectedVersion;
 }
 export interface EpisodeSpec {
-  id: Id5;
+  id: Id6;
   series_id: SeriesId;
   idea: Idea;
-  revision: Revision;
+  revision: Revision1;
   speech_mode: SpeechMode1;
   voice_cast: VoiceCast;
   status: Status;
@@ -894,7 +913,7 @@ export interface Script {
   scenes: Scenes;
 }
 export interface ScriptScene {
-  id: Id6;
+  id: Id7;
   narration: Narration;
   dialogue: Dialogue;
   visual: Visual;
@@ -909,7 +928,7 @@ export interface ArtPlan {
   new_characters: NewCharacters;
 }
 export interface ArtScene {
-  id: Id7;
+  id: Id8;
   background: PartRef;
   actors: Actors;
   props: Props;
@@ -926,7 +945,7 @@ export interface Actor {
   scale: Scale1;
 }
 export interface EnvironmentLayer {
-  id: Id8;
+  id: Id9;
   role: Role;
   asset: PartRef | null;
   z_index: ZIndex;
@@ -944,7 +963,7 @@ export interface ProductionPlan {
   scenes: Scenes2;
 }
 export interface ProductionScene {
-  id: Id9;
+  id: Id10;
   camera: Camera1;
   transition: Transition;
 }
@@ -970,7 +989,7 @@ export interface Timeline {
   voice_cast: VoiceCast1;
 }
 export interface ScenePlan {
-  id: Id10;
+  id: Id11;
   background: PartRef;
   actors: Actors1;
   props: Props1;
@@ -1000,9 +1019,9 @@ export interface Artifacts {
   [k: string]: string;
 }
 export interface Job {
-  id: Id11;
+  id: Id12;
   episode_id: EpisodeId;
-  revision: Revision1;
+  revision: Revision2;
   stage: Stage;
   state: State;
   attempts: Attempts;
@@ -1024,7 +1043,7 @@ export interface Metadata {
 export interface ArtworkRequest {
   request_key: RequestKey;
   asset_id: AssetId;
-  name: Name3;
+  name: Name5;
   kind: Kind2;
   prompt: Prompt;
   tags: Tags1;
@@ -1034,11 +1053,11 @@ export interface ArtworkRequest {
   key_color: KeyColor;
 }
 export interface NewCharacter {
-  id: Id12;
-  name: Name4;
+  id: Id13;
+  name: Name6;
 }
 export interface ArtworkJob {
-  id: Id13;
+  id: Id14;
   request: ArtworkRequest;
   state: State1;
   step: Step;
@@ -1052,10 +1071,11 @@ export interface StudioMessage {
   request_key: RequestKey1;
   text: Text3;
   episode_id: EpisodeId1;
-  expected_revision: ExpectedRevision;
+  character_id: CharacterId;
+  expected_revision: ExpectedRevision1;
 }
 export interface StudioRequest {
-  id: Id14;
+  id: Id15;
   text: Text4;
   context_episode_id: ContextEpisodeId;
   state: State2;
@@ -1067,7 +1087,7 @@ export interface StudioRequest {
 }
 export interface StudioAssetReview {
   episode_id: EpisodeId3;
-  revision: Revision2;
+  revision: Revision3;
   snapshot: Snapshot;
   parts: Parts1;
   characters: Characters1;

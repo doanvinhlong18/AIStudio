@@ -59,8 +59,8 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
     {error&&<p className="error" role="alert">{error}</p>}{message&&<p role="status" className="hint">{message}</p>}
     <div className="artwork-fields">
       <label className="field"><span>Loại tài nguyên</span><select value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setReference('');}}><option value="sprite">Nhân vật / tư thế PNG</option><option value="background">Bối cảnh</option><option value="prop">Đạo cụ</option></select></label>
-      <label className="field"><span>Tên hiển thị</span><input value={name} maxLength={150} placeholder="Bình vui vẻ, vẫy tay" onChange={e=>setName(e.target.value)}/></label>
-      <label className="field"><span>ID thư viện</span><input value={assetId} maxLength={80} pattern="[A-Za-z0-9_-]+" placeholder="binh-happy-wave" onChange={e=>setAssetId(e.target.value)}/><small>Dùng lại ID để tạo phiên bản mới.</small></label>
+      <label className="field"><span>Tên hiển thị</span><input value={name} maxLength={150} placeholder="Nhân vật vui vẻ, vẫy tay" onChange={e=>setName(e.target.value)}/></label>
+      <label className="field"><span>ID thư viện</span><input value={assetId} maxLength={80} pattern="[A-Za-z0-9_-]+" placeholder="character-happy-wave" onChange={e=>setAssetId(e.target.value)}/><small>Dùng lại ID để tạo phiên bản mới.</small></label>
       {kind==='sprite'&&<>
         <label className="field"><span>Nhân vật cố định</span><select value={character} onChange={e=>{setCharacter(e.target.value);const c=characters.find(c=>refValue(c)===e.target.value);setReference(c?.base_sprite?refValue(c.base_sprite):'');}}>{characters.map(c=><option key={refValue(c)} value={refValue(c)}>{c.name} · v{c.version}</option>)}</select></label>
         <label className="field"><span>Biểu cảm</span><select value={expression} onChange={e=>setExpression(e.target.value as typeof expression)}>{['neutral','happy','sad','angry','surprised','thinking'].map(v=><option key={v}>{v}</option>)}</select></label>
