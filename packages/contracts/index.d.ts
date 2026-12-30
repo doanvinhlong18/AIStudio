@@ -754,6 +754,24 @@ export type Attempts1 = number;
 export type Error2 = string | null;
 export type CreatedAt2 = number;
 export type UpdatedAt1 = number;
+export type RequestKey1 = string;
+export type Text3 = string;
+export type EpisodeId1 = string | null;
+export type ExpectedRevision = number | null;
+export type Id14 = string;
+export type Text4 = string;
+export type ContextEpisodeId = string | null;
+export type State2 = "queued" | "running" | "completed" | "attention";
+export type Message = string;
+export type EpisodeId2 = string | null;
+export type ArtworkJobIds = string[];
+export type CreatedAt3 = number;
+export type UpdatedAt2 = number;
+export type EpisodeId3 = string;
+export type Revision2 = number;
+export type Snapshot = string;
+export type Parts1 = AssetPart[];
+export type Characters1 = CharacterDefinition[];
 
 export interface Contracts {
   series: Series;
@@ -766,6 +784,9 @@ export interface Contracts {
   artifact: Artifact;
   artwork_request: ArtworkRequest;
   artwork_job: ArtworkJob;
+  studio_message: StudioMessage;
+  studio_request: StudioRequest;
+  studio_asset_review: StudioAssetReview;
 }
 export interface Series {
   id: Id;
@@ -1026,4 +1047,28 @@ export interface ArtworkJob {
   result: PartRef | null;
   created_at: CreatedAt2;
   updated_at: UpdatedAt1;
+}
+export interface StudioMessage {
+  request_key: RequestKey1;
+  text: Text3;
+  episode_id: EpisodeId1;
+  expected_revision: ExpectedRevision;
+}
+export interface StudioRequest {
+  id: Id14;
+  text: Text4;
+  context_episode_id: ContextEpisodeId;
+  state: State2;
+  message: Message;
+  episode_id: EpisodeId2;
+  artwork_job_ids: ArtworkJobIds;
+  created_at: CreatedAt3;
+  updated_at: UpdatedAt2;
+}
+export interface StudioAssetReview {
+  episode_id: EpisodeId3;
+  revision: Revision2;
+  snapshot: Snapshot;
+  parts: Parts1;
+  characters: Characters1;
 }

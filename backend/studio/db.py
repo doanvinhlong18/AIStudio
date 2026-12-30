@@ -123,9 +123,17 @@ class Database:
             raise ValueError(f"{id}@{version} đã ngừng sử dụng; chọn tài nguyên theo phong cách mới")
         return value
 
-    def save_episode(self, episode, expected_revision=None, job_id=None, owner=None):
+    def save_episode(self, episode, expected_revision=None, job_id=None, owner=None, operation_id=None):
         with self.connect() as c:
             c.execute("BEGIN IMMEDIATE")
+            if operation_id:
+                receipt = c.execute(
+                    "SELECT body FROM capabilities WHERE name=?", (f"scene-edit:{operation_id}",)
+                ).fetchone()
+                if receipt:
+                    if json.loads(receipt[0])["episode_id"] != episode.id:
+                        raise Conflict("Mã chỉnh sửa đã dùng cho tập khác")
+                    return False
             if job_id:
                 active = c.execute(
                     "SELECT 1 FROM jobs WHERE id=? AND owner=? AND state='running' AND lease_until>?",
@@ -145,6 +153,15 @@ class Database:
                 "DO UPDATE SET body=excluded.body",
                 (episode.id, episode.model_dump_json()),
             )
+            if operation_id:
+                c.execute(
+                    "INSERT INTO capabilities VALUES(?,?)",
+                    (
+                        f"scene-edit:{operation_id}",
+                        json.dumps({"episode_id": episode.id, "revision": episode.revision}),
+                    ),
+                )
+        return True
 
     def pause_episode(self, id):
         with self.connect() as c:

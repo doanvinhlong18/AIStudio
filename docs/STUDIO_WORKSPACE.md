@@ -1,0 +1,35 @@
+# Làm việc bằng yêu cầu
+
+Trang đầu **Sáng tạo cùng Mầm** là nơi làm việc chính. Nhập điều muốn làm; bản nháp và bước cần bạn chọn hiện ngay trong cùng màn hình. **Video của tôi** giữ các kết quả; **Công cụ chi tiết** mở thư viện, thiết lập và màn hình sửa chuyên sâu khi cần.
+
+## Ví dụ
+
+- “Làm một tập 60–90 giây về Bình học cách kiên nhẫn khi chăm cây.”
+- “Tạo thêm hai nhân vật mới, một nam một nữ, cùng phong cách. Chưa đặt danh tính.”
+- “Tạo tư thế vui, vẫy tay cho Bình, giữ nguyên ngoại hình.”
+- Chọn bản nháp, nhắn “Sửa lời cảnh 2 ngắn hơn” hoặc “Đổi nền cảnh 3 sang phòng đã có trong thư viện”.
+
+Studio đọc yêu cầu bằng vai trò Creative đang có và skill project `studio-assistant`. Kịch bản/hình ảnh dùng các workflow hiện tại. Màu giọng và ảnh đã chọn vẫn được giữ theo phiên bản; không tự tạo lại toàn bộ thư viện.
+
+Khi tạo tập, studio bắt đầu viết và đọc thử, đưa lời thoại để bạn duyệt, chuẩn bị hình, rồi dựng/QA. Hình mới được xem và chọn theo bộ của đúng tập. Cuối cùng bạn xem video và chọn giữ bản. Các nút duyệt kiểm tra revision/snapshot, không duyệt nhầm một bản đã thay đổi. Yêu cầu sửa cảnh được áp dụng một lần, hủy duyệt kết quả phụ thuộc rồi chuẩn bị bản cập nhật.
+
+Nhân vật hoặc tư thế mới có preview ngay trong cuộc trò chuyện. Bấm **Giữ mẫu này** sau khi xem mới đưa hình vào tài nguyên được duyệt. Không tự gán giọng hoặc danh tính mới cho nhân vật. Chưa chọn sẵn các giọng A/B đã nghe thử.
+
+## Giữ công việc khi đóng trang
+
+Yêu cầu lưu trong SQLite, worker riêng xử lý và phát tiến độ qua SSE. Đóng trang không dừng công việc; mở lại vẫn đọc được cuộc trò chuyện. Khi worker gián đoạn, lease hết hạn sẽ thu hồi; quyết định đã lưu được dùng lại. Tạo tập và xếp hàng ảnh có ID cố định theo yêu cầu; sửa cảnh có receipt ghi cùng transaction với revision để không áp dụng lại sau sự cố.
+
+Người dùng vẫn duyệt kịch bản, hình và video bằng nút rõ ràng. AI không được phát lệnh duyệt, chạy shell, xóa tập hoặc tự đăng kênh. Tác vụ chưa hỗ trợ hoặc thiếu đích sẽ được hỏi lại ngắn gọn. Yêu cầu môi trường mới theo vùng/thời kỳ vẫn cần workflow bối cảnh và nguồn đã kiểm chứng; màn hình chi tiết còn giữ phần này. Một yêu cầu sửa một cảnh tại một thời điểm; tạo tối đa năm mẫu hình trong một yêu cầu.
+
+Lần đầu kết nối Codex/9Router và cài dependency vẫn theo README. Nhập yêu cầu có thể dùng hạn mức AI đang cấu hình; thử lại tạo hình là một hành động riêng. Thư viện, giọng, các điểm duyệt và video cũ được giữ lại.
+
+## API và kiểm thử
+
+- `GET/POST /api/studio/requests`: đọc hội thoại hoặc lưu một yêu cầu; POST không gọi model trong tiến trình API.
+- `POST /api/studio/requests/{id}/retry`: gửi lại yêu cầu đang cần xử lý.
+- `GET /api/studio/episodes/{id}/review`: đúng tài nguyên/version cần xem cho tập.
+- `POST /api/studio/episodes/{id}/approve-assets`: người dùng duyệt snapshot vừa xem và tiếp tục dựng.
+- `POST /api/studio/artwork/approve`: người dùng chọn đúng kết quả của job hình.
+- Các hành động tập phim nhận `expected_revision` để từ chối nút duyệt cũ.
+
+`tests/test_studio_assistant.py` kiểm tra idempotency, lease, phục hồi sau lỗi giữa lúc thực thi và lưu phản hồi, receipt sửa cảnh, snapshot duyệt, ranh giới thao tác AI và kết quả hình chờ người dùng. Fixture hình chỉ là PNG tổng hợp cho test, không phải bằng chứng chất lượng ảnh. Chạy bằng `npm test`; TypeScript/build kiểm tra các component mới.

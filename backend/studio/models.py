@@ -45,7 +45,15 @@ class PartRef(Model):
 
 class EnvironmentLayer(Model):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
-    role: Literal["sky", "far-background", "main-environment", "interactive-props", "character", "foreground", "lighting-effects"]
+    role: Literal[
+        "sky",
+        "far-background",
+        "main-environment",
+        "interactive-props",
+        "character",
+        "foreground",
+        "lighting-effects",
+    ]
     asset: PartRef | None = None
     z_index: int = Field(ge=0, le=89)
     size: tuple[int, int]
@@ -330,6 +338,7 @@ class CreateEpisode(Model):
 
 
 class Action(Model):
+    expected_revision: int | None = Field(default=None, ge=1)
     action: Literal[
         "run",
         "pause",
@@ -401,6 +410,77 @@ class ArtworkJob(Model):
     updated_at: float
 
 
+class StudioMessage(Model):
+    request_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
+    text: str = Field(min_length=2, max_length=4000)
+    episode_id: str | None = None
+    expected_revision: int | None = Field(default=None, ge=1)
+
+
+class StudioRequest(Model):
+    id: str
+    text: str
+    context_episode_id: str | None
+    state: Literal["queued", "running", "completed", "attention"]
+    message: str
+    episode_id: str | None
+    artwork_job_ids: list[str]
+    created_at: float
+    updated_at: float
+
+
+class StudioDesign(Model):
+    name: str = Field(min_length=1, max_length=150)
+    brief: str = Field(min_length=10, max_length=6000)
+    reference: PartRef | None = None
+
+
+class StudioDecision(Model):
+    action: Literal["reply", "create_episode", "create_characters", "create_pose", "edit_scene"]
+    message: str = Field(min_length=1, max_length=2000)
+    idea: str | None = Field(default=None, min_length=5, max_length=4000)
+    designs: list[StudioDesign] = Field(default_factory=list, max_length=5)
+    character: PartRef | None = None
+    expression: Expression = "neutral"
+    motion: Motion = "idle"
+    scene_id: str | None = None
+    edit: SceneEdit | None = None
+
+    @model_validator(mode="after")
+    def complete_operation(self):
+        if self.action == "create_episode" and not self.idea:
+            raise ValueError("A new episode needs an idea")
+        if self.action in {"create_characters", "create_pose"} and not self.designs:
+            raise ValueError("Artwork needs design briefs")
+        if self.action == "create_pose" and not self.character:
+            raise ValueError("A pose needs an existing character")
+        if self.action == "edit_scene" and (not self.scene_id or not self.edit):
+            raise ValueError("A scene edit needs a scene and changes")
+        if self.action == "edit_scene" and not self.edit.model_dump(
+            exclude_none=True, exclude={"actor_index"}
+        ):
+            raise ValueError("A scene edit must contain actual changes")
+        return self
+
+
+class StudioAssetReview(Model):
+    episode_id: str
+    revision: int
+    snapshot: str
+    parts: list[AssetPart]
+    characters: list[CharacterDefinition]
+
+
+class StudioReviewApproval(Model):
+    revision: int = Field(ge=1)
+    snapshot: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class StudioArtworkApproval(Model):
+    job_ids: list[str] = Field(min_length=1, max_length=5)
+    assets: list[PartRef] = Field(min_length=1, max_length=5)
+
+
 class Contracts(Model):
     series: Series
     part: AssetPart
@@ -412,3 +492,6 @@ class Contracts(Model):
     artifact: Artifact
     artwork_request: ArtworkRequest
     artwork_job: ArtworkJob
+    studio_message: StudioMessage
+    studio_request: StudioRequest
+    studio_asset_review: StudioAssetReview

@@ -1,15 +1,16 @@
 'use client';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {ArrowDownToLine,ArrowRight,AudioLines,Check,ChevronRight,Clapperboard,Clock3,Film,Flower2,FolderHeart,Layers3,LayoutDashboard,LoaderCircle,Pause,Play,Plus,RefreshCw,Search,Settings2,Sparkles,X} from 'lucide-react';
-import type {AssetPart,CharacterDefinition,EpisodeSpec,Job,Series,ScriptScene,DialogueTurn} from '@studio/contracts';
+import {ArrowDownToLine,ArrowRight,AudioLines,Check,ChevronRight,Clapperboard,Clock3,Film,Flower2,FolderHeart,Layers3,LayoutDashboard,LoaderCircle,MessageSquare,Pause,Play,Plus,RefreshCw,Search,Settings2,Sparkles,X} from 'lucide-react';
+import type {AssetPart,ArtworkJob,CharacterDefinition,EpisodeSpec,Job,Series,ScriptScene,DialogueTurn,StudioRequest} from '@studio/contracts';
 import {ArtworkStudio} from './ArtworkStudio';
 import {EnvironmentStudio} from './EnvironmentStudio';
 import {CharacterVoices} from './CharacterVoices';
+import {StudioWorkspace} from './StudioWorkspace';
 
 type Health={worker_online:boolean;router_configured:boolean;runtime:string;model:string;voice_installed:boolean;vision:boolean;cache:{items:number;hits:number}};
 type Preview={id:string;duration:number;artifacts:Record<string,string>;human_approved:boolean};
 type Metrics={agents:{role:string;calls:number;seconds:number;input_tokens:number;output_tokens:number;cached_tokens:number}[];stages:{stage:string;calls:number;seconds:number}[]};
-type Data={series:Series;health:Health;parts:AssetPart[];characters:CharacterDefinition[];episodes:EpisodeSpec[];jobs:Job[];previews:Preview[];metrics:Metrics};
+type Data={series:Series;health:Health;parts:AssetPart[];allParts:AssetPart[];characters:CharacterDefinition[];allCharacters:CharacterDefinition[];episodes:EpisodeSpec[];jobs:Job[];previews:Preview[];metrics:Metrics;requests:StudioRequest[];artworkJobs:ArtworkJob[]};
 const labels:Record<string,string>={draft:'Bản nháp',running:'Đang sản xuất',script_review:'Duyệt kịch bản',asset_review:'Duyệt tài nguyên',video_review:'Duyệt video',approved:'Hoàn thành',paused:'Tạm dừng',attention:'Cần xử lý',queued:'Trong hàng đợi',completed:'Đã xong',failed:'Gặp lỗi',cancelled:'Đã bỏ qua'};
 const stages:Record<string,string>={creative:'Kịch bản & giọng kể',art:'Storyboard & tài nguyên',production:'Kế hoạch dựng',render:'Dựng video',qa:'Kiểm tra chất lượng'};
 const fileUrl=(path:string,download=false)=>`/api/files/${path}${download?'?download=true':''}`;
@@ -27,11 +28,11 @@ function Badge({status}:{status:string}){return <span className={`badge ${status
 function Empty({children}:{children:React.ReactNode}){return <div className="empty"><Flower2 size={34}/><p>{children}</p></div>;}
 
 export default function Studio(){
-  const [data,setData]=useState<Data|null>(null),[tab,setTab]=useState('overview'),[error,setError]=useState(''),[busy,setBusy]=useState(''),[query,setQuery]=useState(''),[kind,setKind]=useState(''),[idea,setIdea]=useState(''),[selected,setSelected]=useState<string|null>(null),[seriesForm,setSeriesForm]=useState<Series|null>(null),[sample,setSample]=useState(''),[viewed,setViewed]=useState(false),[expression,setExpression]=useState('neutral'),[progress,setProgress]=useState<Record<string,number>>({});
+  const [data,setData]=useState<Data|null>(null),[tab,setTab]=useState('studio'),[error,setError]=useState(''),[busy,setBusy]=useState(''),[query,setQuery]=useState(''),[kind,setKind]=useState(''),[idea,setIdea]=useState(''),[selected,setSelected]=useState<string|null>(null),[seriesForm,setSeriesForm]=useState<Series|null>(null),[sample,setSample]=useState(''),[viewed,setViewed]=useState(false),[expression,setExpression]=useState('neutral'),[progress,setProgress]=useState<Record<string,number>>({}),[advanced,setAdvanced]=useState(false);
   const refresh=useCallback(async()=>{
     try{
-      const [series,health,parts,characters,episodes,jobs,previews,metrics]=await Promise.all([api<Series>('series'),api<Health>('health'),api<AssetPart[]>('library/parts'),api<CharacterDefinition[]>('characters'),api<EpisodeSpec[]>('episodes'),api<Job[]>('jobs'),api<Preview[]>('previews'),api<Metrics>('metrics')]);
-      setData({series,health,parts:latestVersions(parts),characters:latestVersions(characters),episodes,jobs,previews,metrics});setSeriesForm(old=>old||series);
+      const [series,health,parts,characters,episodes,jobs,previews,metrics,requests,artworkJobs]=await Promise.all([api<Series>('series'),api<Health>('health'),api<AssetPart[]>('library/parts'),api<CharacterDefinition[]>('characters'),api<EpisodeSpec[]>('episodes'),api<Job[]>('jobs'),api<Preview[]>('previews'),api<Metrics>('metrics'),api<StudioRequest[]>('studio/requests'),api<ArtworkJob[]>('artwork/jobs')]);
+      setData({series,health,parts:latestVersions(parts),allParts:parts,characters:latestVersions(characters),allCharacters:characters,episodes,jobs,previews,metrics,requests,artworkJobs});setSeriesForm(old=>old||series);
     }catch(e){setError((e as Error).message);}
   },[]);
   const refreshTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -49,9 +50,9 @@ export default function Studio(){
   const pending=data?.episodes.filter(e=>e.status.endsWith('review')).length||0;
   const running=data?.episodes.filter(e=>e.status==='running').length||0;
   const done=data?.episodes.filter(e=>e.status==='approved').length||0;
-  const nav=[{id:'overview',name:'Tổng quan',icon:LayoutDashboard},{id:'episodes',name:'Tập phim',icon:Clapperboard},{id:'library',name:'Thư viện',icon:FolderHeart},{id:'production',name:'Sản xuất',icon:Layers3},{id:'results',name:'Kết quả',icon:Film},{id:'series',name:'Series & giọng kể',icon:Settings2}];
-  const goEpisode=(id:string)=>{setSelected(id);setTab('episodes');};
-  const action=(id:string,name:string)=>act(`${id}-${name}`,()=>api(`episodes/${id}/actions`,'POST',{action:name}));
+  const nav=[{id:'studio',name:'Sáng tạo cùng Mầm',icon:MessageSquare},{id:'results',name:'Video của tôi',icon:Film},{id:'overview',name:'Tổng quan',icon:LayoutDashboard},{id:'episodes',name:'Chỉnh sửa tập phim',icon:Clapperboard},{id:'library',name:'Thư viện chi tiết',icon:FolderHeart},{id:'production',name:'Theo dõi công việc',icon:Layers3},{id:'series',name:'Thiết lập series',icon:Settings2}];
+  const goEpisode=(id:string)=>{setSelected(id);setTab(tab==='episodes'?'episodes':'studio');};
+  const action=(id:string,name:string)=>act(`${id}-${name}`,()=>api(`episodes/${id}/actions`,'POST',{action:name,expected_revision:data?.episodes.find(e=>e.id===id)?.revision}));
   function episodeButtons(e:EpisodeSpec){
     const map:Record<string,[string,string]>={draft:['run','Bắt đầu sản xuất'],paused:['resume','Tiếp tục'],attention:['retry','Thử lại'],script_review:['approve_script','Duyệt kịch bản'],asset_review:['approve_assets','Tiếp tục với tài nguyên đã duyệt'],video_review:['approve_video','Duyệt video cuối']};
     const entry=map[e.status];
@@ -63,16 +64,17 @@ export default function Studio(){
     <aside className="sidebar"><a className="brand" href="/"><span className="brand-symbol"><Flower2 size={27}/></span><span>Mầm<span className="brand-small">ANIMATION STUDIO</span></span></a>
       <div className="workspace"><span className="workspace-avatar">M</span><div><strong>Xưởng của bạn</strong><small>Không gian cá nhân</small></div><span className="local-pill">LOCAL</span></div>
       <div className="nav-label">KHÔNG GIAN SÁNG TẠO</div>
-      <nav>{nav.map(item=><button key={item.id} className={tab===item.id?'nav-item active':'nav-item'} onClick={()=>setTab(item.id)}><item.icon size={19}/><span>{item.name}</span>{item.id==='production'&&running>0&&<b>{running}</b>}</button>)}</nav>
-      <div className="sidebar-note"><Sparkles size={19}/><strong>Một thư viện, nhiều câu chuyện.</strong><p>Giữ nhân vật thân quen. Dành thêm chỗ cho những ý tưởng mới.</p></div>
-      <div className="sidebar-bottom"><span className={`connection-dot ${data?.health.worker_online?'online':''}`}/><div><strong>{data?.health.worker_online?'Worker đang hoạt động':'Worker chưa kết nối'}</strong><small>Dữ liệu lưu trên máy của bạn</small></div></div>
+      <nav>{nav.slice(0,2).map(item=><button key={item.id} className={tab===item.id?'nav-item active':'nav-item'} onClick={()=>setTab(item.id)}><item.icon size={19}/><span>{item.name}</span></button>)}<button className="nav-item advanced-toggle" aria-expanded={advanced} onClick={()=>setAdvanced(v=>!v)} title="Công cụ chi tiết"><Settings2 size={19}/><span>Công cụ chi tiết</span></button>{advanced&&nav.slice(2).map(item=><button key={item.id} className={tab===item.id?'nav-item active':'nav-item'} onClick={()=>setTab(item.id)}><item.icon size={18}/><span>{item.name}</span></button>)}</nav>
+      <div className="sidebar-note"><Sparkles size={19}/><strong>Bạn kể ý tưởng. Mầm lo các bước.</strong><p>Nhân vật thân quen, thêm những câu chuyện mới.</p></div>
+      <div className="sidebar-bottom"><span className={`connection-dot ${data?.health.worker_online?'online':''}`}/><div><strong>{data?.health.worker_online?'Studio sẵn sàng':'Studio đang chờ khởi động'}</strong><small>Dữ liệu lưu trên máy của bạn</small></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div className="breadcrumb">Không gian cá nhân <ChevronRight size={13}/><span>{nav.find(n=>n.id===tab)?.name}</span></div><div className="topbar-right"><span className="codex-label"><span/>Codex · {data?.health.runtime==='native'?'Đăng nhập trực tiếp':'9Router'}</span><button className="icon-button" title="Làm mới" onClick={refresh}><RefreshCw size={17}/></button><div className="user-avatar">B</div></div></header>
+      <header className="topbar"><div className="breadcrumb">Không gian cá nhân <ChevronRight size={13}/><span>{nav.find(n=>n.id===tab)?.name}</span></div><div className="topbar-right"><span className="codex-label"><span/>{tab==='studio'?'Lưu trên máy của bạn':`Codex · ${data?.health.runtime==='native'?'Đăng nhập trực tiếp':'9Router'}`}</span><button className="icon-button" title="Làm mới" onClick={refresh}><RefreshCw size={17}/></button><div className="user-avatar">B</div></div></header>
       <div className="content">
         {error&&<div className="error" role="alert"><span>{error}</span><button onClick={()=>setError('')} aria-label="Đóng thông báo"><X size={17}/></button></div>}
         {!data?<div className="loading"><LoaderCircle className="spin"/> Đang mở xưởng sáng tạo…</div>:<>
-        {(!data.series.voice_approved||!data.series.artwork_approved)&&tab!=='series'&&<button className="setup-banner" onClick={()=>setTab('series')}><Sparkles size={18}/><span>Chuẩn bị xưởng: nghe giọng kể và duyệt bộ nhân vật đầu tiên.</span><ArrowRight size={17}/></button>}
+        {(!data.series.voice_approved||!data.series.artwork_approved)&&tab!=='series'&&tab!=='studio'&&<button className="setup-banner" onClick={()=>setTab('series')}><Sparkles size={18}/><span>Chuẩn bị xưởng: nghe giọng kể và duyệt bộ nhân vật đầu tiên.</span><ArrowRight size={17}/></button>}
+        {tab==='studio'&&<StudioWorkspace series={data.series} health={data.health} characters={data.characters} characterVersions={data.allCharacters} parts={data.allParts} episodes={data.episodes} jobs={data.jobs} requests={data.requests} artworkJobs={data.artworkJobs} selected={selected} onSelect={setSelected} onAdvanced={(view,id)=>{setAdvanced(true);setTab(view);if(id)setSelected(id);}} refresh={refresh}/>}
         {tab==='overview'&&<>
           <div className="page-heading"><div className="eyebrow">MỖI Ý TƯỞNG LÀ MỘT KHỞI ĐẦU</div><h1>Hôm nay, mình kể chuyện gì?</h1><p>Từ một ý tưởng nhỏ đến một thế giới chuyển động.</p></div>
           <section className="hero"><div className="hero-copy"><span className="hero-label"><span/> XƯỞNG HOẠT HÌNH CỦA BẠN</span><h2>Câu chuyện mới.<br/>Những người bạn quen.</h2><p>Nhân vật minh họa, nét vẽ ấm áp, câu chuyện của bạn.<br/>Để Codex cùng bạn làm phần còn lại.</p><button className="button dark" onClick={()=>{setTab('episodes');setSelected(null);}}><Plus size={17}/> Tạo tập phim mới <ArrowRight size={17}/></button><div className="hero-foot"><span>✧ 2D chibi</span><span>◷ 60–90 giây</span><span>▯ 9:16</span></div></div><div className="hero-art"><div className="art-orbit one"/><div className="art-orbit two"/><span className="art-star star-one">✳</span><span className="art-star star-two">✧</span>{data.characters.slice(0,2).map((c,i)=><img key={`${c.id}-${c.version}`} className={`hero-character ${i===0?'first':'second'}`} style={data.characters.length===1?{left:0,right:0,margin:'auto',width:'90%',height:'100%',bottom:0}:undefined} src={`/api/characters/${c.id}/${c.version}/preview?expression=happy`} alt={`Nhân vật ${c.name}`}/>)}<span className="floating-label"><Check size={13}/> Cùng một nhân vật, muôn câu chuyện</span></div></section>

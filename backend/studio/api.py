@@ -9,8 +9,14 @@ from .assets import character_sprite, character_svg, seed, store_character, stor
 from .artwork import Artwork
 from .environments import Environments
 from .environment_models import (
-    EnvironmentApply, EnvironmentBrief, EnvironmentCollect, EnvironmentRender, EnvironmentReview,
-    EnvironmentRun, Phase, PhaseSubmission,
+    EnvironmentApply,
+    EnvironmentBrief,
+    EnvironmentCollect,
+    EnvironmentRender,
+    EnvironmentReview,
+    EnvironmentRun,
+    Phase,
+    PhaseSubmission,
 )
 from .image_engines import image_engine
 from .db import Conflict, Database
@@ -27,11 +33,15 @@ from .models import (
     ScriptScene,
     Series,
     VoiceAssignment,
+    StudioMessage,
+    StudioReviewApproval,
+    StudioArtworkApproval,
 )
 from .pipeline import Pipeline
 from .runtime import CodexRuntime
 from .settings import settings
 from .voices import Voices, voice_manifest
+from .studio import Studio
 
 
 def create_app(config=None):
@@ -44,18 +54,47 @@ def create_app(config=None):
     artwork = Artwork(cfg, db, pipeline.runtime)
     environments = Environments(cfg, db, pipeline.runtime, artwork)
     voices = Voices(db)
+    studio = Studio(cfg, db, pipeline, artwork)
     app = FastAPI(title="AI Animation Studio", version="0.1.0")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     app.state.db, app.state.pipeline, app.state.config = db, pipeline, cfg
     app.state.artwork = artwork
     app.state.environments = environments
+    app.state.studio = studio
+
+    @app.get("/api/studio/requests")
+    def studio_requests():
+        return studio.list()
+
+    @app.post("/api/studio/requests")
+    def studio_request(value: StudioMessage):
+        return studio.enqueue(value)
+
+    @app.post("/api/studio/requests/{id}/retry")
+    def retry_studio_request(id: str):
+        return studio.retry(id)
+
+    @app.get("/api/studio/episodes/{id}/review")
+    def studio_review(id: str):
+        return studio.review_assets(id)
+
+    @app.post("/api/studio/episodes/{id}/approve-assets")
+    def studio_approve_assets(id: str, value: StudioReviewApproval):
+        return studio.approve_assets(id, value)
+
+    @app.post("/api/studio/artwork/approve")
+    def studio_approve_artwork(value: StudioArtworkApproval):
+        return studio.approve_artwork(value)
 
     @app.get("/api/environments/engines")
     async def environment_engines():
-        return {"selected": cfg.image_engine, "engines": [
-            await image_engine(cfg, "codex-native").probe(),
-            await image_engine(cfg, "9router").probe(),
-        ]}
+        return {
+            "selected": cfg.image_engine,
+            "engines": [
+                await image_engine(cfg, "codex-native").probe(),
+                await image_engine(cfg, "9router").probe(),
+            ],
+        }
 
     @app.get("/api/environments")
     def list_environments():
@@ -391,7 +430,7 @@ def create_app(config=None):
 
     @app.post("/api/episodes/{id}/actions")
     def episode_action(id: str, value: Action):
-        return pipeline.action(id, value.action)
+        return pipeline.action(id, value.action, expected_revision=value.expected_revision)
 
     @app.patch("/api/episodes/{id}/scenes/{scene_id}")
     def edit_scene(id: str, scene_id: str, value: SceneEdit):

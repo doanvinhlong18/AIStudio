@@ -27,16 +27,26 @@ class Pipeline:
     def __init__(self, config, db, runtime, media):
         self.config, self.db, self.runtime, self.media = config, db, runtime, media
 
-    def create(self, idea):
+    def create(self, idea, *, episode_id=None):
         series = Series.model_validate(self.db.get("series", "main"))
         ep = EpisodeSpec(
-            id=uuid.uuid4().hex[:12],
+            id=episode_id or uuid.uuid4().hex[:12],
             idea=idea,
             created_at=time.time(),
             speech_mode=series.speech_mode,
             voice_cast=Voices(self.db).cast() if series.speech_mode == "dialogue" else {},
         )
-        self.db.save_episode(ep)
+        with self.db.connect() as c:
+            c.execute("BEGIN IMMEDIATE")
+            old = c.execute(
+                "SELECT body FROM documents WHERE collection='episodes' AND id=? AND version=1", (ep.id,)
+            ).fetchone()
+            if old:
+                previous = EpisodeSpec.model_validate_json(old[0])
+                if previous.idea != idea:
+                    raise Conflict("Mã tập phim đã dùng cho ý tưởng khác")
+                return previous
+            c.execute("INSERT INTO documents VALUES('episodes',?,1,?)", (ep.id, ep.model_dump_json()))
         self.db.event("episode.created", {"id": ep.id}, ep.id)
         return ep
 
@@ -49,8 +59,10 @@ class Pipeline:
             "render_ready": "qa",
         }.get(ep.checkpoint)
 
-    def action(self, id, action):
+    def action(self, id, action, expected_revision=None):
         ep = self.db.episode(id)
+        if expected_revision is not None and ep.revision != expected_revision:
+            raise Conflict("Bản nháp đã thay đổi; hãy xem lại trước khi tiếp tục")
         if action == "pause":
             ep = self.db.pause_episode(id)
             self.db.event("episode.updated", {"status": ep.status, "revision": ep.revision}, ep.id)
@@ -144,7 +156,7 @@ class Pipeline:
             ep.art = ep.production = ep.timeline = ep.qa = None
             ep.artifacts, ep.audio = {}, {}
             ep.checkpoint, ep.status = "draft", Status.DRAFT
-        self.db.save_episode(ep)
+        self.db.save_episode(ep, expected_revision=expected_revision)
         self.db.event("episode.updated", {"status": ep.status, "revision": ep.revision}, ep.id)
         if ep.status == Status.RUNNING:
             self.schedule(ep)
@@ -155,8 +167,14 @@ class Pipeline:
         if stage:
             return self.db.enqueue(ep, stage)
 
-    def edit_scene(self, id, scene_id, edit):
+    def edit_scene(self, id, scene_id, edit, *, operation_id=None):
         ep = self.db.episode(id)
+        if operation_id:
+            receipt = self.db.capability(f"scene-edit:{operation_id}")
+            if receipt:
+                if receipt["episode_id"] != id:
+                    raise Conflict("Mã chỉnh sửa đã dùng cho tập khác")
+                return ep
         expected_revision = ep.revision
         if ep.status == Status.RUNNING:
             raise Conflict("Tạm dừng tập phim trước khi chỉnh sửa")
@@ -239,7 +257,8 @@ class Pipeline:
                 ep.assets_approved, ep.status = True, Status.DRAFT
             except ValueError:
                 ep.assets_approved, ep.status = False, Status.ASSET_REVIEW
-        self.db.save_episode(ep, expected_revision=expected_revision)
+        if not self.db.save_episode(ep, expected_revision=expected_revision, operation_id=operation_id):
+            return self.db.episode(id)
         self.db.event("scene.edited", {"scene": scene_id, "revision": ep.revision}, ep.id)
         return ep
 
@@ -270,6 +289,7 @@ class Pipeline:
             part(scene.background, "background")
             if scene.environment:
                 from .environments import Environments
+
                 Environments(self.config, self.db).validate_scene(scene)
             for layer in scene.layers:
                 if layer.asset:
@@ -327,6 +347,7 @@ class Pipeline:
         series = Series.model_validate(self.db.get("series", "main"))
         context = {"series": series.model_dump(), "idea": ep.idea, "library": catalog(self.db)}
         from .environments import Environments
+
         context["environments"] = Environments(self.config, self.db).catalog()
         context["speech_mode"] = ep.speech_mode
         context["voice_cast"] = {

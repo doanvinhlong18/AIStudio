@@ -1,6 +1,6 @@
 # Mầm — AI Animation Studio
 
-Studio hoạt hình chibi 2D: **ý tưởng → kịch bản → duyệt → storyboard → dựng → QA → duyệt video**. Thư viện SVG/PNG có phiên bản, sprite-gen, giọng Việt local và cache giúp dùng lại tài nguyên giữa các tập. Dashboard tiếng Việt, một người dùng, một series.
+Studio hoạt hình chibi 2D: **nói yêu cầu → xem bản nháp → chọn bản bạn thích**. Màn hình chính là cuộc trò chuyện để tạo tập, thêm nhân vật/tư thế và sửa cảnh. Studio tự nối các bước viết, ghép hình, dựng và QA; bạn duyệt lời thoại, hình mới và video ngay bên cạnh. [Cách dùng màn hình sáng tạo](docs/STUDIO_WORKSPACE.md).
 
 ## Cài trên máy Windows mới
 
@@ -69,7 +69,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Productio
 
 `ExecutionPolicy Bypass` ở trên chỉ áp dụng cho tiến trình PowerShell đó; không thay đổi policy toàn hệ thống. `start.ps1` chạy API, worker và web trong ba tiến trình riêng, lưu PID cùng thời điểm khởi tạo. `stop.ps1` kiểm tra cả hai trước khi dừng.
 
-Trong dashboard, mở **Series & giọng kể**, tạo và nghe mẫu giọng, xem toàn bộ thư viện rồi duyệt bộ khởi tạo. Tạo một tập phim và bắt đầu sản xuất. Hệ thống dừng để bạn duyệt kịch bản, tài nguyên mới nếu có và video cuối. Kết quả gồm MP4, SRT, thumbnail và metadata; đăng kênh thủ công.
+Mở **Sáng tạo cùng Mầm**, nhập điều bạn muốn làm. Ví dụ: “Làm một tập về Bình chăm cây”, “Tạo thêm hai nhân vật cùng phong cách” hoặc chọn tập rồi nhắn “Sửa cảnh 2 ngắn hơn”. Nếu chưa chuẩn bị series, bộ hình và mẫu giọng hiện ngay tại đây để bạn chọn một lần. Bản nháp, hình mới và video có nút duyệt tại chỗ; studio tiếp tục các bước còn lại. Các màn hình thư viện, thiết lập và hàng đợi nằm trong **Công cụ chi tiết**. Kết quả gồm MP4, SRT, thumbnail và metadata; đăng kênh thủ công.
 
 ## Tạo nền đẹp hơn, không cần OpenAI API key riêng
 

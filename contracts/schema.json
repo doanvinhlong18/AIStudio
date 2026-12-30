@@ -1615,6 +1615,172 @@
       "title": "Status",
       "type": "string"
     },
+    "StudioAssetReview": {
+      "additionalProperties": false,
+      "properties": {
+        "episode_id": {
+          "title": "Episode Id",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "snapshot": {
+          "title": "Snapshot",
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/AssetPart"
+          },
+          "title": "Parts",
+          "type": "array"
+        },
+        "characters": {
+          "items": {
+            "$ref": "#/$defs/CharacterDefinition"
+          },
+          "title": "Characters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "episode_id",
+        "revision",
+        "snapshot",
+        "parts",
+        "characters"
+      ],
+      "title": "StudioAssetReview",
+      "type": "object"
+    },
+    "StudioMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "request_key": {
+          "pattern": "^[a-zA-Z0-9_-]{8,80}$",
+          "title": "Request Key",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 2,
+          "title": "Text",
+          "type": "string"
+        },
+        "episode_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Episode Id"
+        },
+        "expected_revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Revision"
+        }
+      },
+      "required": [
+        "request_key",
+        "text",
+        "episode_id",
+        "expected_revision"
+      ],
+      "title": "StudioMessage",
+      "type": "object"
+    },
+    "StudioRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "context_episode_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Context Episode Id"
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "running",
+            "completed",
+            "attention"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "episode_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Episode Id"
+        },
+        "artwork_job_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Artwork Job Ids",
+          "type": "array"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "number"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "context_episode_id",
+        "state",
+        "message",
+        "episode_id",
+        "artwork_job_ids",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "StudioRequest",
+      "type": "object"
+    },
     "Timeline": {
       "additionalProperties": false,
       "properties": {
@@ -1772,6 +1938,15 @@
     },
     "artwork_job": {
       "$ref": "#/$defs/ArtworkJob"
+    },
+    "studio_message": {
+      "$ref": "#/$defs/StudioMessage"
+    },
+    "studio_request": {
+      "$ref": "#/$defs/StudioRequest"
+    },
+    "studio_asset_review": {
+      "$ref": "#/$defs/StudioAssetReview"
     }
   },
   "required": [
@@ -1784,7 +1959,10 @@
     "job",
     "artifact",
     "artwork_request",
-    "artwork_job"
+    "artwork_job",
+    "studio_message",
+    "studio_request",
+    "studio_asset_review"
   ],
   "title": "Contracts",
   "type": "object"
