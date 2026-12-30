@@ -6,6 +6,7 @@ downstream staleness follows dependency snapshots rather than deleting assets.
 
 import hashlib
 import json
+import re
 import time
 
 from .assets import validate_image
@@ -322,14 +323,21 @@ class Environments:
         if request.kind == "prop":
             layout["objects"] = [objects[o] for o in request.object_ids]
         layout["objects"] = [{k:v for k,v in item.items() if k in {"id","kind","position_m","footprint_m","height_m","material","mounting","interactive"}} for item in layout["objects"]]
-        brief = {"environment": {"name":environment.name,"brief":environment.brief,"region":environment.region,"period":environment.period}, "art_direction": heads["art-direction"]["payload"],
-                 "layout": layout, "camera": camera, "lighting": variant,
-                 "target_objects": [objects[o] for o in request.object_ids],
+        direction = heads["art-direction"]["payload"]
+        compact_direction = {k:(v[:100] if isinstance(v,str) else [str(item)[:60] for item in v[:4]]) for k,v in direction.items()}
+        compact_direction["palette"] = [re.search(r"#[a-fA-F0-9]{6}",v).group(0) if re.search(r"#[a-fA-F0-9]{6}",v) else v[:30] for v in direction["palette"]]
+        columns=["id","kind","position_m","footprint_m","height_m","material","mounting","interactive"]
+        layout["object_columns"] = columns
+        layout["objects"] = [[item.get(k) for k in columns] for item in layout["objects"]]
+        brief = {"environment": {"name":environment.name,"brief":environment.brief[:400],"region":environment.region,"period":environment.period}, "art_direction": compact_direction,
+                 "layout": layout, "camera": camera, "lighting": {k:v for k,v in variant.items() if k!="unchanged_object_ids"},
                  "correction": request.correction,
                  "invariants": "Preserve fixed layout, identity, materials, proportions and all non-target details. No text or people. Semi-realistic 2D Vietnamese environment; preserve acting space for chibi characters."}
+        if request.kind == "prop":
+            brief["prop_specifications"] = [p for p in heads["prop-design"]["payload"]["props"] if p["id"] in request.object_ids]
         prompt = json.dumps(brief, ensure_ascii=False,separators=(",",":"))
         if len(prompt) > 5900:
-            raise ValueError("Environment brief too long; refine the target object/camera before rendering")
+            raise ValueError(f"Environment brief too long ({len(prompt)} chars); refine the target object/camera before rendering")
         # Identical requests across episodes reuse the same queued/completed artwork job.
         key = fingerprint({"environment": id, "dependencies": dependencies, "request": request.model_dump(mode="json"),
                            "engine": self.cfg.image_engine, "model": self.cfg.image_model})

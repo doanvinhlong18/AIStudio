@@ -206,8 +206,13 @@ class AutomaticAssets:
                     object_ids=objects,
                     correction=project.get("correction", ""),
                 )
-                queued = await self.environments.enqueue_render(id, request)
-                job_id = queued["job"]["id"]
+                request_jobs = project.setdefault("request_jobs", {})
+                request_id = f"{attempt}:{part_key}"
+                job_id = request_jobs.get(request_id)
+                if not job_id:
+                    queued = await self.environments.enqueue_render(id, request)
+                    job_id = queued["job"]["id"]
+                    request_jobs[request_id] = job_id
                 if job_id not in project["jobs"]:
                     project["jobs"].append(job_id)
                 if job_id not in state["jobs"]:
