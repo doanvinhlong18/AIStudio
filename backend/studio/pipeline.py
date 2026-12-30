@@ -28,6 +28,14 @@ from .qa_repair import apply_repair, prepare_retry, repair_schema
 class Pipeline:
     def __init__(self, config, db, runtime, media):
         self.config, self.db, self.runtime, self.media = config, db, runtime, media
+        self._asset_service = None
+
+    def automatic_assets(self):
+        if self._asset_service is None:
+            from .automatic_assets import AutomaticAssets
+
+            self._asset_service = AutomaticAssets(self.config, self.db, self.runtime)
+        return self._asset_service
 
     def create(self, idea, *, episode_id=None):
         series = Series.model_validate(self.db.get("series", "main"))
@@ -60,6 +68,7 @@ class Pipeline:
             "production_ready": "render",
             "render_ready": "qa",
             "qa_repair_pending": "qa_repair",
+            "auto_assets_pending": "auto_assets",
         }.get(ep.checkpoint)
 
     def action(self, id, action, expected_revision=None):
@@ -110,11 +119,17 @@ class Pipeline:
                     (time.time(), ep.id, ep.revision),
                 )
         elif action == "approve_script":
-            if ep.status != Status.SCRIPT_REVIEW or not ep.script or not 60 <= ep.duration <= 90:
+            if (
+                ep.status != Status.SCRIPT_REVIEW
+                or not ep.script
+                or not ep.duration_range[0] <= ep.duration <= ep.duration_range[1]
+            ):
                 raise ValueError("Kịch bản chưa sẵn sàng hoặc thời lượng chưa đạt 60–90 giây")
             ep.script_approved, ep.status = True, Status.RUNNING
             self.validate_speech(ep)
         elif action == "approve_assets":
+            if ep.checkpoint == "repair_assets_ready":
+                raise ValueError("Xem bộ hình mới và chọn đúng snapshot trong màn hình sáng tạo trước khi dựng tiếp")
             if ep.status != Status.ASSET_REVIEW:
                 raise ValueError("Tập phim không đang chờ duyệt tài nguyên")
             if not ep.script_approved:
@@ -149,6 +164,7 @@ class Pipeline:
                 )
             ep.revision += 1
             ep.qa_feedback = ep.qa_repair = None
+            ep.timing_repair_requested = False
             ep.script_approved = ep.assets_approved = ep.video_approved = False
             ep.timeline = ep.qa = None
             ep.artifacts, ep.error = {}, None
@@ -157,6 +173,7 @@ class Pipeline:
             if not ep.script:
                 raise ValueError("Chưa có kịch bản để sửa")
             ep.revision += 1
+            ep.timing_repair_requested = False
             ep.qa_feedback = ep.qa_repair = None
             ep.script_approved = ep.assets_approved = ep.video_approved = False
             ep.art = ep.production = ep.timeline = ep.qa = None
@@ -206,6 +223,7 @@ class Pipeline:
         self.validate_speech(ep)
         ep.revision += 1
         ep.qa_feedback = ep.qa_repair = None
+        ep.timing_repair_requested = False
         ep.video_approved = False
         ep.qa, ep.timeline, ep.artifacts, ep.error = None, None, {}, None
         if any(k in fields for k in ("narration", "dialogue", "visual")):
@@ -306,7 +324,7 @@ class Pipeline:
                     if value["kind"] not in {"background", "prop"} or not value.get("image"):
                         raise ValueError("Layer cần background/prop PNG đã lưu trong thư viện")
                     part(layer.asset, value["kind"])
-            for ref in scene.props:
+            for ref in [*scene.props, *(v.asset for v in scene.prop_tracks)]:
                 part(ref, "prop")
             for actor in scene.actors:
                 if story_cast and story_cast.get(actor.character.id) != actor.character:
@@ -383,7 +401,17 @@ class Pipeline:
             context["library"]["characters"] = [
                 c for c in context["library"]["characters"] if c["id"] in ep.voice_cast
             ]
-        if job.stage == "qa_repair":
+        if job.stage == "auto_assets":
+            if ep.checkpoint != "auto_assets_pending":
+                return ep
+            from .automatic_assets import AssetsBlocked
+            from .automatic_research import ResearchBlocked
+
+            try:
+                ep = await self.automatic_assets().build(ep)
+            except (AssetsBlocked, ResearchBlocked) as exc:
+                ep.status, ep.checkpoint, ep.error = Status.ATTENTION, "auto_assets_blocked", str(exc)
+        elif job.stage == "qa_repair":
             if ep.qa_repair and ep.checkpoint != "qa_repair_pending":
                 return ep  # Recovery was saved before a worker restart.
             if not ep.script or not ep.qa_feedback:
@@ -397,11 +425,11 @@ class Pipeline:
                     "art": ep.art.model_dump() if ep.art else None,
                     "timeline": ep.timeline.model_dump() if ep.timeline else None,
                     "renderer_capabilities": {
-                        "camera": ["static", "push", "pan"],
+                        "camera": ["static", "push", "pan", "pull"],
                         "actors_per_scene": 2,
-                        "actor_animation": "One fixed PNG pose/expression per scene with gentle breathing; SVG rigs support preset motions. No per-actor fade/entry/exit keyframes or pull-back camera preset.",
-                        "asset_generation": "Separate Artwork/environment workflows and human review; never fabricate assets.",
-                        "render_repair": "Refreshes selected scene caches and export only; cannot change subtitle layout algorithms, font styles or renderer code. Such deterministic defects need a manual repair.",
+                        "actor_animation": "Actor visibility windows and fade-in/out use scene fractions 0..1. PNG poses stay fixed with gentle breathing; prop_tracks can sequence transformation props. Camera pull zooms back.",
+                        "asset_generation": "Automatic source research, environment/artwork generation, visual QA and one human image review are available. Return needs_assets to invoke them; do not ask the user to create each asset manually.",
+                        "render_repair": "Current renderer balances subtitle pages over measured audio and uses a high-contrast series title chip. Refreshing scene caches applies these fixes without changing speech.",
                     },
                 },
                 schema,
@@ -413,7 +441,7 @@ class Pipeline:
             if plan.action == "script":
                 self.validate_speech(ep)
         elif job.stage == "creative":
-            edited = ep.script is not None
+            edited = ep.script is not None and not ep.timing_repair_requested
             if not ep.script:
                 ep.script = await self.runtime.run("creative", context, Script, ep.id)
             for attempt in range(3):
@@ -424,15 +452,17 @@ class Pipeline:
                     else {s.id: await self.media.narrate(s.narration) for s in ep.script.scenes}
                 )
                 ep.duration = sum(scene_timing(a)[1] / 30 for a in ep.audio.values())
-                if 60 <= ep.duration <= 90:
+                if ep.duration_range[0] <= ep.duration <= ep.duration_range[1]:
                     break
                 if edited or attempt == 2:
                     ep.status, ep.error = (
                         Status.ATTENTION,
-                        f"Lời kể dài {ep.duration:.1f}s; cần sửa về 60–90s trước khi duyệt",
+                        f"Lời kể dài {ep.duration:.1f}s; cần sửa về {ep.duration_range[0]:g}–{ep.duration_range[1]:g}s trước khi duyệt",
                     )
                     self.db.save_episode(ep, expected_revision=job.revision)
-                    raise ValueError(f"Lời kể dài {ep.duration:.1f}s; cần sửa về 60–90s trước khi duyệt")
+                    raise ValueError(
+                        f"Lời kể dài {ep.duration:.1f}s; cần sửa về {ep.duration_range[0]:g}–{ep.duration_range[1]:g}s trước khi duyệt"
+                    )
                 previous_cast = ep.script.cast
                 adjusted = await self.runtime.run(
                     "creative",
@@ -441,14 +471,29 @@ class Pipeline:
                         "previous_script": ep.script.model_dump(),
                         "measured_seconds": ep.duration,
                         "story_cast": [r.model_dump() for r in previous_cast],
-                        "instruction": "Adjust narration length to 60–90 seconds. Preserve the story, role names and exact character references in cast.",
+                        "instruction": f"Adjust spoken duration to {ep.duration_range[0]:g}–{ep.duration_range[1]:g} seconds. Preserve all scene IDs/order, story, role names and exact character references in cast.",
+                        "duration_range": ep.duration_range,
                     },
                     Script,
                     ep.id,
                 )
                 if adjusted.cast != previous_cast:
                     raise ValueError("Điều chỉnh thời lượng không được đổi dàn vai của truyện")
+                if ep.script and [s.id for s in adjusted.scenes] != [s.id for s in ep.script.scenes]:
+                    raise ValueError("Điều chỉnh thời lượng phải giữ đúng ID và thứ tự cảnh")
+                if ep.script and ep.timing_repair_requested:
+                    ep.dirty_scenes = list(
+                        dict.fromkeys(
+                            ep.dirty_scenes
+                            + [
+                                s.id
+                                for s, old in zip(adjusted.scenes, ep.script.scenes, strict=True)
+                                if s != old
+                            ]
+                        )
+                    )
                 ep.script = adjusted
+            ep.timing_repair_requested = False
             ep.checkpoint, ep.status = "script_ready", Status.SCRIPT_REVIEW
         elif job.stage == "art":
             if not ep.script_approved:
@@ -564,6 +609,14 @@ class Pipeline:
                 raise ValueError("Thiếu timeline")
             report = await probe(self.config.data_dir / ep.artifacts["video"])
             issues = validate_media(report, sum(s.duration_frames / 30 for s in ep.timeline.scenes))
+            if (
+                not ep.duration_range[0]
+                <= sum(s.duration_frames / 30 for s in ep.timeline.scenes)
+                <= ep.duration_range[1]
+            ):
+                issues.append(
+                    f"Thời lượng chưa đạt mục tiêu {ep.duration_range[0]:g}–{ep.duration_range[1]:g} giây"
+                )
             images = (
                 [self.config.data_dir / ep.artifacts["thumbnail"]] if self.db.capability("vision") else None
             )
@@ -610,6 +663,12 @@ class Pipeline:
             ep.checkpoint = "video_ready"
             if not ep.qa.passed:
                 ep.error = "; ".join(ep.qa.issues) or "QA yêu cầu kiểm tra lại video"
+                if ep.auto_repair and ep.auto_repair_attempts < 2:
+                    ep.auto_repair_attempts += 1
+                    ep.qa_feedback = ep.qa.model_copy(deep=True)
+                    ep.qa_repair, ep.qa = None, None
+                    ep.revision += 1
+                    ep.status, ep.checkpoint, ep.error = Status.RUNNING, "qa_repair_pending", None
             else:
                 ep.qa_feedback = None
         current = self.db.episode(ep.id)

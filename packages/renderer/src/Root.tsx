@@ -4,6 +4,7 @@ import type {Timeline, ScenePlan} from '@studio/contracts';
 import {Character, extract} from './Character';
 import {SpriteArt} from './SpriteArt';
 import {EnvironmentLayers} from './EnvironmentLayers';
+import {visibility,cameraZoom} from './timing';
 
 export type Props = {timeline:Timeline;assetBase:string;sceneIndex?:number};
 function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;assetBase:string}) {
@@ -11,7 +12,7 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
   const {fps} = useVideoConfig();
   const background = timeline.parts.find(p=>p.id===scene.background.id && p.version===scene.background.version);
   if (!background) throw new Error(`Missing background ${scene.background.id}`);
-  const zoom = scene.camera === 'push' ? interpolate(frame,[0,scene.duration_frames],[1,1.1]) : 1;
+  const zoom = cameraZoom(scene.camera,frame,scene.duration_frames);
   const pan = scene.camera === 'pan' ? interpolate(frame,[0,scene.duration_frames],[-20,20]) : 0;
   const opacity = scene.transition === 'fade' ? interpolate(frame,[0,10],[0,1],{extrapolateRight:'clamp'}) : 1;
   const cue = scene.cues.find(c=>frame/fps>=c.start && frame/fps<c.end);
@@ -30,23 +31,24 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
       {background.image?<Img src={`${assetBase}/${background.image.path}`} style={{position:'absolute',width:'100%',height:'100%',objectFit:'cover'}}/>:
         <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" style={{position:'absolute',width:'100%',height:'100%'}} dangerouslySetInnerHTML={{__html:extract(background.svg)}}/>}
       <EnvironmentLayers layers={scene.layers||[]} parts={timeline.parts} assetBase={assetBase} pan={pan}/>
-      <div style={{position:'absolute',zIndex:90,top:160,left:80,right:80,fontSize:24,fontFamily:'Arial, sans-serif',letterSpacing:5,color:'#39374788',fontWeight:700}}>{timeline.series_name.toLocaleUpperCase('vi')}</div>
+      <div style={{position:'absolute',zIndex:90,top:160,left:80,right:80,fontSize:24,fontFamily:'Arial, sans-serif',letterSpacing:5,color:'#fff',fontWeight:700}}><span style={{display:'inline-block',background:'#302e40ee',padding:'12px 18px',borderRadius:12,lineHeight:1.5}}>{timeline.series_name.toLocaleUpperCase('vi')}</span></div>
       <AbsoluteFill style={{zIndex:50,...characterPlane}}>{scene.actors.map((actor,i)=>{
         const c=timeline.characters.find(c=>c.id===actor.character.id && c.version===actor.character.version);
         if (!c) throw new Error(`Missing character ${actor.character.id}`);
         const size=800*actor.scale*c.scale;
+        const actorOpacity=visibility(actor,frame,scene.duration_frames);
         const spriteRef=actor.sprite || (c.render_mode==='sprite'?c.base_sprite:null);
         if(spriteRef){
           const sprite=timeline.parts.find(p=>p.id===spriteRef.id&&p.version===spriteRef.version);
           if(!sprite?.image)throw new Error(`Missing sprite ${spriteRef.id}`);
           return <React.Fragment key={i}>
-            <div style={{position:'absolute',zIndex:50,width:size*0.48,height:30,left:actor.x*1080-size*0.24,top:1425,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
-            <div style={{position:'absolute',zIndex:50,width:size,height:size,left:actor.x*1080-size*sprite.anchor[0]/1000,top:1440-size*sprite.anchor[1]/1000,transform:cue?.speaker_id===actor.character.id?'scale(1.025)':'scale(1)',transformOrigin:'bottom center'}}>
+            <div style={{position:'absolute',zIndex:50,width:size*0.48,height:30,opacity:actorOpacity,left:actor.x*1080-size*0.24,top:1425,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
+            <div style={{position:'absolute',zIndex:50,width:size,height:size,opacity:actorOpacity,left:actor.x*1080-size*sprite.anchor[0]/1000,top:1440-size*sprite.anchor[1]/1000,transform:cue?.speaker_id===actor.character.id?'scale(1.025)':'scale(1)',transformOrigin:'bottom center'}}>
               <SpriteArt part={sprite} assetBase={assetBase} frame={frame} fps={fps}/>
             </div>
           </React.Fragment>;
         }
-        return <div key={i} style={{position:'absolute',zIndex:50,width:size,height:size,left:actor.x*1080-size/2,top:660}}>
+        return <div key={i} style={{position:'absolute',zIndex:50,width:size,height:size,opacity:actorOpacity,left:actor.x*1080-size/2,top:660}}>
           <Character character={c} parts={timeline.parts} expression={actor.expression} motion={actor.motion} frame={frame} fps={fps}/>
         </div>;
       })}</AbsoluteFill>
@@ -55,6 +57,12 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
         if (!part) throw new Error(`Missing prop ${ref.id}`);
         return part.image?<Img key={i} src={`${assetBase}/${part.image.path}`} style={{position:'absolute',zIndex:55,width:300,height:300,left:80+i*280,top:1160,objectFit:'contain'}}/>:
           <svg key={i} viewBox="0 0 1000 1000" style={{position:'absolute',zIndex:55,width:300,height:300,left:80+i*280,top:1160}} dangerouslySetInnerHTML={{__html:extract(part.svg)}}/>;
+      })}
+      {(scene.prop_tracks||[]).map((track,i)=>{
+        const part=timeline.parts.find(p=>p.id===track.asset.id&&p.version===track.asset.version);
+        if(!part)throw new Error(`Missing prop track ${track.asset.id}`);
+        const size=300*track.scale,style:React.CSSProperties={position:'absolute',zIndex:55,width:size,height:size,left:track.x*1080-size/2,top:track.y*1920-size/2,opacity:visibility(track,frame,scene.duration_frames),objectFit:'contain'};
+        return part.image?<Img key={`track-${i}`} src={`${assetBase}/${part.image.path}`} style={style}/>:<svg key={`track-${i}`} viewBox="0 0 1000 1000" style={style} dangerouslySetInnerHTML={{__html:extract(part.svg)}}/>;
       })}
     </AbsoluteFill>
     {scene.audio.map((audio,i)=>{

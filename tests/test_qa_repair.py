@@ -183,6 +183,8 @@ async def test_recovery_routes_to_the_responsible_stage_and_preserves_approved_i
 @pytest.mark.asyncio
 async def test_missing_assets_are_explained_without_rendering_or_approving_and_can_be_rechecked(config, db):
     ep = failed_episode(db)
+    ep.auto_repair = False
+    db.save_episode(ep)
     runtime = Runtime(plan("needs_assets", blockers=["Cần nền làng quê xưa đã được tạo và duyệt."]))
     pipeline = Pipeline(config, db, runtime, None)
     pipeline.action(ep.id, "retry")

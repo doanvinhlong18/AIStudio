@@ -258,6 +258,7 @@
       "type": "array"
     },
     "actor_area": {
+      "description": "Normalized (x, y, width, height), NOT corner coordinates. x+width<=1 and y+height<=1; for example [0.15,0.55,0.70,0.35].",
       "maxItems": 4,
       "minItems": 4,
       "prefixItems": [

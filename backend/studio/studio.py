@@ -331,6 +331,8 @@ class Studio:
 
     def review_assets(self, id):
         episode = self.db.episode(id)
+        if episode.checkpoint == "repair_assets_ready":
+            return self.pipeline.automatic_assets().review(episode)
         parts, characters = self.pipeline.resolve_assets(episode, approved=False)
         snapshot = digest(
             {
@@ -345,6 +347,11 @@ class Studio:
         )
 
     def approve_assets(self, id, value):
+        episode = self.db.episode(id)
+        if episode.checkpoint == "repair_assets_ready":
+            episode = self.pipeline.automatic_assets().approve(episode, value)
+            self.pipeline.schedule(episode)
+            return episode
         review = self.review_assets(id)
         if review.revision != value.revision or review.snapshot != value.snapshot:
             raise Conflict("Bản hình đã thay đổi; xem lại trước khi chọn nhé.")

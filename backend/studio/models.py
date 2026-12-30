@@ -226,7 +226,26 @@ class Script(Model):
         return self
 
 
-class Actor(Model):
+Camera = Literal["static", "push", "pan", "pull"]
+
+
+class Visibility(Model):
+    visible_from: float = Field(default=0, ge=0, lt=1)
+    visible_until: float = Field(default=1, gt=0, le=1)
+    fade_in: float = Field(default=0, ge=0, le=1)
+    fade_out: float = Field(default=0, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def valid_window(self):
+        if (
+            self.visible_from >= self.visible_until
+            or self.fade_in + self.fade_out > self.visible_until - self.visible_from
+        ):
+            raise ValueError("Khoảng xuất hiện và thời gian mờ phải nằm trong cảnh")
+        return self
+
+
+class Actor(Visibility):
     character: PartRef
     sprite: PartRef | None = None
     expression: Expression = "neutral"
@@ -235,12 +254,20 @@ class Actor(Model):
     scale: float = Field(default=1, ge=0.6, le=1.2)
 
 
+class PropTrack(Visibility):
+    asset: PartRef
+    x: float = Field(default=0.5, ge=0, le=1)
+    y: float = Field(default=0.68, ge=0, le=1)
+    scale: float = Field(default=1, ge=0.1, le=3)
+
+
 class ArtScene(Model):
     id: str
     background: PartRef
     actors: list[Actor] = Field(min_length=1, max_length=2)
     props: list[PartRef] = Field(default_factory=list, max_length=3)
-    camera: Literal["static", "push", "pan"] = "static"
+    camera: Camera = "static"
+    prop_tracks: list[PropTrack] = Field(default_factory=list, max_length=20)
     environment: PartRef | None = None
     layers: list[EnvironmentLayer] = Field(default_factory=list, max_length=32)
 
@@ -259,7 +286,7 @@ class ArtPlan(Model):
 
 class ProductionScene(Model):
     id: str
-    camera: Literal["static", "push", "pan"]
+    camera: Camera
     transition: Literal["cut", "fade"]
 
 
@@ -380,6 +407,10 @@ class EpisodeSpec(Model):
     audio: dict[str, list[AudioSegment]] = Field(default_factory=dict)
     timeline: Timeline | None = None
     duration: float = 0
+    duration_range: tuple[float, float] = (60, 90)
+    auto_repair: bool = True
+    auto_repair_attempts: int = Field(default=0, ge=0)
+    timing_repair_requested: bool = False
     script_approved: bool = False
     assets_approved: bool = False
     video_approved: bool = False
@@ -390,6 +421,12 @@ class EpisodeSpec(Model):
     error: str | None = None
     dirty_scenes: list[str] = Field(default_factory=list)
     created_at: float
+
+    @model_validator(mode="after")
+    def duration_bounds(self):
+        if not 60 <= self.duration_range[0] <= self.duration_range[1] <= 90:
+            raise ValueError("Mục tiêu thời lượng phải nằm trong 60–90 giây")
+        return self
 
 
 class Job(Model):
@@ -438,7 +475,7 @@ class SceneEdit(Model):
     visual: str | None = Field(default=None, min_length=1, max_length=600)
     expression: Expression | None = None
     motion: Motion | None = None
-    camera: Literal["static", "push", "pan"] | None = None
+    camera: Camera | None = None
     background: PartRef | None = None
     sprite: PartRef | None = None
     character: PartRef | None = None

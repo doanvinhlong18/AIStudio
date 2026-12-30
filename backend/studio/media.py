@@ -1,13 +1,13 @@
 import asyncio
 import json
-import math
 import sys
 import uuid
 import wave
 from pathlib import Path
 from .assets import digest
-from .models import AudioSegment, Cue, PartRef
+from .models import AudioSegment, PartRef
 from .process import run_process
+from .captions import caption_timing
 from .settings import ROOT
 
 
@@ -169,7 +169,9 @@ class Media:
                 else "dev"
             )
             source = "".join(
-                p.read_text(encoding="utf-8") for p in sorted((ROOT / "packages/renderer/src").glob("*.tsx"))
+                p.read_text(encoding="utf-8")
+                for p in sorted((ROOT / "packages/renderer/src").rglob("*"))
+                if p.suffix in {".tsx", ".ts"}
             )
             source += (ROOT / "packages/renderer/render.mjs").read_text(encoding="utf-8")
             engine = digest({"source": source, "lock": version})
@@ -195,6 +197,7 @@ class Media:
                         needed.add((c["base_sprite"]["id"], c["base_sprite"]["version"]))
                 needed |= {(f"expression-{a.expression}", 1) for a in scene.actors if not a.sprite}
                 needed |= {(a.sprite.id, a.sprite.version) for a in scene.actors if a.sprite}
+                needed |= {(v.asset.id, v.asset.version) for v in scene.prop_tracks}
                 used_parts = [p for p in payload["parts"] if (p["id"], p["version"]) in needed]
                 key = digest(
                     {
@@ -316,20 +319,7 @@ class Media:
 
 
 def scene_timing(audio, fps=30):
-    cues, cursor = [], 0
-    for segment in audio:
-        frames = max(1, math.ceil(segment.duration * fps))
-        # Keep each spoken turn intact; distribute caption pages within its measured duration.
-        pages = narration_chunks(segment.text) if segment.speaker_id else [segment.text]
-        weights = [len(page.split()) for page in pages]
-        consumed = 0
-        for page, weight in zip(pages, weights, strict=True):
-            start = cursor / fps + frames / fps * consumed / sum(weights)
-            consumed += weight
-            end = cursor / fps + frames / fps * consumed / sum(weights)
-            cues.append(Cue(text=page, start=start, end=end, speaker_id=segment.speaker_id))
-        cursor += frames
-    return cues, cursor
+    return caption_timing(audio, fps)
 
 
 def timestamp(value):

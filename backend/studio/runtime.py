@@ -69,6 +69,9 @@ class CodexRuntime:
 
             def normalize(node):
                 if isinstance(node, dict):
+                    # Responses structured outputs reject URI formats; Pydantic still validates URLs locally.
+                    if node.get("format") in {"uri", "uri-reference"}:
+                        node.pop("format")
                     if node.get("type") == "object":
                         node["additionalProperties"] = False
                         node["required"] = list(node.get("properties", {}))

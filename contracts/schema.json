@@ -3,6 +3,34 @@
     "Actor": {
       "additionalProperties": false,
       "properties": {
+        "visible_from": {
+          "default": 0,
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Visible From",
+          "type": "number"
+        },
+        "visible_until": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Visible Until",
+          "type": "number"
+        },
+        "fade_in": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Fade In",
+          "type": "number"
+        },
+        "fade_out": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Fade Out",
+          "type": "number"
+        },
         "character": {
           "$ref": "#/$defs/PartRef"
         },
@@ -59,6 +87,10 @@
         }
       },
       "required": [
+        "visible_from",
+        "visible_until",
+        "fade_in",
+        "fade_out",
         "character",
         "sprite",
         "expression",
@@ -135,10 +167,19 @@
           "enum": [
             "static",
             "push",
-            "pan"
+            "pan",
+            "pull"
           ],
           "title": "Camera",
           "type": "string"
+        },
+        "prop_tracks": {
+          "items": {
+            "$ref": "#/$defs/PropTrack"
+          },
+          "maxItems": 20,
+          "title": "Prop Tracks",
+          "type": "array"
         },
         "environment": {
           "anyOf": [
@@ -166,6 +207,7 @@
         "actors",
         "props",
         "camera",
+        "prop_tracks",
         "environment",
         "layers"
       ],
@@ -1028,6 +1070,40 @@
           "title": "Duration",
           "type": "number"
         },
+        "duration_range": {
+          "default": [
+            60,
+            90
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Duration Range",
+          "type": "array"
+        },
+        "auto_repair": {
+          "default": true,
+          "title": "Auto Repair",
+          "type": "boolean"
+        },
+        "auto_repair_attempts": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Auto Repair Attempts",
+          "type": "integer"
+        },
+        "timing_repair_requested": {
+          "default": false,
+          "title": "Timing Repair Requested",
+          "type": "boolean"
+        },
         "script_approved": {
           "default": false,
           "title": "Script Approved",
@@ -1122,6 +1198,10 @@
         "audio",
         "timeline",
         "duration",
+        "duration_range",
+        "auto_repair",
+        "auto_repair_attempts",
+        "timing_repair_requested",
         "script_approved",
         "assets_approved",
         "video_approved",
@@ -1286,7 +1366,8 @@
           "enum": [
             "static",
             "push",
-            "pan"
+            "pan",
+            "pull"
           ],
           "title": "Camera",
           "type": "string"
@@ -1306,6 +1387,75 @@
         "transition"
       ],
       "title": "ProductionScene",
+      "type": "object"
+    },
+    "PropTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "visible_from": {
+          "default": 0,
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Visible From",
+          "type": "number"
+        },
+        "visible_until": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Visible Until",
+          "type": "number"
+        },
+        "fade_in": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Fade In",
+          "type": "number"
+        },
+        "fade_out": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Fade Out",
+          "type": "number"
+        },
+        "asset": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "x": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.68,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "scale": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 0.1,
+          "title": "Scale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "visible_from",
+        "visible_until",
+        "fade_in",
+        "fade_out",
+        "asset",
+        "x",
+        "y",
+        "scale"
+      ],
+      "title": "PropTrack",
       "type": "object"
     },
     "QARepairPlan": {
@@ -1544,10 +1694,19 @@
           "enum": [
             "static",
             "push",
-            "pan"
+            "pan",
+            "pull"
           ],
           "title": "Camera",
           "type": "string"
+        },
+        "prop_tracks": {
+          "items": {
+            "$ref": "#/$defs/PropTrack"
+          },
+          "maxItems": 20,
+          "title": "Prop Tracks",
+          "type": "array"
         },
         "environment": {
           "anyOf": [
@@ -1603,6 +1762,7 @@
         "actors",
         "props",
         "camera",
+        "prop_tracks",
         "environment",
         "layers",
         "duration_frames",

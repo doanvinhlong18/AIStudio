@@ -25,6 +25,16 @@ def repair_schema(scene_ids):
 
 
 def prepare_retry(episode):
+    if episode.checkpoint == "auto_assets_blocked" or (
+        episode.checkpoint == "qa_repair_blocked"
+        and episode.auto_repair
+        and episode.qa_repair
+        and episode.qa_repair.action == "needs_assets"
+    ):
+        episode.revision += 1
+        episode.checkpoint = "auto_assets_pending"
+        episode.error = None
+        return True
     if episode.checkpoint == "video_ready" and episode.qa and not episode.qa.passed:
         episode.qa_feedback = episode.qa.model_copy(deep=True)
     elif episode.checkpoint != "qa_repair_blocked" or not episode.qa_feedback:
@@ -40,6 +50,9 @@ def apply_repair(episode, plan):
     episode.qa_repair = plan
     episode.video_approved = False
     if plan.action in {"needs_assets", "manual"}:
+        if plan.action == "needs_assets" and episode.auto_repair:
+            episode.status, episode.checkpoint, episode.error = Status.RUNNING, "auto_assets_pending", None
+            return
         episode.status, episode.checkpoint = Status.ATTENTION, "qa_repair_blocked"
         episode.error = plan.instructions
         return

@@ -552,6 +552,10 @@ export type Id8 = string;
  * @maxItems 2
  */
 export type Actors = [Actor] | [Actor, Actor];
+export type VisibleFrom = number;
+export type VisibleUntil = number;
+export type FadeIn = number;
+export type FadeOut = number;
 export type Expression1 = "neutral" | "happy" | "sad" | "angry" | "surprised" | "thinking";
 export type Motion1 = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
 export type X = number;
@@ -560,7 +564,204 @@ export type Scale1 = number;
  * @maxItems 3
  */
 export type Props = [] | [PartRef] | [PartRef, PartRef] | [PartRef, PartRef, PartRef];
-export type Camera = "static" | "push" | "pan";
+export type Camera = "static" | "push" | "pan" | "pull";
+/**
+ * @maxItems 20
+ */
+export type PropTracks =
+  | []
+  | [PropTrack]
+  | [PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ];
+export type VisibleFrom1 = number;
+export type VisibleUntil1 = number;
+export type FadeIn1 = number;
+export type FadeOut1 = number;
+export type X1 = number;
+export type Y = number;
+export type Scale2 = number;
 export type Id9 = string;
 export type Role =
   "sky" | "far-background" | "main-environment" | "interactive-props" | "character" | "foreground" | "lighting-effects";
@@ -580,7 +781,7 @@ export type Position = [number, number];
  * @maxItems 2
  */
 export type Anchor1 = [number, number];
-export type Scale2 = number;
+export type Scale3 = number;
 export type ParallaxFactor = number;
 export type Occlusion = boolean;
 export type Interactive = boolean;
@@ -597,7 +798,7 @@ export type NewCharacters = CharacterDefinition[];
  */
 export type Scenes2 = [ProductionScene, ...ProductionScene[]];
 export type Id10 = string;
-export type Camera1 = "static" | "push" | "pan";
+export type Camera1 = "static" | "push" | "pan" | "pull";
 export type Transition = "cut" | "fade";
 export type Text1 = string;
 export type Path1 = string;
@@ -618,7 +819,197 @@ export type Actors1 = [Actor] | [Actor, Actor];
  * @maxItems 3
  */
 export type Props1 = [] | [PartRef] | [PartRef, PartRef] | [PartRef, PartRef, PartRef];
-export type Camera2 = "static" | "push" | "pan";
+export type Camera2 = "static" | "push" | "pan" | "pull";
+/**
+ * @maxItems 20
+ */
+export type PropTracks1 =
+  | []
+  | [PropTrack]
+  | [PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack, PropTrack]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ]
+  | [
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack,
+      PropTrack
+    ];
 /**
  * @maxItems 32
  */
@@ -677,6 +1068,14 @@ export type StoryCast =
       StoryRole
     ];
 export type Duration1 = number;
+/**
+ * @minItems 2
+ * @maxItems 2
+ */
+export type DurationRange = [number, number];
+export type AutoRepair = boolean;
+export type AutoRepairAttempts = number;
+export type TimingRepairRequested = boolean;
 export type ScriptApproved = boolean;
 export type AssetsApproved = boolean;
 export type VideoApproved = boolean;
@@ -1684,6 +2083,10 @@ export interface EpisodeSpec {
   audio: Audio;
   timeline: Timeline | null;
   duration: Duration1;
+  duration_range: DurationRange;
+  auto_repair: AutoRepair;
+  auto_repair_attempts: AutoRepairAttempts;
+  timing_repair_requested: TimingRepairRequested;
   script_approved: ScriptApproved;
   assets_approved: AssetsApproved;
   video_approved: VideoApproved;
@@ -1730,16 +2133,31 @@ export interface ArtScene {
   actors: Actors;
   props: Props;
   camera: Camera;
+  prop_tracks: PropTracks;
   environment: PartRef | null;
   layers: Layers;
 }
 export interface Actor {
+  visible_from: VisibleFrom;
+  visible_until: VisibleUntil;
+  fade_in: FadeIn;
+  fade_out: FadeOut;
   character: PartRef;
   sprite: PartRef | null;
   expression: Expression1;
   motion: Motion1;
   x: X;
   scale: Scale1;
+}
+export interface PropTrack {
+  visible_from: VisibleFrom1;
+  visible_until: VisibleUntil1;
+  fade_in: FadeIn1;
+  fade_out: FadeOut1;
+  asset: PartRef;
+  x: X1;
+  y: Y;
+  scale: Scale2;
 }
 export interface EnvironmentLayer {
   id: Id9;
@@ -1749,7 +2167,7 @@ export interface EnvironmentLayer {
   size: Size;
   position: Position;
   anchor: Anchor1;
-  scale: Scale2;
+  scale: Scale3;
   parallax_factor: ParallaxFactor;
   occlusion: Occlusion;
   interactive: Interactive;
@@ -1792,6 +2210,7 @@ export interface ScenePlan {
   actors: Actors1;
   props: Props1;
   camera: Camera2;
+  prop_tracks: PropTracks1;
   environment: PartRef | null;
   layers: Layers1;
   duration_frames: DurationFrames;

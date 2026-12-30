@@ -257,7 +257,7 @@ class Environments:
         self.db.event("environment.phase", {"id": id, "phase": phase, "version": previous_version + 1})
         return {**self.artifact(id, phase), "reused": False}
 
-    async def run(self, id, phase, expected_version):
+    async def run(self, id, phase, expected_version, correction=None):
         if phase == "image-generation":
             raise ValueError("Image generation uses explicit render requests or imported image manifests")
         if not self.runtime:
@@ -270,6 +270,8 @@ class Environments:
                    "repository_root": str(ROOT)}
         context["character_catalog"] = self.db.active_library("characters")
         context["image_roles"] = []
+        if correction:
+            context["repair_feedback"] = correction
         images = []
         if phase in {"visual-continuity", "visual-qa"}:
             for asset in heads["image-generation"]["payload"]["assets"]:
@@ -315,12 +317,17 @@ class Environments:
             raise ValueError(capability["reason"])
         if request.reference and not capability.get("reference_supported"):
             raise ValueError("Engine chưa xác nhận khả năng dùng ảnh tham chiếu")
-        brief = {"environment": self.brief(id).model_dump(), "art_direction": heads["art-direction"]["payload"],
-                 "layout": spec, "camera": camera, "lighting": variant,
+        environment = self.brief(id)
+        layout = {k:v for k,v in spec.items() if k not in {"cameras","variants"}}
+        if request.kind == "prop":
+            layout["objects"] = [objects[o] for o in request.object_ids]
+        layout["objects"] = [{k:v for k,v in item.items() if k in {"id","kind","position_m","footprint_m","height_m","material","mounting","interactive"}} for item in layout["objects"]]
+        brief = {"environment": {"name":environment.name,"brief":environment.brief,"region":environment.region,"period":environment.period}, "art_direction": heads["art-direction"]["payload"],
+                 "layout": layout, "camera": camera, "lighting": variant,
                  "target_objects": [objects[o] for o in request.object_ids],
                  "correction": request.correction,
                  "invariants": "Preserve fixed layout, identity, materials, proportions and all non-target details. No text or people. Semi-realistic 2D Vietnamese environment; preserve acting space for chibi characters."}
-        prompt = json.dumps(brief, ensure_ascii=False)
+        prompt = json.dumps(brief, ensure_ascii=False,separators=(",",":"))
         if len(prompt) > 5900:
             raise ValueError("Environment brief too long; refine the target object/camera before rendering")
         # Identical requests across episodes reuse the same queued/completed artwork job.
@@ -436,7 +443,7 @@ class Environments:
                 "human_review_required": True, "blockers": list(dict.fromkeys(blockers)),
                 "repairs": repairs, "coverage": coverage}
 
-    def review(self, id, review):
+    def review(self, id, review, expected_snapshot=None):
         heads = self.heads(id)
         qa = heads.get("visual-qa")
         if not qa or qa["version"] != review.expected_version:
@@ -450,6 +457,8 @@ class Environments:
             for item in heads["image-generation"]["payload"]["assets"]:
                 self.require_part(PartRef.model_validate(item["asset"]), approved=True)
         snapshot = {p: v["version"] for p, v in heads.items()}
+        if expected_snapshot is not None and snapshot != expected_snapshot:
+            raise Conflict("Bộ hình hoặc thiết kế khác snapshot vừa xem; chưa duyệt bối cảnh mới")
         with self.db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
             current = {r[0]: r[1] for r in c.execute("SELECT phase,MAX(version) FROM environment_artifacts WHERE project_id=? GROUP BY phase", (id,))}

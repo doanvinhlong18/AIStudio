@@ -7,8 +7,14 @@ from pydantic import Field, HttpUrl, model_validator
 from .models import EnvironmentLayer, Model, PartRef
 
 Phase = Literal[
-    "visual-research", "world-building", "art-direction", "environment-design",
-    "prop-design", "image-generation", "visual-continuity", "visual-qa",
+    "visual-research",
+    "world-building",
+    "art-direction",
+    "environment-design",
+    "prop-design",
+    "image-generation",
+    "visual-continuity",
+    "visual-qa",
 ]
 Identifier = str
 
@@ -39,6 +45,7 @@ class ResearchSource(Model):
     def evidence_and_path(self):
         if self.local_path:
             from pathlib import PurePosixPath
+
             path = PurePosixPath(self.local_path.replace("\\", "/"))
             if path.is_absolute() or ".." in path.parts or ":" in self.local_path:
                 raise ValueError("Reference paths must be repository-relative")
@@ -95,7 +102,9 @@ class WorldBible(Model):
     @model_validator(mode="after")
     def stable_locations(self):
         ids = {v.id for v in self.locations}
-        if len(ids) != len(self.locations) or any(not set(v.connects_to).issubset(ids) for v in self.locations):
+        if len(ids) != len(self.locations) or any(
+            not set(v.connects_to).issubset(ids) for v in self.locations
+        ):
             raise ValueError("Location IDs must be unique; connections must exist")
         return self
 
@@ -156,7 +165,9 @@ class EnvironmentSpecification(Model):
     objects: list[LayoutObject] = Field(min_length=1)
     cameras: list[EnvironmentCamera] = Field(min_length=1)
     variants: list[LightingVariant] = Field(min_length=1)
-    actor_area: tuple[float, float, float, float]
+    actor_area: tuple[float, float, float, float] = Field(
+        description="Normalized (x, y, width, height), NOT corner coordinates. x+width<=1 and y+height<=1; for example [0.15,0.55,0.70,0.35]."
+    )
     layer_strategy: Literal["flat", "multi-layer"] = "flat"
 
     @model_validator(mode="after")
@@ -178,7 +189,9 @@ class EnvironmentSpecification(Model):
             raise ValueError("Lighting variant refers to an unknown object")
         x, y, width, height = self.actor_area
         if min(x, y) < 0 or min(width, height) <= 0 or x + width > 1 or y + height > 1:
-            raise ValueError("Actor area must stay inside the normalized frame")
+            raise ValueError(
+                f"actor_area must be (x,y,WIDTH,HEIGHT), not (x1,y1,x2,y2). Need x+width<=1 and y+height<=1. Received {self.actor_area}."
+            )
         return self
 
 
@@ -249,8 +262,19 @@ class EnvironmentImages(Model):
 
 
 IssueCategory = Literal[
-    "perspective", "scale", "architecture", "physics", "lighting", "shape", "text",
-    "artifact", "culture", "period", "continuity", "character-harmony", "missing-input",
+    "perspective",
+    "scale",
+    "architecture",
+    "physics",
+    "lighting",
+    "shape",
+    "text",
+    "artifact",
+    "culture",
+    "period",
+    "continuity",
+    "character-harmony",
+    "missing-input",
 ]
 
 
@@ -348,8 +372,12 @@ class EnvironmentCollect(Model):
 
 
 PHASE_MODELS = {
-    "visual-research": ResearchManifest, "world-building": WorldBible,
-    "art-direction": ArtDirectionBible, "environment-design": EnvironmentSpecification,
-    "prop-design": PropRegistry, "image-generation": EnvironmentImages,
-    "visual-continuity": ContinuityReport, "visual-qa": EnvironmentQA,
+    "visual-research": ResearchManifest,
+    "world-building": WorldBible,
+    "art-direction": ArtDirectionBible,
+    "environment-design": EnvironmentSpecification,
+    "prop-design": PropRegistry,
+    "image-generation": EnvironmentImages,
+    "visual-continuity": ContinuityReport,
+    "visual-qa": EnvironmentQA,
 }

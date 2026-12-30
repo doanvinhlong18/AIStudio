@@ -21,6 +21,7 @@ Phase `environment-design` của AIStudio, do vai trò **art** hiện có thực
 3. Thiết kế camera theo azimuth, chiều cao, horizon và vanishing points. Một vật đổi vị trí trên ảnh khi đổi góc nhìn không đồng nghĩa nó đổi vị trí trong phòng.
 4. Giữ vùng diễn tương thích tỷ lệ nhân vật. Với ảnh phẳng, ghi rõ phạm vi camera dùng được; không giả vờ một ảnh có nhiều góc nhìn độc lập.
 5. Biến thể ngày/đêm/mưa/mùa chỉ đổi trường ánh sáng/thời tiết; liệt kê object ID phải giữ nguyên. Chọn flat khi không cần parallax; chọn multi-layer khi cần che khuất hoặc độ sâu.
+6. actor_area là [x, y, WIDTH, HEIGHT] trong 0..1, không phải hai góc đối diện. Ví dụ [0.15, 0.55, 0.70, 0.35]; phải có x+width≤1 và y+height≤1.
 
 ## Kiểm định và lỗi
 

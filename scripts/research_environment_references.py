@@ -23,7 +23,9 @@ def retrieve(client, url, **kwargs):
         try:
             response = client.get(url, **kwargs)
             if response.status_code in {401, 403}:
-                raise RuntimeError(f"Nguồn từ chối truy cập HTTP {response.status_code}; cần xem nguồn bằng phương thức được phép")
+                raise RuntimeError(
+                    f"Nguồn từ chối truy cập HTTP {response.status_code}; cần xem nguồn bằng phương thức được phép"
+                )
             response.raise_for_status()
             return response
         except httpx.HTTPError as exc:
@@ -37,35 +39,92 @@ def collect(query, id, out, download=False, limit=4):
         raise ValueError("Reference artifacts must stay inside the repository")
     out.mkdir(parents=True, exist_ok=True)
     sources, images = [], []
-    with httpx.Client(timeout=30, follow_redirects=True,
-                      headers={"User-Agent": "AIStudio-environment-research/0.1 (https://github.com/doanvinhlong18/AIStudio)"}) as client:
-        response = retrieve(client, "https://commons.wikimedia.org/w/api.php", params={
-            "action": "query", "format": "json", "generator": "search", "gsrsearch": query,
-            "gsrnamespace": 6, "gsrlimit": limit, "prop": "imageinfo",
-            "iiprop": "url|extmetadata|timestamp", "iiurlwidth": 480,
-        })
-        body = response.json()
+    with httpx.Client(
+        timeout=30,
+        follow_redirects=True,
+        headers={
+            "User-Agent": "AIStudio-environment-research/0.1 (https://github.com/doanvinhlong18/AIStudio)"
+        },
+    ) as client:
+        for attempt in range(3):
+            search = {
+                "generator": "search",
+                "gsrsearch": query + " filetype:bitmap",
+                "gsrnamespace": 6,
+                "gsrlimit": limit,
+            }
+            if query.lower().startswith("category:"):
+                search = {
+                    "generator": "categorymembers",
+                    "gcmtitle": "Category:" + query.split(":", 1)[1],
+                    "gcmnamespace": 6,
+                    "gcmtype": "file",
+                    "gcmlimit": min(20, limit * 3),
+                }
+            response = retrieve(
+                client,
+                "https://commons.wikimedia.org/w/api.php",
+                params={
+                    "action": "query",
+                    "format": "json",
+                    **search,
+                    "prop": "imageinfo",
+                    "iiprop": "url|extmetadata|timestamp",
+                    "iiurlwidth": 480,
+                },
+            )
+            body = response.json()
+            if body.get("error", {}).get("code") not in {
+                "cirrussearch-too-busy-error",
+                "maxlag",
+                "ratelimited",
+            }:
+                break
+            if attempt < 2:
+                time.sleep(2 * (attempt + 1))
         if body.get("error"):
             raise ValueError("Commons API: " + str(body["error"].get("code", "unknown error")))
         for index, page in enumerate(body.get("query", {}).get("pages", {}).values()):
             info = page.get("imageinfo", [{}])[0]
             metadata = info.get("extmetadata", {})
+
             def field(name):
                 return plain(metadata.get(name, {}).get("value", ""))
+
             license_name = field("LicenseShortName")
             lower = license_name.lower()
-            rights = "CC-BY-SA" if "cc by-sa" in lower else "CC-BY" if "cc by" in lower else "CC0" if "cc0" in lower else "public-domain" if "public domain" in lower else "unknown"
-            source = {"id": f"{id}-{index+1}", "url": info.get("descriptionurl", "https://commons.wikimedia.org/wiki/" + page["title"].replace(" ", "_")),
-                      "title": page["title"], "author": field("Artist") or "Author needs manual verification",
-                      "accessed_at": time.strftime("%Y-%m-%d", time.gmtime()), "rights": rights,
-                      "rights_url": field("LicenseUrl") or None, "verified": False,
-                      "evidence": f"Commons imageinfo metadata; license={license_name}; photo date={field('DateTimeOriginal')}. Region, period and relevance still require visual/source review.",
-                      "image_url": info.get("thumburl") or info.get("url"), "local_path": None}
+            rights = (
+                "CC-BY-SA"
+                if "cc by-sa" in lower
+                else "CC-BY"
+                if "cc by" in lower
+                else "CC0"
+                if "cc0" in lower
+                else "public-domain"
+                if "public domain" in lower
+                else "unknown"
+            )
+            source = {
+                "id": f"{id}-{index + 1}",
+                "url": info.get(
+                    "descriptionurl", "https://commons.wikimedia.org/wiki/" + page["title"].replace(" ", "_")
+                ),
+                "title": page["title"],
+                "author": field("Artist") or "Author needs manual verification",
+                "accessed_at": time.strftime("%Y-%m-%d", time.gmtime()),
+                "rights": rights,
+                "rights_url": field("LicenseUrl") or None,
+                "verified": False,
+                "evidence": f"Commons imageinfo metadata; license={license_name}; photo date={field('DateTimeOriginal')}. Region, period and relevance still require visual/source review.",
+                "image_url": info.get("thumburl") or info.get("url"),
+                "local_path": None,
+            }
             if download and rights != "unknown" and source["rights_url"] and source["image_url"]:
                 raw = retrieve(client, source["image_url"]).content
                 if len(raw) > 8_000_000:
                     raise ValueError("Reference thumbnail exceeds 8 MB")
                 import io
+
                 with Image.open(io.BytesIO(raw)) as image:
                     image = image.convert("RGB")
                     image.thumbnail((480, 360))
@@ -76,22 +135,38 @@ def collect(query, id, out, download=False, limit=4):
             sources.append(source)
     if not sources:
         raise ValueError("Không tìm thấy ảnh ứng viên; không tạo Reference Board giả")
-    manifest = {"sources": sources, "claims": [{"detail": "Ảnh ứng viên cho nghiên cứu; chưa xác minh các chi tiết thiết kế.",
-        "source_ids": [v["id"] for v in sources], "confidence": "uncertain", "scope": query}],
-        "unknowns": ["Cần xem từng ảnh, trang nguồn, niên đại và địa phương trước khi xác minh hoặc đưa vào sản xuất."],
-        "reference_board": [v["id"] for v in sources]}
-    (out / f"{id}-research.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    manifest = {
+        "sources": sources,
+        "claims": [
+            {
+                "detail": "Ảnh ứng viên cho nghiên cứu; chưa xác minh các chi tiết thiết kế.",
+                "source_ids": [v["id"] for v in sources],
+                "confidence": "uncertain",
+                "scope": query,
+            }
+        ],
+        "unknowns": [
+            "Cần xem từng ảnh, trang nguồn, niên đại và địa phương trước khi xác minh hoặc đưa vào sản xuất."
+        ],
+        "reference_board": [v["id"] for v in sources],
+    }
+    (out / f"{id}-research.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     if images:
-        board = Image.new("RGB", (1000, ((len(images)+1)//2)*420), "#eee8df")
+        board = Image.new("RGB", (1000, ((len(images) + 1) // 2) * 420), "#eee8df")
         draw = ImageDraw.Draw(board)
         for index, (image, label) in enumerate(images):
-            x, y = (index % 2)*500+10, (index//2)*420+12
-            board.paste(image, (x,y))
-            draw.text((x,y+365), label + " - UNVERIFIED CANDIDATE", fill="#333333")
+            x, y = (index % 2) * 500 + 10, (index // 2) * 420 + 12
+            board.paste(image, (x, y))
+            draw.text((x, y + 365), label + " - UNVERIFIED CANDIDATE", fill="#333333")
         board.save(out / f"{id}-board.jpg", quality=90)
-    return {"sources": len(sources), "downloaded_cleared_thumbnails": len(images),
-            "manifest": (out / f"{id}-research.json").relative_to(ROOT).as_posix(),
-            "semantic_verification": False}
+    return {
+        "sources": len(sources),
+        "downloaded_cleared_thumbnails": len(images),
+        "manifest": (out / f"{id}-research.json").relative_to(ROOT).as_posix(),
+        "semantic_verification": False,
+    }
 
 
 if __name__ == "__main__":
@@ -104,4 +179,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9-]{1,60}", args.id):
         parser.error("id must be a portable lowercase slug")
-    print(json.dumps(collect(args.query, args.id, Path(args.out), args.download, args.limit), ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            collect(args.query, args.id, Path(args.out), args.download, args.limit),
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
