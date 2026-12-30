@@ -1,0 +1,199 @@
+{
+  "$defs": {
+    "ResearchClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "confidence": {
+          "enum": [
+            "verified",
+            "uncertain"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "scope": {
+          "description": "Region and period to which this observation applies",
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail",
+        "source_ids",
+        "confidence",
+        "scope"
+      ],
+      "title": "ResearchClaim",
+      "type": "object"
+    },
+    "ResearchSource": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "author": {
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "accessed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "Accessed At",
+          "type": "string"
+        },
+        "rights": {
+          "enum": [
+            "public-domain",
+            "CC0",
+            "CC-BY",
+            "CC-BY-SA",
+            "permission",
+            "reference-only",
+            "unknown"
+          ],
+          "title": "Rights",
+          "type": "string"
+        },
+        "rights_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rights Url"
+        },
+        "verified": {
+          "default": false,
+          "title": "Verified",
+          "type": "boolean"
+        },
+        "evidence": {
+          "minLength": 1,
+          "title": "Evidence",
+          "type": "string"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Url"
+        },
+        "local_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Local Path"
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "title",
+        "author",
+        "accessed_at",
+        "rights",
+        "rights_url",
+        "verified",
+        "evidence",
+        "image_url",
+        "local_path"
+      ],
+      "title": "ResearchSource",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/ResearchSource"
+      },
+      "minItems": 1,
+      "title": "Sources",
+      "type": "array"
+    },
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/ResearchClaim"
+      },
+      "minItems": 1,
+      "title": "Claims",
+      "type": "array"
+    },
+    "unknowns": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unknowns",
+      "type": "array"
+    },
+    "reference_board": {
+      "description": "Source IDs, not invented image filenames",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Reference Board",
+      "type": "array"
+    }
+  },
+  "required": [
+    "sources",
+    "claims",
+    "unknowns",
+    "reference_board"
+  ],
+  "title": "ResearchManifest",
+  "type": "object"
+}

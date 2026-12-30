@@ -43,6 +43,35 @@ class PartRef(Model):
     version: int = Field(default=1, ge=1)
 
 
+class EnvironmentLayer(Model):
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    role: Literal["sky", "far-background", "main-environment", "interactive-props", "character", "foreground", "lighting-effects"]
+    asset: PartRef | None = None
+    z_index: int = Field(ge=0, le=89)
+    size: tuple[int, int]
+    position: tuple[float, float] = (0, 0)
+    anchor: tuple[float, float] = (0, 0)
+    scale: float = Field(default=1, gt=0, le=8)
+    parallax_factor: float = Field(default=1, ge=0, le=2)
+    occlusion: bool = False
+    interactive: bool = False
+    opacity: float = Field(default=1, ge=0, le=1)
+    blend_mode: Literal["normal", "multiply", "screen"] = "normal"
+
+    @model_validator(mode="after")
+    def layer_contract(self):
+        if any(v <= 0 or v > 16384 for v in self.size) or any(not 0 <= v <= 1 for v in self.anchor):
+            raise ValueError("Invalid layer dimensions or normalized anchor")
+        if self.role == "character":
+            if self.asset or self.z_index != 50 or self.occlusion:
+                raise ValueError("The character layer reserves z=50 and uses episode actors")
+        elif not self.asset or self.z_index == 50:
+            raise ValueError("An image layer needs a versioned asset; z=50 is reserved")
+        if self.occlusion != (self.z_index > 50):
+            raise ValueError("Layers above the character plane must explicitly declare occlusion")
+        return self
+
+
 Motion = Literal["idle", "nod", "wave", "point", "walk", "sit"]
 Expression = Literal["neutral", "happy", "sad", "angry", "surprised", "thinking"]
 
@@ -163,6 +192,14 @@ class ArtScene(Model):
     actors: list[Actor] = Field(min_length=1, max_length=2)
     props: list[PartRef] = Field(default_factory=list, max_length=3)
     camera: Literal["static", "push", "pan"] = "static"
+    environment: PartRef | None = None
+    layers: list[EnvironmentLayer] = Field(default_factory=list, max_length=32)
+
+    @model_validator(mode="after")
+    def layer_order(self):
+        if len({v.id for v in self.layers}) != len(self.layers):
+            raise ValueError("Scene layer IDs must be unique")
+        return self
 
 
 class ArtPlan(Model):
@@ -317,6 +354,8 @@ class SceneEdit(Model):
     sprite: PartRef | None = None
     character: PartRef | None = None
     actor_index: int = Field(default=0, ge=0, le=1)
+    environment: PartRef | None = None
+    layers: list[EnvironmentLayer] | None = Field(default=None, max_length=32)
 
 
 class NewCharacter(Model):

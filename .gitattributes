@@ -8,3 +8,6 @@
 *.md text eol=lf
 *.lock text eol=lf
 *.ps1 text eol=crlf
+*.yaml text eol=lf
+# Preserve exact upstream bytes so vendor SHA-256 values survive Windows checkout.
+/.agents/skills/imagegen/** -text

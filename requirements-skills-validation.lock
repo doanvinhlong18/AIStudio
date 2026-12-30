@@ -1,0 +1,2 @@
+# Optional authoring validation only; install with --target .runtime/skill-validator, never globally.
+PyYAML==6.0.3

@@ -6,6 +6,7 @@ from .db import Conflict
 from .media import atomic_json, probe, scene_timing, validate_media
 from .models import (
     ArtPlan,
+    ArtScene,
     AssetPart,
     CharacterDefinition,
     EpisodeSpec,
@@ -167,6 +168,8 @@ class Pipeline:
         fields = edit.model_dump(exclude_none=True, exclude={"actor_index"})
         if "sprite" in edit.model_fields_set:
             fields["sprite"] = edit.sprite.model_dump() if edit.sprite else None
+        if "environment" in edit.model_fields_set:
+            fields["environment"] = edit.environment.model_dump() if edit.environment else None
         if not fields:
             return ep
         updated = ScriptScene.model_validate(
@@ -193,6 +196,16 @@ class Pipeline:
             art_scene = next(s for s in ep.art.scenes if s.id == scene_id)
             if "background" in fields:
                 art_scene.background = PartRef.model_validate(fields["background"])
+            if "environment" in fields:
+                art_scene.environment = edit.environment
+            elif "background" in fields or "layers" in fields:
+                art_scene.environment = None
+            if "layers" in fields:
+                art_scene.layers = edit.layers or []
+            elif "background" in fields:
+                art_scene.layers = []
+            # Validate list-level invariants as well as each layer's model.
+            ArtScene.model_validate(art_scene.model_dump())
             if edit.actor_index >= len(art_scene.actors):
                 raise ValueError("Không tìm thấy diễn viên trong cảnh")
             for actor in [art_scene.actors[edit.actor_index]]:
@@ -251,6 +264,15 @@ class Pipeline:
             if not speakers.issubset({a.character.id for a in scene.actors}):
                 raise ValueError("Storyboard phải có đúng nhân vật đang nói trong cảnh")
             part(scene.background, "background")
+            if scene.environment:
+                from .environments import Environments
+                Environments(self.config, self.db).validate_scene(scene)
+            for layer in scene.layers:
+                if layer.asset:
+                    value = self.db.require_active("parts", layer.asset.id, layer.asset.version)
+                    if value["kind"] not in {"background", "prop"} or not value.get("image"):
+                        raise ValueError("Layer cần background/prop PNG đã lưu trong thư viện")
+                    part(layer.asset, value["kind"])
             for ref in scene.props:
                 part(ref, "prop")
             for actor in scene.actors:
@@ -300,6 +322,8 @@ class Pipeline:
             raise Conflict("Công việc thuộc phiên bản cũ")
         series = Series.model_validate(self.db.get("series", "main"))
         context = {"series": series.model_dump(), "idea": ep.idea, "library": catalog(self.db)}
+        from .environments import Environments
+        context["environments"] = Environments(self.config, self.db).catalog()
         context["speech_mode"] = ep.speech_mode
         context["voice_cast"] = {
             id: {"version": v.version, "preset": v.preset} for id, v in ep.voice_cast.items()

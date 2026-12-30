@@ -1,0 +1,282 @@
+{
+  "fixture": true,
+  "not_visual_validation": true,
+  "brief": {
+    "id": "northern-house-2000",
+    "name": "Nhà nông thôn miền Bắc khoảng năm 2000",
+    "brief": "Thiết kế phòng sinh hoạt gia đình 2D bán hiện thực Việt Nam, có vùng diễn rõ cho nhân vật chibi cố định.",
+    "region": "Bắc Bộ, Việt Nam",
+    "period": "Khoảng năm 2000",
+    "constraints": [
+      "Không thay ngoại hình nhân vật",
+      "Nguồn và thời kỳ cần kiểm chứng trước sản xuất"
+    ]
+  },
+  "phases": {
+    "visual-research": {
+      "sources": [
+        {
+          "id": "research-pending",
+          "url": "https://commons.wikimedia.org/",
+          "title": "Điểm bắt đầu tìm tư liệu; chưa phải bằng chứng cho thiết kế",
+          "author": "Chưa chọn tác giả ảnh cụ thể",
+          "accessed_at": "2026-12-29",
+          "rights": "unknown",
+          "verified": false,
+          "evidence": "Fixture chỉ định tác vụ nghiên cứu, chưa xác minh ảnh, kiến trúc hoặc thời kỳ."
+        }
+      ],
+      "claims": [
+        {
+          "detail": "Các chi tiết dưới đây là giả định thiết kế chờ nghiên cứu.",
+          "source_ids": [
+            "research-pending"
+          ],
+          "confidence": "uncertain",
+          "scope": "Bắc Bộ, Việt Nam; Khoảng năm 2000"
+        }
+      ],
+      "unknowns": [
+        "Cần chọn và xem ảnh tư liệu thực tế; xác minh địa phương, niên đại và quyền sử dụng."
+      ],
+      "reference_board": [
+        "research-pending"
+      ]
+    },
+    "world-building": {
+      "region": "Bắc Bộ, Việt Nam",
+      "period": "Khoảng năm 2000",
+      "living_conditions": "Không gian sinh hoạt/làm việc thông dụng; chi tiết cần đối chiếu nguồn.",
+      "cultural_rules": [
+        "Không khái quát một thiết kế thành mọi vùng Việt Nam."
+      ],
+      "locations": [
+        {
+          "id": "northern-house-2000-main",
+          "name": "Nhà nông thôn miền Bắc khoảng năm 2000",
+          "purpose": "phòng sinh hoạt gia đình",
+          "connects_to": [],
+          "invariants": [
+            "Cửa và cửa sổ giữ vị trí thế giới giữa các camera."
+          ]
+        }
+      ]
+    },
+    "art-direction": {
+      "style": "Bối cảnh minh họa 2D bán hiện thực, chất liệu tự nhiên và tỷ lệ có cơ sở; không thay thiết kế chibi.",
+      "palette": [
+        "#c7b69b",
+        "#7d8a79",
+        "#ece4d5"
+      ],
+      "materials": [
+        "gỗ mờ",
+        "gạch đất nung",
+        "tường vôi"
+      ],
+      "linework": "Nét cấu trúc tiết chế, cạnh vật liệu rõ.",
+      "detail_budget": "Giảm tương phản sau khuôn mặt và vùng diễn.",
+      "composition": "Vùng sàn trống ở nửa dưới, đường dẫn mắt về nhân vật.",
+      "lighting": "Một nguồn sáng chính từ cửa sổ bên trái; bóng tiếp xúc mềm.",
+      "character_harmony": "Giữ tương phản nhân vật, không áp viền sticker lên mọi đồ vật.",
+      "avoid": [
+        "Chữ giả",
+        "Đồ vật lơ lửng",
+        "Họa tiết lặp che lỗi phối cảnh"
+      ]
+    },
+    "environment-design": {
+      "location_id": "northern-house-2000-main",
+      "dimensions_m": [
+        6,
+        5,
+        3.2
+      ],
+      "character_height_m": 1.2,
+      "objects": [
+        {
+          "id": "door-01",
+          "kind": "door",
+          "position_m": [
+            0,
+            0.1
+          ],
+          "footprint_m": [
+            0.1,
+            1.0
+          ],
+          "height_m": 2.1,
+          "mounting": "wall",
+          "fixed": true,
+          "interactive": true,
+          "material": "gỗ hoặc kim loại theo nguồn"
+        },
+        {
+          "id": "window-01",
+          "kind": "window",
+          "position_m": [
+            0,
+            2.0
+          ],
+          "footprint_m": [
+            0.1,
+            1.2
+          ],
+          "height_m": 1.4,
+          "mounting": "wall",
+          "fixed": true,
+          "interactive": false,
+          "material": "khung cửa và kính theo nguồn"
+        },
+        {
+          "id": "wooden-table",
+          "kind": "furniture",
+          "position_m": [
+            3.5,
+            2.5
+          ],
+          "footprint_m": [
+            1.4,
+            0.7
+          ],
+          "height_m": 0.75,
+          "mounting": "floor",
+          "fixed": true,
+          "interactive": false,
+          "material": "gỗ mờ"
+        }
+      ],
+      "cameras": [
+        {
+          "id": "main",
+          "azimuth_deg": 0,
+          "height_m": 1.2,
+          "horizon_y": 0.42,
+          "vanishing_points": [
+            [
+              0.5,
+              0.42
+            ]
+          ],
+          "description": "Góc chính hướng vào mặt bằng."
+        },
+        {
+          "id": "oblique",
+          "azimuth_deg": 35,
+          "height_m": 1.2,
+          "horizon_y": 0.42,
+          "vanishing_points": [
+            [
+              -0.5,
+              0.42
+            ],
+            [
+              1.5,
+              0.42
+            ]
+          ],
+          "description": "Góc chéo cùng sơ đồ vật thể, chưa có ảnh."
+        }
+      ],
+      "variants": [
+        {
+          "id": "day-dry",
+          "time_of_day": "ban ngày",
+          "season": "theo brief đã nghiên cứu",
+          "weather": "khô ráo",
+          "key_direction": "cửa sổ bên trái",
+          "palette_shift": "trung tính ấm",
+          "unchanged_object_ids": [
+            "door-01",
+            "window-01",
+            "wooden-table"
+          ]
+        },
+        {
+          "id": "night",
+          "time_of_day": "ban đêm",
+          "season": "như bản ngày",
+          "weather": "khô ráo",
+          "key_direction": "đèn trong phòng",
+          "palette_shift": "ngoài cửa lạnh, nguồn đèn ấm",
+          "unchanged_object_ids": [
+            "door-01",
+            "window-01",
+            "wooden-table"
+          ]
+        }
+      ],
+      "actor_area": [
+        0.18,
+        0.48,
+        0.64,
+        0.4
+      ],
+      "layer_strategy": "flat"
+    },
+    "prop-design": {
+      "props": [
+        {
+          "id": "wooden-table",
+          "name": "Bàn gỗ",
+          "layout_object_id": "wooden-table",
+          "dimensions_m": [
+            1.4,
+            0.7,
+            0.75
+          ],
+          "materials": [
+            "gỗ mờ"
+          ],
+          "shape": "Mặt phẳng, cạnh và chân có kết cấu chịu lực.",
+          "function": "Sử dụng đúng công năng của địa điểm.",
+          "period_region": "Bắc Bộ, Việt Nam; Khoảng năm 2000",
+          "interactive": false,
+          "states": [
+            "default"
+          ],
+          "source_ids": [
+            "research-pending"
+          ],
+          "asset": null
+        }
+      ],
+      "reuse_policy": "Dùng đúng asset ID/version đã duyệt ở các tập tiếp theo; chỉ tạo version mới khi thay đổi có chủ ý."
+    },
+    "image-generation": {
+      "state": "blocked",
+      "engine": "9router",
+      "assets": [],
+      "blockers": [
+        "Fixture không sinh ảnh: cần engine đã xác minh, quyền truy cập và nguồn đã kiểm chứng."
+      ],
+      "layer_stacks": []
+    },
+    "visual-continuity": {
+      "visual_input_available": false,
+      "inspected_assets": [],
+      "checked_camera_ids": [],
+      "checked_object_ids": [],
+      "issues": [],
+      "notes": [
+        "Chưa có ảnh thực để đối chiếu hai camera hoặc hai ánh sáng."
+      ]
+    },
+    "visual-qa": {
+      "visual_input_available": false,
+      "inspected_assets": [],
+      "scores": null,
+      "issues": [
+        {
+          "category": "missing-input",
+          "severity": "critical",
+          "description": "Chưa có ảnh bối cảnh thực để QA.",
+          "evidence": "Image Manifest đang blocked và không có asset nào."
+        }
+      ],
+      "notes": [
+        "Không chấm điểm hoặc duyệt fixture; chỉ kiểm tra contract/handoff."
+      ]
+    }
+  }
+}

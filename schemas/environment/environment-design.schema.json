@@ -1,0 +1,302 @@
+{
+  "$defs": {
+    "EnvironmentCamera": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "azimuth_deg": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Azimuth Deg",
+          "type": "number"
+        },
+        "height_m": {
+          "exclusiveMinimum": 0,
+          "maximum": 15,
+          "title": "Height M",
+          "type": "number"
+        },
+        "horizon_y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Horizon Y",
+          "type": "number"
+        },
+        "vanishing_points": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Vanishing Points",
+          "type": "array"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "azimuth_deg",
+        "height_m",
+        "horizon_y",
+        "vanishing_points",
+        "description"
+      ],
+      "title": "EnvironmentCamera",
+      "type": "object"
+    },
+    "LayoutObject": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "door",
+            "window",
+            "wall",
+            "furniture",
+            "prop",
+            "fixture"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "position_m": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position M",
+          "type": "array"
+        },
+        "footprint_m": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Footprint M",
+          "type": "array"
+        },
+        "height_m": {
+          "maximum": 30,
+          "minimum": 0,
+          "title": "Height M",
+          "type": "number"
+        },
+        "mounting": {
+          "default": "floor",
+          "enum": [
+            "floor",
+            "wall",
+            "ceiling"
+          ],
+          "title": "Mounting",
+          "type": "string"
+        },
+        "fixed": {
+          "default": true,
+          "title": "Fixed",
+          "type": "boolean"
+        },
+        "interactive": {
+          "default": false,
+          "title": "Interactive",
+          "type": "boolean"
+        },
+        "material": {
+          "title": "Material",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "position_m",
+        "footprint_m",
+        "height_m",
+        "mounting",
+        "fixed",
+        "interactive",
+        "material"
+      ],
+      "title": "LayoutObject",
+      "type": "object"
+    },
+    "LightingVariant": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "time_of_day": {
+          "title": "Time Of Day",
+          "type": "string"
+        },
+        "season": {
+          "title": "Season",
+          "type": "string"
+        },
+        "weather": {
+          "title": "Weather",
+          "type": "string"
+        },
+        "key_direction": {
+          "title": "Key Direction",
+          "type": "string"
+        },
+        "palette_shift": {
+          "title": "Palette Shift",
+          "type": "string"
+        },
+        "unchanged_object_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Unchanged Object Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "time_of_day",
+        "season",
+        "weather",
+        "key_direction",
+        "palette_shift",
+        "unchanged_object_ids"
+      ],
+      "title": "LightingVariant",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "location_id": {
+      "title": "Location Id",
+      "type": "string"
+    },
+    "dimensions_m": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Dimensions M",
+      "type": "array"
+    },
+    "character_height_m": {
+      "exclusiveMinimum": 0,
+      "maximum": 3,
+      "title": "Character Height M",
+      "type": "number"
+    },
+    "objects": {
+      "items": {
+        "$ref": "#/$defs/LayoutObject"
+      },
+      "minItems": 1,
+      "title": "Objects",
+      "type": "array"
+    },
+    "cameras": {
+      "items": {
+        "$ref": "#/$defs/EnvironmentCamera"
+      },
+      "minItems": 1,
+      "title": "Cameras",
+      "type": "array"
+    },
+    "variants": {
+      "items": {
+        "$ref": "#/$defs/LightingVariant"
+      },
+      "minItems": 1,
+      "title": "Variants",
+      "type": "array"
+    },
+    "actor_area": {
+      "maxItems": 4,
+      "minItems": 4,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Actor Area",
+      "type": "array"
+    },
+    "layer_strategy": {
+      "default": "flat",
+      "enum": [
+        "flat",
+        "multi-layer"
+      ],
+      "title": "Layer Strategy",
+      "type": "string"
+    }
+  },
+  "required": [
+    "location_id",
+    "dimensions_m",
+    "character_height_m",
+    "objects",
+    "cameras",
+    "variants",
+    "actor_area",
+    "layer_strategy"
+  ],
+  "title": "EnvironmentSpecification",
+  "type": "object"
+}

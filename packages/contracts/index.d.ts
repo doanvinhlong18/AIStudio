@@ -508,10 +508,39 @@ export type Scale1 = number;
  */
 export type Props = [] | [PartRef] | [PartRef, PartRef] | [PartRef, PartRef, PartRef];
 export type Camera = "static" | "push" | "pan";
+export type Id8 = string;
+export type Role =
+  "sky" | "far-background" | "main-environment" | "interactive-props" | "character" | "foreground" | "lighting-effects";
+export type ZIndex = number;
+/**
+ * @minItems 2
+ * @maxItems 2
+ */
+export type Size = [number, number];
+/**
+ * @minItems 2
+ * @maxItems 2
+ */
+export type Position = [number, number];
+/**
+ * @minItems 2
+ * @maxItems 2
+ */
+export type Anchor1 = [number, number];
+export type Scale2 = number;
+export type ParallaxFactor = number;
+export type Occlusion = boolean;
+export type Interactive = boolean;
+export type Opacity = number;
+export type BlendMode = "normal" | "multiply" | "screen";
+/**
+ * @maxItems 32
+ */
+export type Layers = EnvironmentLayer[];
 export type Scenes1 = ArtScene[];
 export type NewParts = AssetPart[];
 export type NewCharacters = CharacterDefinition[];
-export type Id8 = string;
+export type Id9 = string;
 export type Camera1 = "static" | "push" | "pan";
 export type Transition = "cut" | "fade";
 export type Scenes2 = ProductionScene[];
@@ -524,7 +553,7 @@ export type SeriesName = string;
 export type Width1 = number;
 export type Height1 = number;
 export type Fps = number;
-export type Id9 = string;
+export type Id10 = string;
 /**
  * @minItems 1
  * @maxItems 2
@@ -535,6 +564,10 @@ export type Actors1 = [Actor] | [Actor, Actor];
  */
 export type Props1 = [] | [PartRef] | [PartRef, PartRef] | [PartRef, PartRef, PartRef];
 export type Camera2 = "static" | "push" | "pan";
+/**
+ * @maxItems 32
+ */
+export type Layers1 = EnvironmentLayer[];
 export type DurationFrames = number;
 export type Audio1 = AudioSegment[];
 export type Text2 = string;
@@ -556,7 +589,7 @@ export type Notes = string[];
 export type Error = string | null;
 export type DirtyScenes = string[];
 export type CreatedAt = number;
-export type Id10 = string;
+export type Id11 = string;
 export type EpisodeId = string;
 export type Revision1 = number;
 export type Stage = string;
@@ -711,10 +744,10 @@ export type Tags1 =
       string,
       string
     ];
-export type Id11 = string;
+export type Id12 = string;
 export type Name4 = string;
 export type KeyColor = "magenta" | "green";
-export type Id12 = string;
+export type Id13 = string;
 export type State1 = string;
 export type Step = string;
 export type Attempts1 = number;
@@ -860,6 +893,8 @@ export interface ArtScene {
   actors: Actors;
   props: Props;
   camera: Camera;
+  environment: PartRef | null;
+  layers: Layers;
 }
 export interface Actor {
   character: PartRef;
@@ -869,11 +904,26 @@ export interface Actor {
   x: X;
   scale: Scale1;
 }
+export interface EnvironmentLayer {
+  id: Id8;
+  role: Role;
+  asset: PartRef | null;
+  z_index: ZIndex;
+  size: Size;
+  position: Position;
+  anchor: Anchor1;
+  scale: Scale2;
+  parallax_factor: ParallaxFactor;
+  occlusion: Occlusion;
+  interactive: Interactive;
+  opacity: Opacity;
+  blend_mode: BlendMode;
+}
 export interface ProductionPlan {
   scenes: Scenes2;
 }
 export interface ProductionScene {
-  id: Id8;
+  id: Id9;
   camera: Camera1;
   transition: Transition;
 }
@@ -899,11 +949,13 @@ export interface Timeline {
   voice_cast: VoiceCast1;
 }
 export interface ScenePlan {
-  id: Id9;
+  id: Id10;
   background: PartRef;
   actors: Actors1;
   props: Props1;
   camera: Camera2;
+  environment: PartRef | null;
+  layers: Layers1;
   duration_frames: DurationFrames;
   audio: Audio1;
   cues: Cues;
@@ -927,7 +979,7 @@ export interface Artifacts {
   [k: string]: string;
 }
 export interface Job {
-  id: Id10;
+  id: Id11;
   episode_id: EpisodeId;
   revision: Revision1;
   stage: Stage;
@@ -961,11 +1013,11 @@ export interface ArtworkRequest {
   key_color: KeyColor;
 }
 export interface NewCharacter {
-  id: Id11;
+  id: Id12;
   name: Name4;
 }
 export interface ArtworkJob {
-  id: Id12;
+  id: Id13;
   request: ArtworkRequest;
   state: State1;
   step: Step;

@@ -1,0 +1,307 @@
+{
+  "$defs": {
+    "EnvironmentLayer": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "sky",
+            "far-background",
+            "main-environment",
+            "interactive-props",
+            "character",
+            "foreground",
+            "lighting-effects"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "z_index": {
+          "maximum": 89,
+          "minimum": 0,
+          "title": "Z Index",
+          "type": "integer"
+        },
+        "size": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Size",
+          "type": "array"
+        },
+        "position": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "anchor": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Anchor",
+          "type": "array"
+        },
+        "scale": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 8,
+          "title": "Scale",
+          "type": "number"
+        },
+        "parallax_factor": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Parallax Factor",
+          "type": "number"
+        },
+        "occlusion": {
+          "default": false,
+          "title": "Occlusion",
+          "type": "boolean"
+        },
+        "interactive": {
+          "default": false,
+          "title": "Interactive",
+          "type": "boolean"
+        },
+        "opacity": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "blend_mode": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "multiply",
+            "screen"
+          ],
+          "title": "Blend Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "asset",
+        "z_index",
+        "size",
+        "position",
+        "anchor",
+        "scale",
+        "parallax_factor",
+        "occlusion",
+        "interactive",
+        "opacity",
+        "blend_mode"
+      ],
+      "title": "EnvironmentLayer",
+      "type": "object"
+    },
+    "EnvironmentLayerStack": {
+      "additionalProperties": false,
+      "properties": {
+        "camera_id": {
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "variant_id": {
+          "title": "Variant Id",
+          "type": "string"
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/EnvironmentLayer"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Layers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "camera_id",
+        "variant_id",
+        "layers"
+      ],
+      "title": "EnvironmentLayerStack",
+      "type": "object"
+    },
+    "GeneratedEnvironmentAsset": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/PartRef"
+        },
+        "purpose": {
+          "enum": [
+            "background",
+            "prop",
+            "layer",
+            "reference"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "camera_id": {
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "variant_id": {
+          "title": "Variant Id",
+          "type": "string"
+        },
+        "object_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Object Ids",
+          "type": "array"
+        },
+        "prompt": {
+          "minLength": 10,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "provenance": {
+          "minLength": 1,
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset",
+        "purpose",
+        "camera_id",
+        "variant_id",
+        "object_ids",
+        "prompt",
+        "provenance"
+      ],
+      "title": "GeneratedEnvironmentAsset",
+      "type": "object"
+    },
+    "PartRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "title": "PartRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "state": {
+      "enum": [
+        "ready",
+        "blocked"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "engine": {
+      "enum": [
+        "9router",
+        "codex-native",
+        "import"
+      ],
+      "title": "Engine",
+      "type": "string"
+    },
+    "assets": {
+      "items": {
+        "$ref": "#/$defs/GeneratedEnvironmentAsset"
+      },
+      "title": "Assets",
+      "type": "array"
+    },
+    "blockers": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Blockers",
+      "type": "array"
+    },
+    "layer_stacks": {
+      "items": {
+        "$ref": "#/$defs/EnvironmentLayerStack"
+      },
+      "maxItems": 32,
+      "title": "Layer Stacks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "state",
+    "engine",
+    "assets",
+    "blockers",
+    "layer_stacks"
+  ],
+  "title": "EnvironmentImages",
+  "type": "object"
+}

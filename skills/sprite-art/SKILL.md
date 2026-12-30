@@ -1,11 +1,13 @@
 ---
 name: sprite-art
-description: Create versioned background, prop and character sprite candidates for AIStudio using 9Router and sprite-gen.
+description: Create or import versioned background, prop and character sprite candidates through AIStudio's explicitly configured image engine and local sprite-gen processing.
 ---
 
 # AIStudio artwork workflow
 
-Use the studio's `/api/artwork/jobs` or `/api/artwork/import` endpoints. Generation runs only through the configured 9Router image provider, using the backend credential. Never send its key to api.openai.com, change global Codex configuration, switch providers, or start cloud/video generation.
+Use the studio's `/api/artwork/jobs` or `/api/artwork/import` endpoints. The default image engine remains 9Router, using its backend credential. The environment pipeline also supports an explicitly selected `codex-native` adapter with ChatGPT login and actual image_gen evidence. Probe capabilities through `/api/environments/engines`; an enabled feature or configured URL does not prove successful generation. Never send a 9Router key to api.openai.com, alter global Codex configuration, silently switch engines, or start video generation.
+
+For environment phase 06, read `docs/environment-design/CONTRACTS.md`. Use `/api/environments/{id}/render` to snapshot the approved research/layout/art direction and `/collect` only after the artwork job returns a real asset. Correct only the named prop/layer; preserve non-target objects, camera and lighting invariants. Existing image manifests and approved snapshots are reused across episodes. Native agent image creation uses the project-local `.agents/skills/imagegen/SKILL.md`, retaining its upstream license and explicit API-mode boundary. Final assets belong inside the project.
 
 The upstream sprite-gen CLI is pinned by `tools/spritegen-manifest.json`, installed in `.runtime/spritegen-venv` by `scripts/setup_spritegen.py`. Read upstream documentation at that revision when extending its tools. This integration currently invokes its local `cutout` command, with no model call or credential passed to sprite-gen.
 

@@ -150,13 +150,21 @@ node scripts/run_python.mjs scripts/render_fixture.py --name pilot-fixture
 
 Fixture là truyện gốc về An, Bình và chậu cây; database riêng, không tạo duyệt giả trong series sản xuất. Metadata ghi `fixture: true`, `human_approved: false`. Kiểm tra ffprobe xác nhận H.264/yuv420p, AAC 48 kHz, 1080×1920, 30 fps và 60–90 giây. Báo cáo lần triển khai ban đầu: [docs/VALIDATION.md](docs/VALIDATION.md).
 
+## Thiết kế môi trường và bối cảnh
+
+Pipeline 8 phase dùng các vai trò hiện có: nghiên cứu → world → art direction → layout → props → ảnh → continuity → QA → duyệt thủ công. Skill project nằm trong `.agents/skills/`, cùng skill tập phim ở `skills/`; không cần cài global sau khi clone. Xem [hướng dẫn Environment Design](docs/environment-design/README.md) và [hợp đồng/lệnh handoff](docs/environment-design/CONTRACTS.md).
+
+Trong **Thư viện → Thiết kế bối cảnh**, tạo hồ sơ địa điểm, chạy từng phase khi runtime đã cấu hình, tạo/collect ảnh thật và xem gate trước khi duyệt. Engine ảnh được chọn rõ bằng `STUDIO_IMAGE_ENGINE=9router` hoặc `codex-native`; công cụ kiểm tra khả năng thực tế, không tự fallback. Bối cảnh đã duyệt được tái sử dụng theo version, hỗ trợ flat hoặc nhiều layer với parallax/occlusion.
+
+Kiểm tra offline: `python scripts/audit_project_skills.py` và `python scripts/verify_environments.py`. Ba bộ mẫu chỉ kiểm thử contract/handoff, không phải bằng chứng đã sinh ảnh hay QA thị giác.
+
 ## Dữ liệu và kiến trúc
 
 - `backend/studio`: FastAPI, Pydantic, SQLite WAL, Codex runtime, workflow, worker và media.
 - `apps/web`: Next.js/React; REST + SSE; proxy API tới localhost:8000.
 - `packages/renderer`: Remotion và rig SVG; sáu động tác, sáu biểu cảm, camera và phụ đề.
 - `contracts/schema.json`, `packages/contracts/index.d.ts`: sinh bằng `npm run contracts`.
-- `skills`: hướng dẫn và schema đầu ra cho bốn vai trò Creative, Art, Production và Quality.
+- `skills`: skill cho Creative, Art, Production, Quality, diagnostic và sprite-art; `.agents/skills`: bảy skill môi trường và imagegen project-local, có manifest nguồn/giấy phép.
 - `models/voice-manifest.json`: nguồn, revision, kích thước và checksum; **không chứa weights**.
 - `data/`: database, nhân vật tùy chỉnh, model, audio, video và cache local; **không nằm trong Git**.
 

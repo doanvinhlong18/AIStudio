@@ -1,0 +1,219 @@
+[
+  {
+    "repository": "anthropics/skills",
+    "url": "https://github.com/anthropics/skills",
+    "surveyed_at": "2026-12-29T15:06:50Z",
+    "default_branch": "main",
+    "stargazers_count": 213412,
+    "pushed_at": "2026-12-22T19:50:01Z",
+    "archived": false,
+    "description": "Public repository for Agent Skills",
+    "license": null,
+    "revision": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "tree_truncated": false,
+    "skill_count": 20,
+    "candidate_paths": [
+      "skills/canvas-design/SKILL.md"
+    ],
+    "root_paths": [
+      ".gitignore",
+      "README.md",
+      "THIRD_PARTY_NOTICES.md"
+    ],
+    "candidate_resources": {
+      "skills/canvas-design/SKILL.md": [
+        "skills/canvas-design/LICENSE.txt"
+      ]
+    },
+    "decision": "not-installed",
+    "assessed_license": "Apache-2.0 (canvas-design/LICENSE.txt)",
+    "reason": "Canvas/poster art and typography, output constrained to MD/PDF/PNG; not a spatial environment bible. Custom phase avoids conflating poster composition with architecture."
+  },
+  {
+    "repository": "decolua/9router",
+    "url": "https://github.com/decolua/9router",
+    "surveyed_at": "2026-12-29T15:05:31Z",
+    "default_branch": "master",
+    "stargazers_count": 33747,
+    "pushed_at": "2026-12-22T04:16:15Z",
+    "archived": false,
+    "description": "Unlimited FREE AI coding. Connect Claude Code, Codex, Cursor, Cline, Copilot, Antigravity to FREE Claude/GPT/Gemini via 40+ providers. Auto-fallback, RTK -40% tokens, never hit limits.",
+    "license": {
+      "key": "mit",
+      "name": "MIT License",
+      "spdx_id": "MIT",
+      "url": "https://api.github.com/licenses/mit",
+      "node_id": "MDc6TGljZW5zZTEz"
+    },
+    "revision": "e6214d74f5830fb8f2301cdf449d471031f0e154",
+    "tree_truncated": false,
+    "skill_count": 9,
+    "candidate_paths": [
+      "skills/9router-image/SKILL.md"
+    ],
+    "root_paths": [
+      ".dockerignore",
+      ".env.example",
+      ".gitignore",
+      ".npmignore",
+      ".nvmrc",
+      "CHANGELOG.md",
+      "CLAUDE.md",
+      "DOCKER.md",
+      "Dockerfile",
+      "LICENSE",
+      "README.md",
+      "README.zh-CN.md",
+      "captain-definition",
+      "custom-server.js",
+      "docker-compose.yml",
+      "eslint.config.mjs",
+      "jsconfig.json",
+      "next.config.mjs",
+      "package.json",
+      "postcss.config.mjs",
+      "start.sh"
+    ],
+    "candidate_resources": {
+      "skills/9router-image/SKILL.md": []
+    },
+    "decision": "existing-integration-reused",
+    "assessed_license": "MIT",
+    "reason": "Audited image discovery/generation contract; use the existing project sprite-art/artwork flow and new explicit adapter instead of another overlapping skill."
+  },
+  {
+    "repository": "Firzus/agent-skills",
+    "url": "https://github.com/Firzus/agent-skills",
+    "surveyed_at": "2026-12-29T15:05:10Z",
+    "default_branch": "main",
+    "stargazers_count": 6,
+    "pushed_at": "2026-12-22T22:26:48Z",
+    "archived": false,
+    "description": "Agent Skills for AI coding assistants",
+    "license": {
+      "key": "mit",
+      "name": "MIT License",
+      "spdx_id": "MIT",
+      "url": "https://api.github.com/licenses/mit",
+      "node_id": "MDc6TGljZW5zZTEz"
+    },
+    "revision": "9379b896053a6423a65101023d5d8caaa09098d8",
+    "tree_truncated": false,
+    "skill_count": 47,
+    "candidate_paths": [
+      "skills/engineering/imagegen/SKILL.md"
+    ],
+    "root_paths": [
+      ".gitignore",
+      "AGENTS.md",
+      "LICENSE",
+      "README.md"
+    ],
+    "candidate_resources": {
+      "skills/engineering/imagegen/SKILL.md": []
+    },
+    "decision": "not-installed",
+    "assessed_license": "MIT",
+    "reason": "CLI subscription workflow duplicates official imagegen; exact model claims need runtime evidence. No need for a second overlapping generator skill."
+  },
+  {
+    "repository": "openai/skills",
+    "url": "https://github.com/openai/skills",
+    "surveyed_at": "2026-12-29T15:05:10Z",
+    "default_branch": "main",
+    "stargazers_count": 30887,
+    "pushed_at": "2026-10-28T17:31:41Z",
+    "archived": false,
+    "description": "Skills Catalog for Codex",
+    "license": null,
+    "revision": "49f948faa9258a0c61caceaf225e179651397431",
+    "tree_truncated": false,
+    "skill_count": 44,
+    "candidate_paths": [
+      "skills/.system/imagegen/SKILL.md"
+    ],
+    "root_paths": [
+      ".gitignore",
+      "README.md",
+      "contributing.md"
+    ],
+    "candidate_resources": {
+      "skills/.system/imagegen/SKILL.md": [
+        "skills/.system/imagegen/LICENSE.txt",
+        "skills/.system/imagegen/scripts/image_gen.py"
+      ]
+    },
+    "decision": "vendored",
+    "assessed_license": "Apache-2.0 (skill-local LICENSE.txt)",
+    "reason": "Official imagegen, built-in-first, optional explicit API CLI; preserves repository-bound final assets. Runtime image generation still requires a real capability/auth check."
+  },
+  {
+    "repository": "remotion-dev/skills",
+    "url": "https://github.com/remotion-dev/skills",
+    "surveyed_at": "2026-12-29T15:05:51Z",
+    "default_branch": "main",
+    "stargazers_count": 10556,
+    "pushed_at": "2026-12-28T09:48:53Z",
+    "archived": false,
+    "description": "Agent Skills",
+    "license": null,
+    "revision": "f5a5c35113cc558a1cadb5c2c1201adbdba368e3",
+    "tree_truncated": false,
+    "skill_count": 14,
+    "candidate_paths": [
+      "skills/remotion-best-practices/SKILL.md"
+    ],
+    "root_paths": [
+      "README.md",
+      "package.json",
+      "tsconfig.json"
+    ],
+    "candidate_resources": {
+      "skills/remotion-best-practices/SKILL.md": [
+        "skills/remotion-best-practices/remotion-license/REFERENCE.md",
+        "skills/remotion-best-practices/remotion-license/agents/openai.yaml",
+        "skills/remotion-best-practices/remotion-license/assets/remotion-icon.svg",
+        "skills/remotion-best-practices/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+        "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs"
+      ]
+    },
+    "decision": "not-installed",
+    "assessed_license": "No skill distribution license identified in audited tree",
+    "reason": "Current skill is a broad Remotion router, many unrelated references; no additional dependency needed for a small existing renderer extension. Existing Remotion package/license remains unchanged."
+  },
+  {
+    "repository": "zhaomengxiao/codex-image-skill",
+    "url": "https://github.com/zhaomengxiao/codex-image-skill",
+    "surveyed_at": "2026-12-29T15:07:18Z",
+    "default_branch": "main",
+    "stargazers_count": 0,
+    "pushed_at": "2026-07-08T16:32:23Z",
+    "archived": false,
+    "description": "A ZCode skill that lets coding agents generate and edit images via the Codex CLI (gpt-image-2). Auto-triggers on UI mockups, textures, concept art, front-end visuals.",
+    "license": {
+      "key": "mit",
+      "name": "MIT License",
+      "spdx_id": "MIT",
+      "url": "https://api.github.com/licenses/mit",
+      "node_id": "MDc6TGljZW5zZTEz"
+    },
+    "revision": "8c8769cb2650737b5840fd63a9e70c12f5b8e4af",
+    "tree_truncated": false,
+    "skill_count": 1,
+    "candidate_paths": [
+      "SKILL.md"
+    ],
+    "root_paths": [
+      ".gitignore",
+      "LICENSE",
+      "README.md",
+      "SKILL.md"
+    ],
+    "candidate_resources": {
+      "SKILL.md": []
+    },
+    "decision": "not-installed",
+    "assessed_license": "MIT",
+    "reason": "Hard-coded ~/ZCodeProject/generated-images, home skill paths and Bash helpers conflict with portable Windows project scope; overlaps imagegen."
+  }
+]

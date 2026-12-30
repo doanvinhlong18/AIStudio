@@ -1,6 +1,5 @@
 """Durable artwork queue. 9Router generates; isolated sprite-gen only processes pixels."""
 
-import base64
 import hashlib
 import io
 import json
@@ -12,6 +11,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .assets import digest, validate_image
 from .db import Conflict
+from .image_engines import image_engine
 from .media import atomic_json
 from .models import (
     AssetPart,
@@ -55,6 +55,7 @@ def write_atomic(path, data):
 class Artwork:
     def __init__(self, cfg, db, runtime):
         self.cfg, self.db, self.runtime = cfg, db, runtime
+        self._image_capability, self._capability_until = None, 0
         with db.connect() as c:
             c.execute("""CREATE TABLE IF NOT EXISTS artwork_jobs (
                 id TEXT PRIMARY KEY, request_key TEXT UNIQUE NOT NULL, payload TEXT NOT NULL,
@@ -105,13 +106,13 @@ class Artwork:
             "version": manifest["version"],
             "model": self.cfg.image_model,
             "router_configured": bool(self.cfg.router_key),
-            "generation_provider": "9router",
+            "generation_provider": self.cfg.image_engine,
         }
 
     def enqueue(self, request, imported=None):
         if request.kind != "background" and not self.status()["installed"]:
             raise ValueError("Chưa cài sprite-gen. Chạy python scripts/setup_spritegen.py")
-        if imported is None and (not self.cfg.router_key or not self.cfg.image_model):
+        if imported is None and self.cfg.image_engine == "9router" and (not self.cfg.router_key or not self.cfg.image_model):
             raise ValueError("Cấu hình STUDIO_ROUTER_KEY và STUDIO_IMAGE_MODEL để tạo ảnh qua 9Router")
         if request.sprite:
             char = self.db.require_active(
@@ -136,6 +137,7 @@ class Artwork:
             "request": request.model_dump(mode="json"),
             "input_sha256": hashlib.sha256(data).hexdigest() if data else None,
             "model": self.cfg.image_model,
+            "engine": self.cfg.image_engine,
             "style": self.db.get("series", "main")["style"],
         }
         id = digest({"request_key": request.request_key})[:24]
@@ -145,6 +147,7 @@ class Artwork:
             old = c.execute("SELECT * FROM artwork_jobs WHERE id=?", (id,)).fetchone()
             if old:
                 old_payload = json.loads(old["payload"])
+                old_payload.setdefault("engine", "9router")
                 old_payload["request"] = ArtworkRequest.model_validate(old_payload["request"]).model_dump(
                     mode="json"
                 )
@@ -177,6 +180,12 @@ class Artwork:
             )
         self.db.event("artwork.queued", {"id": id})
         return self.get(id)
+
+    async def capability_status(self):
+        if self._image_capability is None or time.monotonic() > self._capability_until:
+            self._image_capability = await image_engine(self.cfg).probe()
+            self._capability_until = time.monotonic() + 30
+        return {**self.status(), "image_capability": self._image_capability}
 
     def retry(self, id):
         self.get(id)
@@ -246,11 +255,16 @@ class Artwork:
 
     def prompt(self, request, style):
         common = f"Original artwork for a Vietnamese 2D cartoon series. Art direction: {style}. No text, watermark or logo.\n"
+        if "environment" in request.tags:
+            common = "Original semi-realistic 2D Vietnamese environment artwork. Follow the environment art direction and metric layout in the brief. The fixed chibi cast has a separate sticker style; do not apply sticker proportions or decorative borders to architecture and environment props. No text, watermark, logo or people.\n"
         if request.kind == "background":
             common += "A polished vertical 9:16 painted environment, coherent perspective, one light direction, clear floor for actors in the lower half. No characters. Keep architectural edges complete.\n"
+            if "environment" in request.tags:
+                common += "The studio's default character foot line is about 75 percent of image height; preserve clear believable floor contact there unless a character-plane layer explicitly changes that staging.\n"
         else:
             color = "pure magenta #ff00ff" if request.key_color == "magenta" else "pure green #00ff00"
-            common += f"One isolated subject on a perfectly flat {color} background, with that color absent from the subject. No gradients or cast shadow on the background. Clean illustrated sticker silhouette and cream outline. Full silhouette visible, 10 percent margin on every edge.\n"
+            silhouette = "Semi-realistic environment prop, natural materials and physically supported construction. No decorative sticker border." if request.kind == "prop" and "environment" in request.tags else "Clean illustrated sticker silhouette and cream outline."
+            common += f"One isolated subject on a perfectly flat {color} background, with that color absent from the subject. No gradients or cast shadow on the background. {silhouette} Full silhouette visible, 10 percent margin on every edge.\n"
         if request.sprite:
             char = self.db.get("characters", request.sprite.character.id, request.sprite.character.version)
             common += f"Character {char['name']}. Draw one full-body still pose: {request.sprite.motion}; expression: {request.sprite.expression}. Preserve the reference's face, outfit, hair and proportions when supplied. No sprite grid, no multiple figures.\n"
@@ -259,61 +273,21 @@ class Artwork:
         return common + "Art brief:\n" + request.prompt
 
     async def generate(self, job, model, style):
-        request, cfg = job.request, self.cfg
-        fields = {
-            "model": model,
-            "prompt": self.prompt(request, style),
-            "n": 1,
-            "size": "1152x2048" if request.kind == "background" else "1024x1024",
-            "quality": "high",
-            "response_format": "b64_json",
-            "output_format": "png",
-        }
-        base = cfg.router_url.rstrip("/")
-        headers = {"Authorization": f"Bearer {cfg.router_key}"}
-        self.db.event("artwork.requested", {"id": job.id, "model": model})
-        async with (
-            self.runtime.slots,
-            httpx.AsyncClient(timeout=httpx.Timeout(600, connect=20), trust_env=False) as client,
-        ):
-            # The account route is always 9Router. No upstream/API-key fallback.
-            if request.reference:
-                part = AssetPart.model_validate(
-                    self.db.get("parts", request.reference.id, request.reference.version)
-                )
-                # 9Router accepts JSON refs on generations and routes image edits internally.
-                fields["image"] = "data:image/png;base64," + base64.b64encode(
-                    (cfg.data_dir / part.image.path).read_bytes()
-                ).decode("ascii")
-                fields["size"] = "auto"
-            kwargs, endpoint = {"json": fields}, "/images/generations?response_format=binary"
-            async with client.stream("POST", base + endpoint, headers=headers, **kwargs) as response:
-                if response.status_code != 200:
-                    wait = response.headers.get("retry-after")
-                    raise ValueError(
-                        f"9Router tạo ảnh trả HTTP {response.status_code}."
-                        + (
-                            f" Chờ {wait} trước khi thử lại."
-                            if wait
-                            else " Kiểm tra model, kết nối và hạn mức tài khoản."
-                        )
-                    )
-                chunks, size = [], 0
-                async for chunk in response.aiter_bytes():
-                    size += len(chunk)
-                    if size > MAX_BYTES * 1.5:
-                        raise ValueError("Phản hồi ảnh quá lớn")
-                    chunks.append(chunk)
-                raw = b"".join(chunks)
-                if "json" in response.headers.get("content-type", ""):
-                    value = json.loads(raw)
-                    encoded = value.get("data", [{}])[0].get("b64_json")
-                    if not encoded:
-                        raise ValueError(
-                            "Gateway chưa trả ảnh nhị phân/base64; studio không tự tải URL bên ngoài"
-                        )
-                    raw = base64.b64decode(encoded, validate=True)
-                return png_bytes(raw)
+        request = job.request
+        with self.db.connect() as connection:
+            payload = json.loads(connection.execute("SELECT payload FROM artwork_jobs WHERE id=?", (job.id,)).fetchone()[0])
+        selected = payload.get("engine", "9router")
+        reference = None
+        if request.reference:
+            part = AssetPart.model_validate(self.db.get("parts", request.reference.id, request.reference.version))
+            validate_image(self.db, part)
+            reference = self.cfg.data_dir / part.image.path
+        self.db.event("artwork.requested", {"id": job.id, "model": model, "engine": selected})
+        async with self.runtime.slots:
+            raw = await image_engine(self.cfg, selected, client_factory=httpx.AsyncClient).generate(
+                self.prompt(request, style), model, request.kind, reference, self.folder(job.id)
+            )
+        return png_bytes(raw)
 
     async def execute(self, job, owner):
         started = time.monotonic()
@@ -418,9 +392,9 @@ class Artwork:
             ),
             tags=request.tags,
             anchor=(500, 950),
-            source=f"Artwork job {job.id}; {'imported image' if payload['input_sha256'] else '9Router ' + payload['model']}; sprite-gen 4.8.0 local cutout"
+            source=f"Artwork job {job.id}; {'imported image' if payload['input_sha256'] else payload.get('engine', '9router') + ' ' + payload['model']}; sprite-gen 4.8.0 local cutout"
             if request.kind != "background"
-            else f"Artwork job {job.id}; imported/9Router background",
+            else f"Artwork job {job.id}; {payload.get('engine', '9router')} background",
         )
         validate_image(self.db, part, check_character=request.new_character is None)
         metadata = {
@@ -429,6 +403,7 @@ class Artwork:
             "model": payload["model"],
             "style": payload["style"],
             "imported": bool(payload["input_sha256"]),
+            "engine": payload.get("engine", "9router"),
             "image": part.image.model_dump(),
             "seconds": round(time.monotonic() - started, 2),
             "approved": False,

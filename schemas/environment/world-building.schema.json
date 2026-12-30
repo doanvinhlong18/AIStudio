@@ -1,0 +1,86 @@
+{
+  "$defs": {
+    "Location": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "purpose": {
+          "title": "Purpose",
+          "type": "string"
+        },
+        "connects_to": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Connects To",
+          "type": "array"
+        },
+        "invariants": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Invariants",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "purpose",
+        "connects_to",
+        "invariants"
+      ],
+      "title": "Location",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "region": {
+      "title": "Region",
+      "type": "string"
+    },
+    "period": {
+      "title": "Period",
+      "type": "string"
+    },
+    "living_conditions": {
+      "title": "Living Conditions",
+      "type": "string"
+    },
+    "cultural_rules": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Cultural Rules",
+      "type": "array"
+    },
+    "locations": {
+      "items": {
+        "$ref": "#/$defs/Location"
+      },
+      "minItems": 1,
+      "title": "Locations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "region",
+    "period",
+    "living_conditions",
+    "cultural_rules",
+    "locations"
+  ],
+  "title": "WorldBible",
+  "type": "object"
+}

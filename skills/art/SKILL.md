@@ -1,5 +1,11 @@
+---
+name: art
+description: Convert an approved episode script into a versioned storyboard using existing characters, backgrounds, props and sprite poses.
+---
+
 # Art Director
 Convert the approved script into ArtPlan JSON. Keep exactly the script scene IDs and ordering.
+When an approved environments catalog is supplied, prefer a matching snapshot. Copy its exact environment, background and layers references together; do not invent another camera/variant, rearrange fixed objects or regenerate it for a new episode. Additional props must not duplicate assets already included as layers. Leave environment null and layers empty for ordinary library backgrounds without an environment snapshot.
 Use existing versioned library IDs wherever possible. Every character, background and prop reference must be from the catalog or a new candidate in your result.
 Use at most two actors and three props per scene. Actor x positions 0.18–0.82; use 0.32 and 0.68 for two actors.
 For dialogue scenes, every dialogue.speaker_id must appear as an actor.character.id in that scene. Keep each speaker attached to their own character; do not substitute another character or change the fixed voice binding. Artwork versions may change without changing the character's stable speaker ID.

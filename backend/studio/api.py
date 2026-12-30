@@ -7,6 +7,12 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .assets import character_sprite, character_svg, seed, store_character, store_part, validate_image
 from .artwork import Artwork
+from .environments import Environments
+from .environment_models import (
+    EnvironmentApply, EnvironmentBrief, EnvironmentCollect, EnvironmentRender, EnvironmentReview,
+    EnvironmentRun, Phase, PhaseSubmission,
+)
+from .image_engines import image_engine
 from .db import Conflict, Database
 from .media import Media
 from .models import (
@@ -36,11 +42,60 @@ def create_app(config=None):
     media = Media(cfg, db)
     pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), media)
     artwork = Artwork(cfg, db, pipeline.runtime)
+    environments = Environments(cfg, db, pipeline.runtime, artwork)
     voices = Voices(db)
     app = FastAPI(title="AI Animation Studio", version="0.1.0")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     app.state.db, app.state.pipeline, app.state.config = db, pipeline, cfg
     app.state.artwork = artwork
+    app.state.environments = environments
+
+    @app.get("/api/environments/engines")
+    async def environment_engines():
+        return {"selected": cfg.image_engine, "engines": [
+            await image_engine(cfg, "codex-native").probe(),
+            await image_engine(cfg, "9router").probe(),
+        ]}
+
+    @app.get("/api/environments")
+    def list_environments():
+        return environments.list()
+
+    @app.post("/api/environments")
+    def create_environment(value: EnvironmentBrief):
+        return environments.create(value)
+
+    @app.get("/api/environments/{id}")
+    def get_environment(id: str):
+        return environments.get(id)
+
+    @app.get("/api/environments/{id}/phases/{phase}")
+    def get_environment_phase(id: str, phase: Phase, version: int | None = Query(default=None, ge=1)):
+        return environments.artifact(id, phase, version)
+
+    @app.post("/api/environments/{id}/phases/{phase}")
+    def submit_environment_phase(id: str, phase: Phase, value: PhaseSubmission):
+        return environments.submit(id, phase, value)
+
+    @app.post("/api/environments/{id}/phases/{phase}/run")
+    async def run_environment_phase(id: str, phase: Phase, value: EnvironmentRun):
+        return await environments.run(id, phase, value.expected_version)
+
+    @app.post("/api/environments/{id}/render")
+    async def render_environment(id: str, value: EnvironmentRender):
+        return await environments.enqueue_render(id, value)
+
+    @app.post("/api/environments/{id}/collect")
+    def collect_environment(id: str, value: EnvironmentCollect):
+        return environments.collect(id, value)
+
+    @app.post("/api/environments/{id}/review")
+    def review_environment(id: str, value: EnvironmentReview):
+        return environments.review(id, value)
+
+    @app.post("/api/environments/{id}/apply")
+    def apply_environment(id: str, value: EnvironmentApply):
+        return environments.apply(id, value, pipeline)
 
     @app.middleware("http")
     async def local_origin(request: Request, call_next):
@@ -149,8 +204,8 @@ def create_app(config=None):
         ]
 
     @app.get("/api/artwork/status")
-    def artwork_status():
-        return artwork.status()
+    async def artwork_status():
+        return await artwork.capability_status()
 
     @app.get("/api/artwork/jobs")
     def artwork_jobs():

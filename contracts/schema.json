@@ -138,6 +138,25 @@
           ],
           "title": "Camera",
           "type": "string"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/EnvironmentLayer"
+          },
+          "maxItems": 32,
+          "title": "Layers",
+          "type": "array"
         }
       },
       "required": [
@@ -145,7 +164,9 @@
         "background",
         "actors",
         "props",
-        "camera"
+        "camera",
+        "environment",
+        "layers"
       ],
       "title": "ArtScene",
       "type": "object"
@@ -719,6 +740,154 @@
       "title": "DialogueTurn",
       "type": "object"
     },
+    "EnvironmentLayer": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "sky",
+            "far-background",
+            "main-environment",
+            "interactive-props",
+            "character",
+            "foreground",
+            "lighting-effects"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "z_index": {
+          "maximum": 89,
+          "minimum": 0,
+          "title": "Z Index",
+          "type": "integer"
+        },
+        "size": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Size",
+          "type": "array"
+        },
+        "position": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "anchor": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Anchor",
+          "type": "array"
+        },
+        "scale": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 8,
+          "title": "Scale",
+          "type": "number"
+        },
+        "parallax_factor": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Parallax Factor",
+          "type": "number"
+        },
+        "occlusion": {
+          "default": false,
+          "title": "Occlusion",
+          "type": "boolean"
+        },
+        "interactive": {
+          "default": false,
+          "title": "Interactive",
+          "type": "boolean"
+        },
+        "opacity": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "blend_mode": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "multiply",
+            "screen"
+          ],
+          "title": "Blend Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "asset",
+        "z_index",
+        "size",
+        "position",
+        "anchor",
+        "scale",
+        "parallax_factor",
+        "occlusion",
+        "interactive",
+        "opacity",
+        "blend_mode"
+      ],
+      "title": "EnvironmentLayer",
+      "type": "object"
+    },
     "EpisodeSpec": {
       "additionalProperties": false,
       "properties": {
@@ -1181,6 +1350,25 @@
           "title": "Camera",
           "type": "string"
         },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/EnvironmentLayer"
+          },
+          "maxItems": 32,
+          "title": "Layers",
+          "type": "array"
+        },
         "duration_frames": {
           "minimum": 1,
           "title": "Duration Frames",
@@ -1216,6 +1404,8 @@
         "actors",
         "props",
         "camera",
+        "environment",
+        "layers",
         "duration_frames",
         "audio",
         "cues",

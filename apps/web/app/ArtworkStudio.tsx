@@ -3,7 +3,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {LoaderCircle,RefreshCw,Sparkles,Upload} from 'lucide-react';
 import type {ArtworkJob,ArtworkRequest,AssetPart,CharacterDefinition,PartRef} from '@studio/contracts';
 
-type ToolStatus={installed:boolean;version:string;model:string;router_configured:boolean};
+type ToolStatus={installed:boolean;version:string;model:string;router_configured:boolean;generation_provider:string;image_capability?:{available:boolean;reason?:string}};
 type Binding=NonNullable<ArtworkRequest['sprite']>;
 const refValue=(r:PartRef)=>`${r.id}@${r.version}`;
 const parseRef=(value:string):PartRef=>{const [id,version]=value.split('@');return {id,version:Number(version)};};
@@ -55,7 +55,7 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
   async function retry(id:string){setBusy(true);try{await request(`jobs/${id}/retry`,{});await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   const references=parts.filter(p=>p.image&&(!p.sprite||kind!=='sprite'||refValue(p.sprite.character)===character));
   return <section className="panel artwork-panel">
-    <div className="section-heading"><div><h2><Sparkles size={19}/> Xưởng hình ảnh</h2><p>Tạo ảnh qua 9Router, tách nền bằng sprite-gen và lưu thành bản nháp có phiên bản.</p></div><span className="subtle">sprite-gen {status?.version||'…'} · {status?.installed?'Đã cài':'Chưa cài'}</span></div>
+    <div className="section-heading"><div><h2><Sparkles size={19}/> Xưởng hình ảnh</h2><p>Tạo ảnh qua {status?.generation_provider==='codex-native'?'Codex ChatGPT':'9Router'}, tách nền và lưu bản nháp có phiên bản.</p></div><span className="subtle">sprite-gen {status?.version||'…'} · {status?.installed?'Đã cài':'Chưa cài'}</span></div>
     {error&&<p className="error" role="alert">{error}</p>}{message&&<p role="status" className="hint">{message}</p>}
     <div className="artwork-fields">
       <label className="field"><span>Loại tài nguyên</span><select value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setReference('');}}><option value="sprite">Nhân vật / tư thế PNG</option><option value="background">Bối cảnh</option><option value="prop">Đạo cụ</option></select></label>
@@ -72,10 +72,11 @@ export function ArtworkStudio({parts,characters,onChange}:{parts:AssetPart[];cha
     </div>
     <label className="field"><span>Mô tả mỹ thuật</span><textarea rows={3} value={prompt} maxLength={6000} onChange={e=>setPrompt(e.target.value)} placeholder="Nét viền kem, tóc buộc cao gọn, áo hồng đất, nét mặt vui… Mô tả rõ chất liệu, ánh sáng và bố cục."/></label>
     <div className="artwork-submit"><label className="button"><Upload size={16}/>Nhập ảnh có sẵn<input aria-label="Nhập ảnh có sẵn" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>fileChanged(e.target.files?.[0])}/></label>{filename&&<button className="text-button" onClick={()=>{setUpload('');setFilename('');}}>Bỏ {filename}</button>}
-      <button className="button primary" disabled={busy||!status||!name.trim()||!/^[A-Za-z0-9_-]{1,80}$/.test(assetId)||(kind==='sprite'&&!character)||(!upload&&(!status.router_configured||prompt.trim().length<10))||(kind!=='background'&&!status.installed)} onClick={submit}>{busy?<LoaderCircle size={16} className="spin"/>:<Sparkles size={16}/>} {upload?'Xử lý ảnh nhập':'Tạo bản nháp'}</button>
+      <button className="button primary" disabled={busy||!status||!name.trim()||!/^[A-Za-z0-9_-]{1,80}$/.test(assetId)||(kind==='sprite'&&!character)||(!upload&&(!status.image_capability?.available||prompt.trim().length<10))||(kind!=='background'&&!status.installed)} onClick={submit}>{busy?<LoaderCircle size={16} className="spin"/>:<Sparkles size={16}/>} {upload?'Xử lý ảnh nhập':'Tạo bản nháp'}</button>
       <button className="text-button" disabled={busy} onClick={()=>{lastRequest.current={signature:'',key:''};setMessage('Đã mở yêu cầu mới. Lần tạo tiếp theo sẽ tạo một biến thể khác.');}}>Tạo biến thể khác</button>
     </div>
-    <p className="hint">{upload?'Ảnh nhập không gọi model.':'Dùng tài khoản đang kết nối 9Router, có tính vào hạn mức.'} Sprite là tư thế tĩnh có chuyển động thở nhẹ. Chọn ảnh PNG chuẩn làm tham chiếu để tạo các tư thế tiếp theo.</p>
+    <p className="hint">{upload?'Ảnh nhập không gọi model.':`Dùng tài khoản ${status?.generation_provider==='codex-native'?'Codex ChatGPT':'9Router'} đã cấu hình, có tính vào hạn mức.`} Sprite là tư thế tĩnh có chuyển động thở nhẹ. Chọn ảnh PNG chuẩn làm tham chiếu để tạo các tư thế tiếp theo.</p>
+    {!upload&&status?.image_capability&&!status.image_capability.available&&<p className="hint">{status.image_capability.reason}</p>}
     {status&&!status.installed&&<p className="hint">Cài công cụ bằng: <code>python scripts/setup_spritegen.py</code></p>}
     {jobs.length>0&&<div className="artwork-jobs">{jobs.map(job=>{
       const part=job.result&&parts.find(p=>p.id===job.result!.id&&p.version===job.result!.version);

@@ -3,6 +3,7 @@ import {AbsoluteFill, Audio, Composition, Img, Sequence, interpolate, registerRo
 import type {Timeline, ScenePlan} from '@studio/contracts';
 import {Character, extract} from './Character';
 import {SpriteArt} from './SpriteArt';
+import {EnvironmentLayers} from './EnvironmentLayers';
 
 export type Props = {timeline:Timeline;assetBase:string;sceneIndex?:number};
 function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;assetBase:string}) {
@@ -14,13 +15,23 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
   const pan = scene.camera === 'pan' ? interpolate(frame,[0,scene.duration_frames],[-20,20]) : 0;
   const opacity = scene.transition === 'fade' ? interpolate(frame,[0,10],[0,1],{extrapolateRight:'clamp'}) : 1;
   const cue = scene.cues.find(c=>frame/fps>=c.start && frame/fps<c.end);
+  const characterLayer=scene.layers?.find(layer=>layer.role==='character');
+  const characterPlane:React.CSSProperties=characterLayer?{
+    left:characterLayer.position[0]-characterLayer.size[0]*characterLayer.anchor[0],
+    top:characterLayer.position[1]-characterLayer.size[1]*characterLayer.anchor[1],
+    right:'auto',bottom:'auto',width:characterLayer.size[0],height:characterLayer.size[1],
+    transform:`translateX(${pan*(characterLayer.parallax_factor-1)}px) scale(${characterLayer.scale})`,
+    transformOrigin:`${characterLayer.anchor[0]*100}% ${characterLayer.anchor[1]*100}%`,
+    opacity:characterLayer.opacity,mixBlendMode:characterLayer.blend_mode,
+  }:{};
   let audioOffset = 0;
   return <AbsoluteFill style={{background:'#eee7e2',opacity}}>
     <AbsoluteFill style={{transform:`scale(${zoom}) translateX(${pan}px)`}}>
       {background.image?<Img src={`${assetBase}/${background.image.path}`} style={{position:'absolute',width:'100%',height:'100%',objectFit:'cover'}}/>:
         <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" style={{position:'absolute',width:'100%',height:'100%'}} dangerouslySetInnerHTML={{__html:extract(background.svg)}}/>}
-      <div style={{position:'absolute',top:160,left:80,right:80,fontSize:24,fontFamily:'Arial, sans-serif',letterSpacing:5,color:'#39374788',fontWeight:700}}>{timeline.series_name.toLocaleUpperCase('vi')}</div>
-      {scene.actors.map((actor,i)=>{
+      <EnvironmentLayers layers={scene.layers||[]} parts={timeline.parts} assetBase={assetBase} pan={pan}/>
+      <div style={{position:'absolute',zIndex:90,top:160,left:80,right:80,fontSize:24,fontFamily:'Arial, sans-serif',letterSpacing:5,color:'#39374788',fontWeight:700}}>{timeline.series_name.toLocaleUpperCase('vi')}</div>
+      <AbsoluteFill style={{zIndex:50,...characterPlane}}>{scene.actors.map((actor,i)=>{
         const c=timeline.characters.find(c=>c.id===actor.character.id && c.version===actor.character.version);
         if (!c) throw new Error(`Missing character ${actor.character.id}`);
         const size=800*actor.scale*c.scale;
@@ -29,21 +40,21 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
           const sprite=timeline.parts.find(p=>p.id===spriteRef.id&&p.version===spriteRef.version);
           if(!sprite?.image)throw new Error(`Missing sprite ${spriteRef.id}`);
           return <React.Fragment key={i}>
-            <div style={{position:'absolute',width:size*0.48,height:30,left:actor.x*1080-size*0.24,top:1425,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
-            <div style={{position:'absolute',width:size,height:size,left:actor.x*1080-size*sprite.anchor[0]/1000,top:1440-size*sprite.anchor[1]/1000,transform:cue?.speaker_id===actor.character.id?'scale(1.025)':'scale(1)',transformOrigin:'bottom center'}}>
+            <div style={{position:'absolute',zIndex:50,width:size*0.48,height:30,left:actor.x*1080-size*0.24,top:1425,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
+            <div style={{position:'absolute',zIndex:50,width:size,height:size,left:actor.x*1080-size*sprite.anchor[0]/1000,top:1440-size*sprite.anchor[1]/1000,transform:cue?.speaker_id===actor.character.id?'scale(1.025)':'scale(1)',transformOrigin:'bottom center'}}>
               <SpriteArt part={sprite} assetBase={assetBase} frame={frame} fps={fps}/>
             </div>
           </React.Fragment>;
         }
-        return <div key={i} style={{position:'absolute',width:size,height:size,left:actor.x*1080-size/2,top:660}}>
+        return <div key={i} style={{position:'absolute',zIndex:50,width:size,height:size,left:actor.x*1080-size/2,top:660}}>
           <Character character={c} parts={timeline.parts} expression={actor.expression} motion={actor.motion} frame={frame} fps={fps}/>
         </div>;
-      })}
-      {scene.props.map((ref,i)=>{
+      })}</AbsoluteFill>
+      {scene.props.filter(ref=>!scene.layers?.some(layer=>layer.asset?.id===ref.id&&layer.asset.version===ref.version)).map((ref,i)=>{
         const part=timeline.parts.find(p=>p.id===ref.id && p.version===ref.version);
         if (!part) throw new Error(`Missing prop ${ref.id}`);
-        return part.image?<Img key={i} src={`${assetBase}/${part.image.path}`} style={{position:'absolute',width:300,height:300,left:80+i*280,top:1160,objectFit:'contain'}}/>:
-          <svg key={i} viewBox="0 0 1000 1000" style={{position:'absolute',width:300,height:300,left:80+i*280,top:1160}} dangerouslySetInnerHTML={{__html:extract(part.svg)}}/>;
+        return part.image?<Img key={i} src={`${assetBase}/${part.image.path}`} style={{position:'absolute',zIndex:55,width:300,height:300,left:80+i*280,top:1160,objectFit:'contain'}}/>:
+          <svg key={i} viewBox="0 0 1000 1000" style={{position:'absolute',zIndex:55,width:300,height:300,left:80+i*280,top:1160}} dangerouslySetInnerHTML={{__html:extract(part.svg)}}/>;
       })}
     </AbsoluteFill>
     {scene.audio.map((audio,i)=>{

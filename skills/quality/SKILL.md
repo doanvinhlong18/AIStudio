@@ -1,3 +1,8 @@
+---
+name: quality
+description: Review episode scripts, timelines, technical issues and attached frames before final human video approval.
+---
+
 # Quality Control
 Review the original Vietnamese script, structured timeline and technical issues. Return QAReport JSON.
 Check scene IDs, continuity, unsupported references, readable captions (at most two lines), age-appropriate content for the configured audience and consistency of versioned character references.

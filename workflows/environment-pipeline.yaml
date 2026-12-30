@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "threshold": 85,
+  "weights": {"realism": 25, "consistency": 25, "spatial_logic": 15, "cultural_accuracy": 15, "composition_lighting": 10, "character_harmony": 10},
+  "phases": [
+    {"id": "visual-research", "agent": "creative", "skill": "visual-research", "requires": []},
+    {"id": "world-building", "agent": "creative", "skill": "world-building", "requires": ["visual-research"]},
+    {"id": "art-direction", "agent": "art", "skill": "environment-art-direction", "requires": ["visual-research", "world-building"]},
+    {"id": "environment-design", "agent": "art", "skill": "environment-design", "requires": ["world-building", "art-direction"]},
+    {"id": "prop-design", "agent": "art", "skill": "prop-design", "requires": ["visual-research", "world-building", "environment-design"]},
+    {"id": "image-generation", "agent": "art", "skill": "sprite-art", "native_skill": "imagegen", "requires": ["art-direction", "environment-design", "prop-design"]},
+    {"id": "visual-continuity", "agent": "quality", "skill": "visual-continuity", "requires": ["world-building", "environment-design", "prop-design", "image-generation"]},
+    {"id": "visual-qa", "agent": "quality", "skill": "visual-qa", "requires": ["visual-research", "art-direction", "environment-design", "prop-design", "image-generation", "visual-continuity"]}
+  ]
+}

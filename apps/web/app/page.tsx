@@ -3,6 +3,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowDownToLine,ArrowRight,AudioLines,Check,ChevronRight,Clapperboard,Clock3,Film,Flower2,FolderHeart,Layers3,LayoutDashboard,LoaderCircle,Pause,Play,Plus,RefreshCw,Search,Settings2,Sparkles,X} from 'lucide-react';
 import type {AssetPart,CharacterDefinition,EpisodeSpec,Job,Series,ScriptScene,DialogueTurn} from '@studio/contracts';
 import {ArtworkStudio} from './ArtworkStudio';
+import {EnvironmentStudio} from './EnvironmentStudio';
 import {CharacterVoices} from './CharacterVoices';
 
 type Health={worker_online:boolean;router_configured:boolean;runtime:string;model:string;voice_installed:boolean;vision:boolean;cache:{items:number;hits:number}};
@@ -98,6 +99,7 @@ export default function Studio(){
         {tab==='library'&&<>
           <div className="page-heading"><div className="eyebrow">TẠO MỘT LẦN, KỂ NHIỀU LẦN</div><h1>Những mảnh ghép thân quen</h1><p>Phiên bản đã duyệt được giữ cố định trong từng tập phim.</p></div>
           <ArtworkStudio parts={data.parts} characters={data.characters} onChange={refresh}/>
+          <EnvironmentStudio/>
           <div className="library-tools"><label className="search"><Search size={17}/><input placeholder="Tìm nhân vật, tư thế, bối cảnh…" value={query} onChange={e=>setQuery(e.target.value)}/></label><select value={kind} onChange={e=>setKind(e.target.value)}><option value="">Tất cả chi tiết</option>{Object.entries({sprite:'Nhân vật / tư thế PNG',background:'Bối cảnh',prop:'Đạo cụ'}).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></div>
           <div className="parts-grid">{data.parts.filter(p=>(!kind||p.kind===kind)&&JSON.stringify([p.name,p.tags]).toLowerCase().includes(query.toLowerCase())).map(p=><div className="part-card" key={`${p.id}-${p.version}`}><div className="part-preview"><img src={`/api/library/parts/${p.id}/${p.version}/preview`} alt={p.name}/></div><div className="part-info"><strong>{p.name}</strong><span>{p.id} · v{p.version}</span>{p.approved?<span className="tiny-status approved">Đã duyệt</span>:<button className="button small" disabled={!!busy} onClick={()=>act(`part-${p.id}`,()=>api(`library/parts/${p.id}/${p.version}/approve`,'POST'))}><Check size={13}/>Duyệt chi tiết</button>}</div></div>)}</div>
           <div className="section-heading"><div><h2>Nhân vật & biểu cảm</h2></div><select value={expression} onChange={e=>setExpression(e.target.value)}>{['neutral','happy','sad','angry','surprised','thinking'].map(e=><option key={e}>{e}</option>)}</select></div><div className="character-grid">{data.characters.map(c=><div className="character-card character-0" key={`${c.id}-${c.version}`}><div className="character-art"><img src={`/api/characters/${c.id}/${c.version}/preview?expression=${expression}`} alt={c.name}/></div><div className="character-info"><strong>{c.name} · v{c.version}</strong>{!c.approved&&<button className="button small" disabled={!!busy} onClick={()=>act(`char-${c.id}`,()=>api(`characters/${c.id}/${c.version}/approve`,'POST'))}>Duyệt nhân vật</button>}</div></div>)}</div>

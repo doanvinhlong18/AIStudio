@@ -1,0 +1,201 @@
+{
+  "$defs": {
+    "PartRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "title": "PartRef",
+      "type": "object"
+    },
+    "QualityScores": {
+      "additionalProperties": false,
+      "properties": {
+        "realism": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Realism",
+          "type": "number"
+        },
+        "consistency": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Consistency",
+          "type": "number"
+        },
+        "spatial_logic": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Spatial Logic",
+          "type": "number"
+        },
+        "cultural_accuracy": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Cultural Accuracy",
+          "type": "number"
+        },
+        "composition_lighting": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Composition Lighting",
+          "type": "number"
+        },
+        "character_harmony": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Character Harmony",
+          "type": "number"
+        }
+      },
+      "required": [
+        "realism",
+        "consistency",
+        "spatial_logic",
+        "cultural_accuracy",
+        "composition_lighting",
+        "character_harmony"
+      ],
+      "title": "QualityScores",
+      "type": "object"
+    },
+    "VisualIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "enum": [
+            "perspective",
+            "scale",
+            "architecture",
+            "physics",
+            "lighting",
+            "shape",
+            "text",
+            "artifact",
+            "culture",
+            "period",
+            "continuity",
+            "character-harmony",
+            "missing-input"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "minor",
+            "major",
+            "critical"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 5,
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 5,
+          "title": "Evidence",
+          "type": "string"
+        },
+        "asset_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Object Id"
+        }
+      },
+      "required": [
+        "category",
+        "severity",
+        "description",
+        "evidence",
+        "asset_id",
+        "object_id"
+      ],
+      "title": "VisualIssue",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "visual_input_available": {
+      "title": "Visual Input Available",
+      "type": "boolean"
+    },
+    "inspected_assets": {
+      "items": {
+        "$ref": "#/$defs/PartRef"
+      },
+      "title": "Inspected Assets",
+      "type": "array"
+    },
+    "scores": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QualityScores"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/VisualIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "visual_input_available",
+    "inspected_assets",
+    "scores",
+    "issues",
+    "notes"
+  ],
+  "title": "EnvironmentQA",
+  "type": "object"
+}

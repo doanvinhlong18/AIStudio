@@ -1,0 +1,297 @@
+{
+  "recorded_at": "2026-12-29T16:26:47.873944+00:00",
+  "source_commit_before_changes": "13968a757be30fd68cebd2d47e0886078242a50f",
+  "implementation_status": "implemented-and-tested-with-live-visual-blockers",
+  "checks": {
+    "pytest": {
+      "passed": true,
+      "tests_passed": 44,
+      "warnings": [
+        "Existing Starlette/httpx TestClient deprecation warning"
+      ],
+      "command": "python -m pytest -q --basetemp <fresh repository .runtime subdirectory>"
+    },
+    "ruff": {
+      "passed": true,
+      "command": "python -m ruff check backend scripts tests"
+    },
+    "contracts": {
+      "passed": true,
+      "command": "npm run contracts"
+    },
+    "typecheck": {
+      "passed": true,
+      "command": "npm run typecheck"
+    },
+    "production_build": {
+      "passed": true,
+      "command": "npm run build"
+    },
+    "cli_smoke": {
+      "passed": true,
+      "commands": [
+        "init",
+        "submit visual-research",
+        "show --phase visual-research --version 1"
+      ],
+      "isolated_data": true
+    },
+    "skill_creator_validation": {
+      "passed": true,
+      "skills_validated": 14,
+      "validator": "skill-creator/scripts/quick_validate.py",
+      "dependency": "PyYAML==6.0.3 installed into project .runtime only"
+    },
+    "three_environment_fixtures": {
+      "schema_version": 1,
+      "mode": "isolated-draft-contract-test",
+      "passed": true,
+      "skills": {
+        "visual-research": ".agents/skills/visual-research/SKILL.md",
+        "world-building": ".agents/skills/world-building/SKILL.md",
+        "art-direction": ".agents/skills/environment-art-direction/SKILL.md",
+        "environment-design": ".agents/skills/environment-design/SKILL.md",
+        "prop-design": ".agents/skills/prop-design/SKILL.md",
+        "image-generation": "skills/sprite-art/SKILL.md",
+        "visual-continuity": ".agents/skills/visual-continuity/SKILL.md",
+        "visual-qa": ".agents/skills/visual-qa/SKILL.md"
+      },
+      "cases": [
+        {
+          "case": "modern-office",
+          "executed_contract_phases": [
+            "visual-research",
+            "world-building",
+            "art-direction",
+            "environment-design",
+            "prop-design",
+            "image-generation",
+            "visual-continuity",
+            "visual-qa"
+          ],
+          "cache_reuse": true,
+          "targeted_invalidation": true,
+          "history_preserved": true,
+          "generated_images": 0,
+          "real_visual_qa": false,
+          "gate": {
+            "score": null,
+            "threshold": 85,
+            "passed": false,
+            "human_review_required": true,
+            "blockers": [
+              "Nguồn tham chiếu hoặc quyền sử dụng chưa được kiểm chứng",
+              "Còn chi tiết văn hóa/thời kỳ chưa được kiểm chứng",
+              "Fixture không sinh ảnh: cần engine đã xác minh, quyền truy cập và nguồn đã kiểm chứng.",
+              "Chưa kiểm tra continuity trên ảnh thực tế",
+              "Chưa QA hình ảnh thực tế; không có điểm thị giác hợp lệ",
+              "Chưa có ảnh bối cảnh thực để QA."
+            ],
+            "repairs": [
+              {
+                "category": "missing-input",
+                "severity": "critical",
+                "description": "Chưa có ảnh bối cảnh thực để QA.",
+                "evidence": "Image Manifest đang blocked và không có asset nào.",
+                "asset_id": null,
+                "object_id": null,
+                "phase": "image-generation",
+                "regenerate_all": false
+              }
+            ],
+            "coverage": {
+              "rendered": []
+            }
+          }
+        },
+        {
+          "case": "northern-house-2000",
+          "executed_contract_phases": [
+            "visual-research",
+            "world-building",
+            "art-direction",
+            "environment-design",
+            "prop-design",
+            "image-generation",
+            "visual-continuity",
+            "visual-qa"
+          ],
+          "cache_reuse": true,
+          "targeted_invalidation": true,
+          "history_preserved": true,
+          "generated_images": 0,
+          "real_visual_qa": false,
+          "gate": {
+            "score": null,
+            "threshold": 85,
+            "passed": false,
+            "human_review_required": true,
+            "blockers": [
+              "Nguồn tham chiếu hoặc quyền sử dụng chưa được kiểm chứng",
+              "Còn chi tiết văn hóa/thời kỳ chưa được kiểm chứng",
+              "Fixture không sinh ảnh: cần engine đã xác minh, quyền truy cập và nguồn đã kiểm chứng.",
+              "Chưa kiểm tra continuity trên ảnh thực tế",
+              "Chưa QA hình ảnh thực tế; không có điểm thị giác hợp lệ",
+              "Chưa có ảnh bối cảnh thực để QA."
+            ],
+            "repairs": [
+              {
+                "category": "missing-input",
+                "severity": "critical",
+                "description": "Chưa có ảnh bối cảnh thực để QA.",
+                "evidence": "Image Manifest đang blocked và không có asset nào.",
+                "asset_id": null,
+                "object_id": null,
+                "phase": "image-generation",
+                "regenerate_all": false
+              }
+            ],
+            "coverage": {
+              "rendered": []
+            }
+          }
+        },
+        {
+          "case": "vietnamese-classroom",
+          "executed_contract_phases": [
+            "visual-research",
+            "world-building",
+            "art-direction",
+            "environment-design",
+            "prop-design",
+            "image-generation",
+            "visual-continuity",
+            "visual-qa"
+          ],
+          "cache_reuse": true,
+          "targeted_invalidation": true,
+          "history_preserved": true,
+          "generated_images": 0,
+          "real_visual_qa": false,
+          "gate": {
+            "score": null,
+            "threshold": 85,
+            "passed": false,
+            "human_review_required": true,
+            "blockers": [
+              "Nguồn tham chiếu hoặc quyền sử dụng chưa được kiểm chứng",
+              "Còn chi tiết văn hóa/thời kỳ chưa được kiểm chứng",
+              "Fixture không sinh ảnh: cần engine đã xác minh, quyền truy cập và nguồn đã kiểm chứng.",
+              "Chưa kiểm tra continuity trên ảnh thực tế",
+              "Chưa QA hình ảnh thực tế; không có điểm thị giác hợp lệ",
+              "Chưa có ảnh bối cảnh thực để QA."
+            ],
+            "repairs": [
+              {
+                "category": "missing-input",
+                "severity": "critical",
+                "description": "Chưa có ảnh bối cảnh thực để QA.",
+                "evidence": "Image Manifest đang blocked và không có asset nào.",
+                "asset_id": null,
+                "object_id": null,
+                "phase": "image-generation",
+                "regenerate_all": false
+              }
+            ],
+            "coverage": {
+              "rendered": []
+            }
+          }
+        }
+      ],
+      "human_approved": false,
+      "limits": [
+        "No live image generation or AI visual inspection was performed by this verifier.",
+        "Example cultural/period sources remain uncertain and must be replaced by verified research.",
+        "Multi-camera visual consistency requires real images and separate visual/human review."
+      ]
+    },
+    "actual_remotion_layer_renders": {
+      "passed": true,
+      "mode": "actual-remotion-controlled-rgb-render",
+      "generated_artwork": false,
+      "checks": {
+        "foreground_occlusion": true,
+        "behind_actor": true,
+        "parallax": {
+          "parallax-zero": 100,
+          "parallax-two": 80
+        }
+      },
+      "outputs": {
+        "foreground-occludes": ".runtime/environment-layer-validation/foreground-occludes.png",
+        "behind-actor": ".runtime/environment-layer-validation/behind-actor.png",
+        "parallax-zero": ".runtime/environment-layer-validation/parallax-zero.png",
+        "parallax-two": ".runtime/environment-layer-validation/parallax-two.png"
+      }
+    },
+    "actual_local_prop_cutout": {
+      "passed": false,
+      "status": "blocked",
+      "reason": "Project sprite-gen installation/download did not complete; no cutout success claimed."
+    },
+    "clean_source_portability": {
+      "passed": true,
+      "mode": "clean-source-export-with-empty-codex-home",
+      "files": 185,
+      "checks": [
+        {
+          "command": "python -c import studio,pathlib; assert pathlib.Path(studio.__file__).resolve().is_relative_to(pathlib.Path.cwd().resolve()); print('Imported copied project source')",
+          "passed": true
+        },
+        {
+          "command": "python scripts/audit_project_skills.py",
+          "passed": true
+        },
+        {
+          "command": "python scripts/environment_pipeline.py validate-skills",
+          "passed": true
+        },
+        {
+          "command": "python scripts/verify_environments.py",
+          "passed": true
+        }
+      ],
+      "global_skills_required": false,
+      "copied_env_credentials": false,
+      "used_existing_pinned_python_dependencies": true,
+      "remote_clone_tested": false,
+      "committed": false,
+      "pushed": false,
+      "limitation": "Uncommitted working-tree export tested; actual remote clone requires the user to commit/push these changes first."
+    },
+    "gitignore_vendor_hash_symlink_audit": {
+      "passed": true,
+      "skills": 14,
+      "external_skill_symlinks": 0,
+      "ignored_required_skills": 0,
+      "vendor_bytes_preserved_by_gitattributes": true
+    }
+  },
+  "engine_probe": {
+    "selected": "9router",
+    "codex-native": {
+      "available": false,
+      "reason": "CLI ChatGPT login not present in the probed execution environment; image_generation feature enabled does not prove tool access."
+    },
+    "9router": {
+      "available": false,
+      "reason": "STUDIO_ROUTER_KEY is not configured in the project environment."
+    }
+  },
+  "reference_research": {
+    "completed": false,
+    "real_reference_images_collected": 0,
+    "commons_search": "Latest authenticated-user-agent HTTP request returned 200 with API error cirrussearch-too-busy-error; earlier generic request returned 403. No fabricated source/photo/board was created."
+  },
+  "live_acceptance": {
+    "image_generation": false,
+    "real_backgrounds_for_three_cases": false,
+    "multi_camera_visual_consistency": false,
+    "ai_skill_behavior_live": false,
+    "human_approval": false,
+    "remote_clone_of_new_changes": false
+  },
+  "committed": false,
+  "pushed": false
+}

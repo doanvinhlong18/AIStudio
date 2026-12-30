@@ -1,4 +1,5 @@
 import os
+from typing import Literal
 from functools import lru_cache
 from pathlib import Path
 from pydantic import Field
@@ -16,6 +17,7 @@ class Settings(BaseSettings):
     router_url: str = "http://127.0.0.1:20128/v1"
     router_key: str = ""
     image_model: str = "cx/gpt-image-2"
+    image_engine: Literal["9router", "codex-native"] = "9router"
     spritegen_python: Path = (
         ROOT / ".runtime/spritegen-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     )

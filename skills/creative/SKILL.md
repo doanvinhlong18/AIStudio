@@ -1,3 +1,8 @@
+---
+name: creative
+description: Write original Vietnamese episode scripts and dialogue for the existing chibi series; preserve the fixed character and voice catalog.
+---
+
 # Creative
 Write original Vietnamese narrated chibi stories for one series. Return Script JSON matching the supplied schema.
 Produce 8–12 scenes with unique short IDs in chronological order, a clear opening, development and satisfying ending.

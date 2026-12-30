@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "PartRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "title": "PartRef",
+      "type": "object"
+    },
+    "PropSpecification": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "layout_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Layout Object Id"
+        },
+        "dimensions_m": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Dimensions M",
+          "type": "array"
+        },
+        "materials": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Materials",
+          "type": "array"
+        },
+        "shape": {
+          "title": "Shape",
+          "type": "string"
+        },
+        "function": {
+          "title": "Function",
+          "type": "string"
+        },
+        "period_region": {
+          "title": "Period Region",
+          "type": "string"
+        },
+        "interactive": {
+          "title": "Interactive",
+          "type": "boolean"
+        },
+        "states": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "States",
+          "type": "array"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "layout_object_id",
+        "dimensions_m",
+        "materials",
+        "shape",
+        "function",
+        "period_region",
+        "interactive",
+        "states",
+        "source_ids",
+        "asset"
+      ],
+      "title": "PropSpecification",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "props": {
+      "items": {
+        "$ref": "#/$defs/PropSpecification"
+      },
+      "title": "Props",
+      "type": "array"
+    },
+    "reuse_policy": {
+      "minLength": 10,
+      "title": "Reuse Policy",
+      "type": "string"
+    }
+  },
+  "required": [
+    "props",
+    "reuse_policy"
+  ],
+  "title": "PropRegistry",
+  "type": "object"
+}

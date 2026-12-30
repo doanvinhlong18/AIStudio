@@ -1,0 +1,68 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "style": {
+      "minLength": 10,
+      "title": "Style",
+      "type": "string"
+    },
+    "palette": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 12,
+      "minItems": 3,
+      "title": "Palette",
+      "type": "array"
+    },
+    "materials": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Materials",
+      "type": "array"
+    },
+    "linework": {
+      "title": "Linework",
+      "type": "string"
+    },
+    "detail_budget": {
+      "title": "Detail Budget",
+      "type": "string"
+    },
+    "composition": {
+      "title": "Composition",
+      "type": "string"
+    },
+    "lighting": {
+      "title": "Lighting",
+      "type": "string"
+    },
+    "character_harmony": {
+      "title": "Character Harmony",
+      "type": "string"
+    },
+    "avoid": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Avoid",
+      "type": "array"
+    }
+  },
+  "required": [
+    "style",
+    "palette",
+    "materials",
+    "linework",
+    "detail_budget",
+    "composition",
+    "lighting",
+    "character_harmony",
+    "avoid"
+  ],
+  "title": "ArtDirectionBible",
+  "type": "object"
+}
