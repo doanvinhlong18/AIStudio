@@ -25,12 +25,14 @@ from .planning import plan_schema
 from .qa_repair import apply_repair, prepare_retry, repair_schema
 from .visual_styles import direction, dimensions
 from .speech_motion import speech_windows
+from .scene_review import SceneReview
 
 
 class Pipeline:
     def __init__(self, config, db, runtime, media):
         self.config, self.db, self.runtime, self.media = config, db, runtime, media
         self._asset_service = None
+        self.scene_review = SceneReview(db, media)
 
     def automatic_assets(self):
         if self._asset_service is None:
@@ -48,6 +50,7 @@ class Pipeline:
             speech_mode=series.speech_mode,
             visual_style=series.visual_style, video_format=series.video_format, animation_mode=series.animation_mode,
             style_snapshot=direction(series.visual_style, series.style), show_captions=series.show_captions,
+            review_scenes=series.review_scenes,
             duration_range=(60, 90) if series.target_seconds == 75 else
                 (max(60, round(series.target_seconds * 0.9, 2)), min(1800, round(series.target_seconds * 1.1, 2))),
             voice_cast=Voices(self.db).cast() if series.speech_mode == "dialogue" else {},
@@ -76,6 +79,8 @@ class Pipeline:
             "qa_repair_pending": "qa_repair",
             "auto_assets_pending": "auto_assets",
             "performance_pending": "performance",
+            "scenes_ready": "assemble",
+            "scene_render_pending": "scene_render",
         }.get(ep.checkpoint)
 
     def action(self, id, action, expected_revision=None):
@@ -146,6 +151,16 @@ class Pipeline:
                 raise ValueError("Cần duyệt kịch bản trước khi duyệt tài nguyên")
             self.resolve_assets(ep, approved=True)
             ep.assets_approved, ep.status = True, Status.RUNNING
+        elif action == "assemble":
+            if ep.status == Status.RUNNING and ep.checkpoint == "scenes_ready":
+                return ep
+            if ep.status != Status.SCENE_REVIEW or ep.checkpoint != "scenes_ready":
+                raise ValueError("Cần hoàn tất bước duyệt từng cảnh trước khi ghép")
+            self.scene_review.require_all(ep)
+            self.resolve_assets(ep, approved=True)
+            expected_revision = ep.revision
+            ep.revision += 1
+            ep.status, ep.error, ep.video_approved = Status.RUNNING, None, False
         elif action == "approve_video":
             if ep.status != Status.VIDEO_REVIEW or not ep.qa or not ep.qa.passed:
                 raise ValueError("Video chưa vượt qua kiểm tra chất lượng")
@@ -178,6 +193,8 @@ class Pipeline:
             ep.script_approved = ep.assets_approved = ep.video_approved = False
             ep.timeline = ep.qa = None
             ep.artifacts, ep.error = {}, None
+            for scene_id in ep.dirty_scenes:
+                ep.scene_previews.pop(scene_id, None)
             ep.checkpoint, ep.status = "draft", Status.DRAFT
         elif action == "revise":
             if not ep.script:
@@ -188,6 +205,7 @@ class Pipeline:
             ep.script_approved = ep.assets_approved = ep.video_approved = False
             ep.art = ep.production = ep.timeline = ep.qa = None
             ep.artifacts, ep.audio = {}, {}
+            ep.scene_previews, ep.pending_scene_id = {}, None
             ep.checkpoint, ep.status = "draft", Status.DRAFT
         self.db.save_episode(ep, expected_revision=expected_revision)
         self.db.event("episode.updated", {"status": ep.status, "revision": ep.revision}, ep.id)
@@ -199,6 +217,19 @@ class Pipeline:
         stage = self.next_stage(ep)
         if stage:
             return self.db.enqueue(ep, stage)
+
+    def approve_scene(self, id, scene_id, approval):
+        return self.scene_review.approve(id, scene_id, approval)
+
+    def rerender_scene(self, id, scene_id, revision):
+        ep = self.scene_review.rerender(id, scene_id, revision)
+        self.schedule(ep)
+        return ep
+
+    def save_scene_preview(self, ep, preview, job, owner, refresh_scene_ids):
+        self.scene_review.accept(ep, preview, refresh=preview.scene_id in refresh_scene_ids)
+        self.db.save_episode(ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner)
+        self.db.event("scene.preview_ready", {"scene": preview.scene_id}, ep.id)
 
     def edit_scene(self, id, scene_id, edit, *, operation_id=None):
         ep = self.db.episode(id)
@@ -232,6 +263,8 @@ class Pipeline:
         ep.script.scenes = [updated if s.id == scene_id else s for s in ep.script.scenes]
         self.validate_speech(ep)
         ep.revision += 1
+        ep.scene_previews.pop(scene_id, None)
+        ep.pending_scene_id = None
         ep.qa_feedback = ep.qa_repair = None
         ep.timing_repair_requested = False
         ep.video_approved = False
@@ -421,10 +454,12 @@ class Pipeline:
             series.style = ep.style_snapshot
         series.visual_style, series.video_format, series.animation_mode = ep.visual_style, ep.video_format, ep.animation_mode
         series.show_captions = ep.show_captions
+        series.review_scenes = ep.review_scenes
         series.target_seconds = round(sum(ep.duration_range) / 2)
         context = {"series": series.model_dump(), "idea": ep.idea, "library": catalog(self.db),
                    "duration_range": ep.duration_range, "target_seconds": sum(ep.duration_range) / 2,
-                   "video_format": ep.video_format, "animation_mode": ep.animation_mode, "visual_style": ep.visual_style}
+                   "video_format": ep.video_format, "animation_mode": ep.animation_mode, "visual_style": ep.visual_style,
+                   "review_scenes": ep.review_scenes}
         from .environments import Environments
 
         context["environments"] = Environments(self.config, self.db).catalog()
@@ -605,6 +640,9 @@ class Pipeline:
                 {
                     "script": source_script,
                     "art": source_art,
+                    "video_format": ep.video_format,
+                    "animation_mode": ep.animation_mode,
+                    "review_scenes": ep.review_scenes,
                     "audio_durations": {k: sum(a.duration for a in v) for k, v in ep.audio.items()},
                     "expected_scene_ids": expected_ids,
                     "qa_feedback": context.get("qa_feedback"),
@@ -653,13 +691,42 @@ class Pipeline:
                 voice_cast=ep.voice_cast,
                 story_cast=ep.script.cast,
             )
-            if ep.qa_repair and ep.qa_repair.action == "render":
+            refresh = ep.qa_repair.scene_ids if ep.qa_repair and ep.qa_repair.action == "render" else []
+            if ep.review_scenes:
+                ep.scene_previews = {scene.id: preview for scene in ep.timeline.scenes
+                                     if (preview := ep.scene_previews.get(scene.id)) and
+                                     preview.source_key == self.media.scene_key(ep.timeline, scene)}
+                self.db.save_episode(ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner)
+                await self.media.render_scenes(ep.timeline, ep.id, ep.revision, refresh_scene_ids=refresh,
+                    on_scene=lambda preview: self.save_scene_preview(ep, preview, job, owner, refresh))
+                ep.status, ep.checkpoint = Status.SCENE_REVIEW, "scenes_ready"
+            elif ep.qa_repair and ep.qa_repair.action == "render":
                 ep.artifacts = await self.media.render(
                     ep.timeline, ep.id, ep.revision, refresh_scene_ids=ep.qa_repair.scene_ids
                 )
             else:
                 ep.artifacts = await self.media.render(ep.timeline, ep.id, ep.revision)
             ep.dirty_scenes = []
+            if not ep.review_scenes:
+                ep.checkpoint = "render_ready"
+        elif job.stage == "scene_render":
+            if ep.checkpoint != "scene_render_pending":
+                return ep
+            if not ep.pending_scene_id or not ep.timeline or not ep.script_approved or not ep.assets_approved:
+                raise ValueError("Thiếu cảnh hoặc duyệt kịch bản/hình ảnh trước khi dựng")
+            self.resolve_assets(ep, approved=True)
+            refresh = [ep.pending_scene_id]
+            needed = list(dict.fromkeys(refresh + [s.id for s in ep.timeline.scenes if s.id not in ep.scene_previews]))
+            await self.media.render_scenes(ep.timeline, ep.id, ep.revision, scene_ids=needed, refresh_scene_ids=refresh,
+                on_scene=lambda preview: self.save_scene_preview(ep, preview, job, owner, refresh))
+            ep.pending_scene_id = None
+            ep.status, ep.checkpoint = Status.SCENE_REVIEW, "scenes_ready"
+        elif job.stage == "assemble":
+            if ep.checkpoint != "scenes_ready":
+                return ep
+            previews = self.scene_review.require_all(ep)
+            self.resolve_assets(ep, approved=True)
+            ep.artifacts = await self.media.assemble(ep.timeline, ep.id, ep.revision, previews)
             ep.checkpoint = "render_ready"
         elif job.stage == "qa":
             if not ep.timeline:

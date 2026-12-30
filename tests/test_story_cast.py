@@ -58,7 +58,7 @@ def story(dialogue=False):
 def prepare(db, dialogue=False):
     series = db.get("series", "main")
     series.update(
-        voice_approved=True, artwork_approved=True, speech_mode="dialogue" if dialogue else "narration"
+        voice_approved=True, artwork_approved=True, review_scenes=False, speech_mode="dialogue" if dialogue else "narration"
     )
     db.put("series", series)
     for collection in ("characters", "parts"):

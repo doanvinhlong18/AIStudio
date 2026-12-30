@@ -13,8 +13,8 @@ from .models import ArtPlan, ArtScene, ProductionPlan, ProductionScene
 
 def plan_schema(base, scene_ids):
     expected = list(scene_ids)
-    if not expected or len(expected) > 20 or len(set(expected)) != len(expected):
-        raise ValueError("Kịch bản cần 1–20 cảnh có mã riêng biệt")
+    if not expected or len(expected) > 180 or len(set(expected)) != len(expected):
+        raise ValueError("Kịch bản cần 1–180 cảnh có mã riêng biệt")
     scene_base = {ArtPlan: ArtScene, ProductionPlan: ProductionScene}[base]
     scene = create_model(
         f"{base.__name__}ScriptScene", __base__=scene_base, id=(Literal[tuple(expected)], ...)

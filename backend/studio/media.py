@@ -1,11 +1,13 @@
 import asyncio
+import hashlib
 import json
 import sys
 import uuid
 import wave
 from pathlib import Path
 from .assets import digest
-from .models import AudioSegment, PartRef
+from .models import AudioSegment, PartRef, ScenePreview
+from .db import Conflict
 from .process import run_process
 from .captions import caption_timing
 from .settings import ROOT
@@ -161,178 +163,233 @@ class Media:
                 )
             return results
 
-    async def render(self, timeline, episode_id, revision, *, refresh_scene_ids=None):
-        async with self.render_slots:
-            cfg = self.config
-            version = (
-                (ROOT / "package-lock.json").read_text(encoding="utf-8")
-                if (ROOT / "package-lock.json").exists()
-                else "dev"
-            )
-            source = "".join(
-                p.read_text(encoding="utf-8")
-                for p in sorted((ROOT / "packages/renderer/src").rglob("*"))
-                if p.suffix in {".tsx", ".ts"}
-            )
-            source += (ROOT / "packages/renderer/render.mjs").read_text(encoding="utf-8")
-            engine = digest({"source": source, "lock": version})
-            payload = timeline.model_dump(mode="json")
-            input_path = cfg.data_dir / "jobs" / f"{episode_id}-{revision}-timeline.json"
-            atomic_json(input_path, payload)
-            segments = []
-            for i, scene in enumerate(timeline.scenes):
-                characters = [
-                    c
-                    for c in payload["characters"]
-                    if any(
-                        a.character.id == c["id"] and a.character.version == c["version"]
-                        for a in scene.actors
-                    )
-                ]
-                needed = {(scene.background.id, scene.background.version)} | {
-                    (p.id, p.version) for p in scene.props
-                }
-                for c in characters:
-                    needed |= {(c[k]["id"], c[k]["version"]) for k in ("body", "hair", "outfit") if c.get(k)}
-                    if c.get("base_sprite"):
-                        needed.add((c["base_sprite"]["id"], c["base_sprite"]["version"]))
-                needed |= {(f"expression-{a.expression}", 1) for a in scene.actors if not a.sprite}
-                needed |= {(a.sprite.id, a.sprite.version) for a in scene.actors if a.sprite}
-                needed |= {(ref.id, ref.version) for actor in scene.actors for ref in (actor.rest_sprite, actor.talking_sprite) if ref}
-                needed |= {(v.asset.id, v.asset.version) for v in scene.prop_tracks}
-                needed |= {(v.asset.id, v.asset.version) for v in scene.layers if v.asset}
-                used_parts = [p for p in payload["parts"] if (p["id"], p["version"]) in needed]
-                key = digest(
-                    {
-                        "scene": scene.model_dump(),
-                        "characters": characters,
-                        "parts": used_parts,
-                        "engine": engine, "canvas": [timeline.width, timeline.height, timeline.fps],
-                        "animation_mode": timeline.animation_mode, "show_captions": timeline.show_captions,
-                        "series_name": timeline.series_name,
-                    }
-                )
-                cached = None if scene.id in (refresh_scene_ids or []) else self.db.cache_get(key)
-                path = Path(cached["path"]) if cached else cfg.data_dir / "artifacts" / f"{key}.mp4"
-                if not cached:
+    def renderer_engine(self):
+        version = (
+            (ROOT / "package-lock.json").read_text(encoding="utf-8")
+            if (ROOT / "package-lock.json").exists()
+            else "dev"
+        )
+        source = "".join(
+            p.read_text(encoding="utf-8")
+            for p in sorted((ROOT / "packages/renderer/src").rglob("*"))
+            if p.suffix in {".tsx", ".ts"}
+        )
+        source += (ROOT / "packages/renderer/render.mjs").read_text(encoding="utf-8")
+        return digest({"source": source, "lock": version})
 
+    def scene_key(self, timeline, scene, *, engine=None):
+        payload = timeline.model_dump(mode="json")
+        engine = engine or self.renderer_engine()
+        characters = [
+            c
+            for c in payload["characters"]
+            if any(
+                a.character.id == c["id"] and a.character.version == c["version"]
+                for a in scene.actors
+            )
+        ]
+        needed = {(scene.background.id, scene.background.version)} | {
+            (p.id, p.version) for p in scene.props
+        }
+        for c in characters:
+            needed |= {(c[k]["id"], c[k]["version"]) for k in ("body", "hair", "outfit") if c.get(k)}
+            if c.get("base_sprite"):
+                needed.add((c["base_sprite"]["id"], c["base_sprite"]["version"]))
+        needed |= {(f"expression-{a.expression}", 1) for a in scene.actors if not a.sprite}
+        needed |= {(a.sprite.id, a.sprite.version) for a in scene.actors if a.sprite}
+        needed |= {(ref.id, ref.version) for actor in scene.actors for ref in (actor.rest_sprite, actor.talking_sprite) if ref}
+        needed |= {(v.asset.id, v.asset.version) for v in scene.prop_tracks}
+        needed |= {(v.asset.id, v.asset.version) for v in scene.layers if v.asset}
+        used_parts = [p for p in payload["parts"] if (p["id"], p["version"]) in needed]
+        return digest(
+            {
+                "scene": scene.model_dump(),
+                "characters": characters,
+                "parts": used_parts,
+                "engine": engine, "canvas": [timeline.width, timeline.height, timeline.fps],
+                "animation_mode": timeline.animation_mode, "show_captions": timeline.show_captions,
+                "series_name": timeline.series_name,
+            }
+        )
+
+    def validate_scene_preview(self, timeline, preview, *, require_approval=False, engine=None):
+        scene = next((s for s in timeline.scenes if s.id == preview.scene_id), None)
+        if not scene or preview.source_key != self.scene_key(timeline, scene, engine=engine):
+            raise Conflict("Nội dung cảnh đã đổi; cần dựng và duyệt bản mới")
+        if require_approval and not preview.approved:
+            raise ValueError("Cần duyệt từng cảnh trước khi ghép")
+        path = (self.config.data_dir / preview.path).resolve()
+        if not path.is_relative_to((self.config.data_dir / "artifacts").resolve()) or not path.is_file():
+            raise ValueError("Không tìm thấy clip cảnh trong thư mục artifacts")
+        with path.open("rb") as source:
+            sha = hashlib.file_digest(source, "sha256").hexdigest()
+        if sha != preview.sha256 or abs(preview.duration - scene.duration_frames / timeline.fps) > 0.001:
+            raise Conflict("File cảnh đã đổi; cần dựng và duyệt lại")
+        return path
+
+    async def render(self, timeline, episode_id, revision, *, refresh_scene_ids=None):
+        # Legacy episodes keep their existing automatic assembly workflow.
+        async with self.render_slots:
+            previews = await self._render_scenes(timeline, episode_id, revision, refresh_scene_ids=refresh_scene_ids)
+            return await self._assemble(timeline, episode_id, revision, previews)
+
+    async def render_scenes(self, timeline, episode_id, revision, *, refresh_scene_ids=None, scene_ids=None, on_scene=None):
+        async with self.render_slots:
+            return await self._render_scenes(timeline, episode_id, revision, refresh_scene_ids=refresh_scene_ids,
+                                             scene_ids=scene_ids, on_scene=on_scene)
+
+    async def _render_scenes(self, timeline, episode_id, revision, *, refresh_scene_ids=None, scene_ids=None, on_scene=None):
+        cfg, engine = self.config, self.renderer_engine()
+        input_path = cfg.data_dir / "jobs" / f"{episode_id}-{revision}-timeline.json"
+        atomic_json(input_path, timeline.model_dump(mode="json"))
+        if scene_ids is not None and not set(scene_ids).issubset({s.id for s in timeline.scenes}):
+            raise ValueError("Không tìm thấy cảnh cần dựng")
+        previews = []
+        for i, scene in enumerate(timeline.scenes):
+            if scene_ids is not None and scene.id not in scene_ids:
+                continue
+            key = self.scene_key(timeline, scene, engine=engine)
+            receipt = f"scene-render:{episode_id}:{revision}:{scene.id}"
+            saved = self.db.capability(receipt)
+            preview = None
+            if saved:
+                try:
+                    preview = ScenePreview.model_validate(saved)
+                    self.validate_scene_preview(timeline, preview, engine=engine)
+                except (ValueError, Conflict, OSError):
+                    preview = None
+            if not preview:
+                refresh = scene.id in (refresh_scene_ids or [])
+                cached = None if refresh else self.db.cache_get(key)
+                path = Path(cached["path"]) if cached else cfg.data_dir / "artifacts" / f"{key}-{uuid.uuid4().hex[:10]}.mp4"
+                if not cached or not path.is_file():
+                    # A fresh immutable file preserves clips approved in other episodes.
+                    path = cfg.data_dir / "artifacts" / f"{key}-{uuid.uuid4().hex[:10]}.mp4"
                     def progress(line):
                         try:
                             item = json.loads(line)
-                            self.db.event(
-                                "render.progress",
-                                {"scene": scene.id, "progress": item.get("progress", 0)},
-                                episode_id,
-                            )
+                            self.db.event("render.progress", {"scene": scene.id, "progress": item.get("progress", 0)}, episode_id)
                         except ValueError:
                             pass
-
-                    await run_process(
-                        [
-                            "node",
-                            ROOT / "packages/renderer/render.mjs",
-                            input_path,
-                            path,
-                            cfg.data_dir,
-                            "video",
-                            str(i),
-                        ],
-                        cwd=ROOT,
-                        timeout=1800,
-                        on_line=progress,
-                    )
+                    await run_process(["node", ROOT / "packages/renderer/render.mjs", input_path, path,
+                                       cfg.data_dir, "video", str(i)], cwd=ROOT, timeout=1800, on_line=progress)
                     self.db.cache_put(key, "scene", path, {"scene": scene.id})
-                segments.append(path)
-            output_dir = cfg.data_dir / "artifacts" / episode_id / str(revision)
-            output_dir.mkdir(parents=True, exist_ok=True)
-            manifest = output_dir / "concat.txt"
-            manifest.write_text(
-                "\n".join("file '" + p.as_posix().replace("'", "'\\''") + "'" for p in segments),
-                encoding="utf-8",
-            )
-            partial, final = output_dir / "film.partial.mp4", output_dir / "film.mp4"
-            await run_process(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-v",
-                    "error",
-                    "-f",
-                    "concat",
-                    "-safe",
-                    "0",
-                    "-i",
-                    manifest,
-                    "-vf",
-                    "scale=out_range=tv,format=yuv420p",
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "fast",
-                    "-crf",
-                    "20",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-color_range",
-                    "tv",
-                    "-colorspace",
-                    "bt709",
-                    "-color_trc",
-                    "bt709",
-                    "-color_primaries",
-                    "bt709",
-                    "-af",
-                    "loudnorm=I=-16:TP=-1:LRA=11",
-                    "-ar",
-                    "48000",
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "160k",
-                    "-movflags",
-                    "+faststart",
-                    partial,
-                ],
-                timeout=600,
-            )
-            partial.replace(final)
-            thumbnail = output_dir / "thumbnail.png"
-            await run_process(
-                ["node", ROOT / "packages/renderer/render.mjs", input_path, thumbnail, cfg.data_dir, "still"],
-                cwd=ROOT,
-                timeout=300,
-            )
-            srt = output_dir / "subtitles.srt"
-            cues, offset = [], 0
-            for scene in timeline.scenes:
-                for cue in scene.cues:
-                    cues.append(
-                        f"{len(cues) + 1}\n{timestamp(offset + cue.start)} --> {timestamp(offset + cue.end)}\n{cue.text}\n"
-                    )
-                offset += scene.duration_frames / timeline.fps
-            srt.write_text("\n".join(cues), encoding="utf-8-sig")
-            atomic_json(output_dir / "timeline.json", payload)
-            artifacts = {
-                name: path.relative_to(cfg.data_dir).as_posix()
-                for name, path in {
-                    "video": final,
-                    "thumbnail": thumbnail,
-                    "subtitles": srt,
-                    "timeline": output_dir / "timeline.json",
-                }.items()
-            }
+                with path.open("rb") as source:
+                    sha = hashlib.file_digest(source, "sha256").hexdigest()
+                preview = ScenePreview(scene_id=scene.id, source_key=key, path=path.relative_to(cfg.data_dir).as_posix(),
+                                       sha256=sha, duration=scene.duration_frames / timeline.fps)
+                self.validate_scene_preview(timeline, preview, engine=engine)
+                self.db.capability(receipt, preview.model_dump())
             if self.db.r2_auto_upload:
-                try:
-                    episode = self.db.get("episodes", episode_id)
-                except KeyError:
-                    episode = {}
-                with self.db.connect() as c:
-                    files = [queue_file(c, self.db, cfg.data_dir / p) for p in artifacts.values()]
-                    queue_manifest(c, self.db, "video", {"episode_id": episode_id, "revision": revision, "artifacts": artifacts,
-                        "title": (episode.get("script") or {}).get("title") or episode.get("idea", episode_id),
-                        "duration": sum(s.duration_frames for s in timeline.scenes) / timeline.fps,
-                        "created_at": episode.get("created_at", 0)}, files)
-            return artifacts
+                with self.db.connect() as connection:
+                    queue_file(connection, self.db, cfg.data_dir / preview.path)
+            previews.append(preview)
+            if on_scene:
+                on_scene(preview)
+        return previews
+
+    async def assemble(self, timeline, episode_id, revision, previews):
+        async with self.render_slots:
+            return await self._assemble(timeline, episode_id, revision, previews, require_approval=True)
+
+    async def _assemble(self, timeline, episode_id, revision, previews, *, require_approval=False):
+        cfg, payload = self.config, timeline.model_dump(mode="json")
+        if [p.scene_id for p in previews] != [s.id for s in timeline.scenes]:
+            raise ValueError("Các clip phải giữ đủ cảnh và đúng thứ tự kịch bản")
+        engine = self.renderer_engine()
+        segments = [self.validate_scene_preview(timeline, p, require_approval=require_approval, engine=engine) for p in previews]
+        input_path = cfg.data_dir / "jobs" / f"{episode_id}-{revision}-timeline.json"
+        atomic_json(input_path, payload)
+        output_dir = cfg.data_dir / "artifacts" / episode_id / str(revision)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        manifest = output_dir / "concat.txt"
+        manifest.write_text(
+            "\n".join("file '" + p.as_posix().replace("'", "'\\''") + "'" for p in segments),
+            encoding="utf-8",
+        )
+        partial, final = output_dir / "film.partial.mp4", output_dir / "film.mp4"
+        await run_process(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                manifest,
+                "-vf",
+                "scale=out_range=tv,format=yuv420p",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-color_range",
+                "tv",
+                "-colorspace",
+                "bt709",
+                "-color_trc",
+                "bt709",
+                "-color_primaries",
+                "bt709",
+                "-af",
+                "loudnorm=I=-16:TP=-1:LRA=11",
+                "-ar",
+                "48000",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "160k",
+                "-movflags",
+                "+faststart",
+                partial,
+            ],
+            timeout=600,
+        )
+        partial.replace(final)
+        thumbnail = output_dir / "thumbnail.png"
+        await run_process(
+            ["node", ROOT / "packages/renderer/render.mjs", input_path, thumbnail, cfg.data_dir, "still"],
+            cwd=ROOT,
+            timeout=300,
+        )
+        srt = output_dir / "subtitles.srt"
+        cues, offset = [], 0
+        for scene in timeline.scenes:
+            for cue in scene.cues:
+                cues.append(
+                    f"{len(cues) + 1}\n{timestamp(offset + cue.start)} --> {timestamp(offset + cue.end)}\n{cue.text}\n"
+                )
+            offset += scene.duration_frames / timeline.fps
+        srt.write_text("\n".join(cues), encoding="utf-8-sig")
+        atomic_json(output_dir / "timeline.json", payload)
+        artifacts = {
+            name: path.relative_to(cfg.data_dir).as_posix()
+            for name, path in {
+                "video": final,
+                "thumbnail": thumbnail,
+                "subtitles": srt,
+                "timeline": output_dir / "timeline.json",
+            }.items()
+        }
+        if self.db.r2_auto_upload:
+            try:
+                episode = self.db.get("episodes", episode_id)
+            except KeyError:
+                episode = {}
+            with self.db.connect() as c:
+                files = [queue_file(c, self.db, cfg.data_dir / p) for p in artifacts.values()]
+                queue_manifest(c, self.db, "video", {"episode_id": episode_id, "revision": revision, "artifacts": artifacts,
+                    "title": (episode.get("script") or {}).get("title") or episode.get("idea", episode_id),
+                    "duration": sum(s.duration_frames for s in timeline.scenes) / timeline.fps,
+                    "created_at": episode.get("created_at", 0)}, files)
+        return artifacts
 
 
 def scene_timing(audio, fps=30):

@@ -87,6 +87,11 @@ def queue_document(c, db, collection, body):
     if collection == "episodes":
         for name in body.get("artifacts", {}).values():
             files.append(queue_file(c, db, db.path.parent / name))
+        for preview in body.get("scene_previews", {}).values():
+            name = preview["path"]
+            stored = c.execute("SELECT q.key,q.sha256,q.bytes FROM r2_sources s JOIN r2_uploads q ON q.key=s.key "
+                               "WHERE s.source=? AND q.sha256=?", (name, preview["sha256"])).fetchone()
+            files.append({**dict(stored), "source": name} if stored else queue_file(c, db, db.path.parent / name))
     queue_manifest(c, db, collection, body, files)
 
 

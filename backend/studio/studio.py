@@ -176,6 +176,9 @@ class Studio:
                 "id": selected.id,
                 "revision": selected.revision,
                 "status": selected.status,
+                "review_scenes": selected.review_scenes,
+                "scene_reviews": [{"scene_id": p.scene_id, "approved": p.approved, "duration": p.duration}
+                                  for p in selected.scene_previews.values()],
                 "idea": selected.idea,
                 "script": selected.script.model_dump() if selected.script else None,
                 "art": selected.art.model_dump() if selected.art else None,

@@ -59,6 +59,8 @@ def apply_repair(episode, plan):
     episode.qa, episode.timeline, episode.error = None, None, None
     episode.artifacts = {}
     episode.dirty_scenes = list(dict.fromkeys(episode.dirty_scenes + plan.scene_ids))
+    for scene_id in plan.scene_ids:
+        episode.scene_previews.pop(scene_id, None)
     if plan.action == "script":
         changes = {
             v.scene_id: v.model_dump(exclude_none=True, exclude={"scene_id"}) for v in plan.script_edits

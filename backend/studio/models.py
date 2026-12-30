@@ -14,6 +14,7 @@ class Status(StrEnum):
     RUNNING = "running"
     SCRIPT_REVIEW = "script_review"
     ASSET_REVIEW = "asset_review"
+    SCENE_REVIEW = "scene_review"
     VIDEO_REVIEW = "video_review"
     APPROVED = "approved"
     PAUSED = "paused"
@@ -38,6 +39,7 @@ class Series(Model):
     animation_mode: AnimationMode = "still"
     target_seconds: int = Field(default=75, ge=60, le=1800)
     show_captions: bool = True
+    review_scenes: bool = True
     rules: str = "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng."
     voice: Literal["vi_VN-vais1000-medium"] = "vi_VN-vais1000-medium"
     speech_mode: Literal["narration", "dialogue"] = "narration"
@@ -215,7 +217,7 @@ class Script(Model):
     title: str = Field(min_length=1, max_length=150)
     description: str = Field(max_length=1000)
     hashtags: list[str]
-    scenes: list[ScriptScene] = Field(min_length=1, max_length=20)
+    scenes: list[ScriptScene] = Field(min_length=1, max_length=180)
     cast: list[StoryRole] = Field(default_factory=list, max_length=12)
 
     @model_validator(mode="after")
@@ -392,10 +394,10 @@ class QAScriptFix(Model):
 
 class QARepairPlan(Model):
     action: Literal["storyboard", "production", "render", "script", "needs_assets", "manual"]
-    scene_ids: list[str] = Field(min_length=1, max_length=20)
+    scene_ids: list[str] = Field(min_length=1, max_length=180)
     instructions: str = Field(min_length=10, max_length=6000)
     blockers: list[str] = Field(default_factory=list, max_length=20)
-    script_edits: list[QAScriptFix] = Field(default_factory=list, max_length=20)
+    script_edits: list[QAScriptFix] = Field(default_factory=list, max_length=180)
 
     @model_validator(mode="after")
     def valid_repair(self):
@@ -411,6 +413,24 @@ class QARepairPlan(Model):
         if len(set(edits)) != len(edits) or not set(edits).issubset(self.scene_ids):
             raise ValueError("Thay đổi kịch bản phải thuộc đúng các cảnh cần sửa")
         return self
+
+
+class ScenePreview(Model):
+    scene_id: str
+    source_key: str = Field(pattern=r"^[a-f0-9]{64}$")
+    path: str
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    duration: float = Field(gt=0)
+    approved: bool = False
+
+
+class SceneApproval(Model):
+    expected_revision: int = Field(ge=1)
+    source_key: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class SceneRenderRequest(Model):
+    expected_revision: int = Field(ge=1)
 
 
 class EpisodeSpec(Model):
@@ -434,6 +454,9 @@ class EpisodeSpec(Model):
     visual_style: VisualStyle = "series"
     style_snapshot: str = ""
     performance_retry: bool = False
+    review_scenes: bool = False
+    scene_previews: dict[str, ScenePreview] = Field(default_factory=dict)
+    pending_scene_id: str | None = None
     show_captions: bool = True
     auto_repair: bool = True
     auto_repair_attempts: int = Field(default=0, ge=0)
@@ -493,6 +516,7 @@ class Action(Model):
         "approve_video",
         "revise",
         "refresh_voices",
+        "assemble",
     ]
 
 

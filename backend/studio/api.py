@@ -37,6 +37,8 @@ from .models import (
     DialogueTurn,
     CreateEpisode,
     SceneEdit,
+    SceneApproval,
+    SceneRenderRequest,
     ScriptScene,
     Series,
     VoiceAssignment,
@@ -528,6 +530,14 @@ def create_app(config=None):
     @app.patch("/api/episodes/{id}/scenes/{scene_id}")
     def edit_scene(id: str, scene_id: str, value: SceneEdit):
         return pipeline.edit_scene(id, scene_id, value)
+
+    @app.post("/api/episodes/{id}/scenes/{scene_id}/approve")
+    def approve_scene(id: str, scene_id: str, value: SceneApproval):
+        return pipeline.approve_scene(id, scene_id, value)
+
+    @app.post("/api/episodes/{id}/scenes/{scene_id}/render")
+    def render_scene(id: str, scene_id: str, value: SceneRenderRequest):
+        return pipeline.rerender_scene(id, scene_id, value.expected_revision)
 
     @app.get("/api/jobs")
     def jobs():

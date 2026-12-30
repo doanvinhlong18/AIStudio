@@ -11,3 +11,13 @@ Renderer dùng vùng có tiếng đo từ file WAV để đổi ảnh miệng, �
 Video ngang dùng nền phẳng. Snapshot bối cảnh nhiều lớp hiện có dùng tọa độ dọc; hệ thống báo cần chọn nền phẳng 16:9 thay vì kéo méo snapshot đã duyệt. Có thể bật/tắt phụ đề trong video; file SRT vẫn được xuất. Khung hình, nét vẽ, chế độ diễn xuất, phụ đề và khoảng thời lượng được lưu theo tập khi tạo; thay đổi series áp dụng cho tập mới. Tập cũ mặc định giữ khung dọc và tư thế tĩnh.
 
 Các kiểm thử hàng đợi dùng ảnh fixture và HTTP giả lập, không gọi model hoặc duyệt dữ liệu thật. Dựng kỹ thuật qua Remotion xác minh kích thước và chuyển ảnh miệng, không thay thế việc duyệt mỹ thuật của một tập thật.
+
+## Chia cảnh, duyệt clip rồi ghép
+
+Tập mới mặc định bật **Xem và duyệt từng cảnh trước khi ghép video** trong thiết lập series. AI được hướng dẫn chia mỗi nhịp kể/động tác thành một cảnh khoảng 5–20 giây; video dài hỗ trợ tối đa 180 cảnh. Thời lượng thật của mỗi cảnh lấy từ giọng đã tạo, không cắt ngang câu để ép số giây.
+
+Sau khi duyệt lời kể và hình ảnh, studio dựng clip MP4 riêng cho từng cảnh và dừng ở **Duyệt từng cảnh**. Clip hoàn tất hiện dần trong màn sáng tạo và màn chỉnh sửa tập. Bạn xem clip, mở lời nói/mô tả và bấm **Duyệt cảnh**. Có thể tải riêng clip hoặc bấm **Dựng lại cảnh**; sửa nội dung/ảnh/giọng trong chỉnh sửa tập sẽ dựng lại các phần bị ảnh hưởng. Các cảnh không đổi giữ clip và trạng thái duyệt khi nội dung, khung hình, phụ đề và file video còn khớp.
+
+Chỉ khi tất cả cảnh đã duyệt, nút **Ghép … cảnh thành video** mới cho chạy. Ghép theo thứ tự kịch bản, nối lại phụ đề, chuẩn hóa âm thanh rồi chạy QA và chờ duyệt video cuối như trước. Duyệt cảnh cuối không tự bắt đầu ghép. Thay đổi cảnh hủy duyệt cảnh đó và duyệt video cuối; các file đã có vẫn giữ để bảo toàn lịch sử. Dựng lại cảnh dùng Remotion với hình/giọng đã lưu; tạo mới hình hoặc sửa lời nói vẫn đi qua luồng tạo và duyệt tương ứng.
+
+Clip được đưa vào hàng đợi R2 ngay khi tạo xong nếu đã bật tự lưu; không cần chờ ghép tập. Ứng dụng vẫn xem clip local, R2 tiếp tục đồng bộ nền theo cấu hình hiện có. Tập cũ giữ luồng tự ghép trước đây; cờ duyệt cảnh được lưu khi tạo tập. Kiểm tra kỹ thuật có thể chạy `.venv/Scripts/python.exe scripts/verify_scene_review.py`; fixture và phê duyệt giả lập nằm trong `.runtime`, không phải nghiệm thu ảnh hay tập sản xuất.

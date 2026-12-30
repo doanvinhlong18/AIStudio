@@ -298,6 +298,9 @@ async def test_full_workflow_waits_for_final_human_approval(config, db, monkeypa
     from studio.models import QAReport
 
     ready(db)
+    legacy_series = db.get("series", "main")
+    legacy_series["review_scenes"] = False
+    db.put("series", legacy_series)
 
     class Runtime(FakeRuntime):
         async def run(self, role, *args, **kwargs):

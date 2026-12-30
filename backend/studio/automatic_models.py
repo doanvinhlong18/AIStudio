@@ -10,7 +10,7 @@ class EnvironmentTask(Model):
     region: str = Field(min_length=1, max_length=200)
     period: str = Field(min_length=1, max_length=120)
     research_queries: list[str] = Field(min_length=1, max_length=3)
-    scene_ids: list[str] = Field(min_length=1, max_length=20)
+    scene_ids: list[str] = Field(min_length=1, max_length=180)
     render_background: bool = True
     reuse: PartRef | None = None
 
@@ -20,7 +20,7 @@ class PropTask(Model):
     project_key: str
     name: str = Field(min_length=1, max_length=150)
     brief: str = Field(min_length=10, max_length=1200)
-    scene_ids: list[str] = Field(min_length=1, max_length=20)
+    scene_ids: list[str] = Field(min_length=1, max_length=180)
 
 
 class AutomaticAssetPlan(Model):
