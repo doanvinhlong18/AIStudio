@@ -16,6 +16,7 @@ from .environment_models import (
     EnvironmentSpecification, PropRegistry, ResearchManifest, WorldBible,
 )
 from .image_engines import image_engine
+from .environment_prompt import fit_environment_prompt
 from .models import AssetPart, ArtworkRequest, PartRef, SceneEdit
 from .settings import ROOT
 from .skills import skill_path
@@ -322,6 +323,9 @@ class Environments:
         layout = {k:v for k,v in spec.items() if k not in {"cameras","variants"}}
         if request.kind == "prop":
             layout["objects"] = [objects[o] for o in request.object_ids]
+        else:
+            # Movable props are generated separately and composited by the episode.
+            layout["objects"] = [obj for obj in layout["objects"] if obj.get("fixed", True)]
         layout["objects"] = [{k:v for k,v in item.items() if k in {"id","kind","position_m","footprint_m","height_m","material","mounting","interactive"}} for item in layout["objects"]]
         direction = heads["art-direction"]["payload"]
         compact_direction = {k:(v[:100] if isinstance(v,str) else [str(item)[:60] for item in v[:4]]) for k,v in direction.items()}
@@ -335,9 +339,7 @@ class Environments:
                  "invariants": "Preserve fixed layout, identity, materials, proportions and all non-target details. No text or people. Semi-realistic 2D Vietnamese environment; preserve acting space for chibi characters."}
         if request.kind == "prop":
             brief["prop_specifications"] = [p for p in heads["prop-design"]["payload"]["props"] if p["id"] in request.object_ids]
-        prompt = json.dumps(brief, ensure_ascii=False,separators=(",",":"))
-        if len(prompt) > 5900:
-            raise ValueError(f"Environment brief too long ({len(prompt)} chars); refine the target object/camera before rendering")
+        prompt = fit_environment_prompt(brief)
         # Identical requests across episodes reuse the same queued/completed artwork job.
         key = fingerprint({"environment": id, "dependencies": dependencies, "request": request.model_dump(mode="json"),
                            "engine": self.cfg.image_engine, "model": self.cfg.image_model})
