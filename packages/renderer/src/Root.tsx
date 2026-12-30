@@ -75,7 +75,7 @@ export function Film({timeline,assetBase,sceneIndex}:Props) {
     return <Sequence key={scene.id} from={from} durationInFrames={scene.duration_frames}><Scene scene={scene} timeline={timeline} assetBase={assetBase}/></Sequence>;
   })}</AbsoluteFill>;
 }
-const defaults:Props={timeline:{series_name:'Chuyện nhỏ mỗi ngày',width:1080,height:1920,fps:30,scenes:[],parts:[],characters:[],voice_cast:{}},assetBase:''};
+const defaults:Props={timeline:{series_name:'Chuyện nhỏ mỗi ngày',width:1080,height:1920,fps:30,scenes:[],parts:[],characters:[],voice_cast:{},story_cast:[]},assetBase:''};
 const Root=()=> <Composition id="Studio" component={Film} width={1080} height={1920} fps={30} durationInFrames={300} defaultProps={defaults}
   calculateMetadata={({props})=>({durationInFrames:Math.max(1,props.sceneIndex === undefined ? props.timeline.scenes.reduce((n,s)=>n+s.duration_frames,0) : props.timeline.scenes[props.sceneIndex].duration_frames)})}/>;
 registerRoot(Root);

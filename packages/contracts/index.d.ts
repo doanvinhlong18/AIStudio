@@ -499,6 +499,49 @@ export type Dialogue =
 export type SpeakerId = string;
 export type Text = string;
 export type Visual = string;
+/**
+ * @maxItems 12
+ */
+export type Cast =
+  | []
+  | [StoryRole]
+  | [StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole
+    ]
+  | [
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole
+    ];
+export type Name5 = string;
 export type Id8 = string;
 /**
  * @minItems 1
@@ -585,6 +628,48 @@ export type Transition1 = "cut" | "fade";
 export type Scenes3 = ScenePlan[];
 export type Characters = CharacterDefinition[];
 export type Parts = AssetPart[];
+/**
+ * @maxItems 12
+ */
+export type StoryCast =
+  | []
+  | [StoryRole]
+  | [StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole, StoryRole]
+  | [
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole
+    ]
+  | [
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole,
+      StoryRole
+    ];
 export type Duration1 = number;
 export type ScriptApproved = boolean;
 export type AssetsApproved = boolean;
@@ -611,7 +696,7 @@ export type Path2 = string;
 export type Kind1 = string;
 export type RequestKey = string;
 export type AssetId = string;
-export type Name5 = string;
+export type Name6 = string;
 export type Kind2 = "background" | "prop" | "sprite";
 export type Prompt = string;
 /**
@@ -751,7 +836,7 @@ export type Tags1 =
       string
     ];
 export type Id13 = string;
-export type Name6 = string;
+export type Name7 = string;
 export type KeyColor = "magenta" | "green";
 export type Id14 = string;
 export type State1 = string;
@@ -911,6 +996,7 @@ export interface Script {
   description: Description;
   hashtags: Hashtags;
   scenes: Scenes;
+  cast: Cast;
 }
 export interface ScriptScene {
   id: Id7;
@@ -921,6 +1007,10 @@ export interface ScriptScene {
 export interface DialogueTurn {
   speaker_id: SpeakerId;
   text: Text;
+}
+export interface StoryRole {
+  name: Name5;
+  character: PartRef;
 }
 export interface ArtPlan {
   scenes: Scenes1;
@@ -987,6 +1077,7 @@ export interface Timeline {
   characters: Characters;
   parts: Parts;
   voice_cast: VoiceCast1;
+  story_cast: StoryCast;
 }
 export interface ScenePlan {
   id: Id11;
@@ -1043,7 +1134,7 @@ export interface Metadata {
 export interface ArtworkRequest {
   request_key: RequestKey;
   asset_id: AssetId;
-  name: Name5;
+  name: Name6;
   kind: Kind2;
   prompt: Prompt;
   tags: Tags1;
@@ -1054,7 +1145,7 @@ export interface ArtworkRequest {
 }
 export interface NewCharacter {
   id: Id13;
-  name: Name6;
+  name: Name7;
 }
 export interface ArtworkJob {
   id: Id14;

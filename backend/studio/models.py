@@ -177,6 +177,16 @@ class RenameCharacter(Model):
         return unicodedata.normalize("NFC", " ".join(value.split()))
 
 
+class StoryRole(Model):
+    name: str = Field(min_length=1, max_length=150)
+    character: PartRef
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def readable_name(cls, value):
+        return RenameCharacter.readable_name(value)
+
+
 class ScriptScene(Model):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,40}$")
     narration: str = Field(default="", max_length=900)
@@ -199,11 +209,20 @@ class Script(Model):
     description: str = Field(max_length=1000)
     hashtags: list[str]
     scenes: list[ScriptScene] = Field(min_length=1, max_length=20)
+    cast: list[StoryRole] = Field(default_factory=list, max_length=12)
 
     @model_validator(mode="after")
     def unique_scenes(self):
         if len({s.id for s in self.scenes}) != len(self.scenes):
             raise ValueError("Scene IDs must be unique")
+        if len({r.name.casefold() for r in self.cast}) != len(self.cast):
+            raise ValueError("Tên vai trong truyện không được trùng nhau")
+        if len({r.character.id for r in self.cast}) != len(self.cast):
+            raise ValueError("Mỗi mẫu nhân vật chỉ đóng một vai trong cùng tập")
+        if self.cast and any(
+            t.speaker_id not in {r.character.id for r in self.cast} for s in self.scenes for t in s.dialogue
+        ):
+            raise ValueError("Người nói phải thuộc dàn vai của truyện")
         return self
 
 
@@ -301,6 +320,7 @@ class Timeline(Model):
     characters: list[CharacterDefinition]
     parts: list[AssetPart]
     voice_cast: dict[str, CharacterVoice] = Field(default_factory=dict)
+    story_cast: list[StoryRole] = Field(default_factory=list, max_length=12)
 
 
 class QAReport(Model):

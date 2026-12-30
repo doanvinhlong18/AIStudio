@@ -1499,13 +1499,22 @@
           "minItems": 1,
           "title": "Scenes",
           "type": "array"
+        },
+        "cast": {
+          "items": {
+            "$ref": "#/$defs/StoryRole"
+          },
+          "maxItems": 12,
+          "title": "Cast",
+          "type": "array"
         }
       },
       "required": [
         "title",
         "description",
         "hashtags",
-        "scenes"
+        "scenes",
+        "cast"
       ],
       "title": "Script",
       "type": "object"
@@ -1670,6 +1679,26 @@
       ],
       "title": "Status",
       "type": "string"
+    },
+    "StoryRole": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "character": {
+          "$ref": "#/$defs/PartRef"
+        }
+      },
+      "required": [
+        "name",
+        "character"
+      ],
+      "title": "StoryRole",
+      "type": "object"
     },
     "StudioAssetReview": {
       "additionalProperties": false,
@@ -1900,6 +1929,14 @@
           },
           "title": "Voice Cast",
           "type": "object"
+        },
+        "story_cast": {
+          "items": {
+            "$ref": "#/$defs/StoryRole"
+          },
+          "maxItems": 12,
+          "title": "Story Cast",
+          "type": "array"
         }
       },
       "required": [
@@ -1910,7 +1947,8 @@
         "scenes",
         "characters",
         "parts",
-        "voice_cast"
+        "voice_cast",
+        "story_cast"
       ],
       "title": "Timeline",
       "type": "object"

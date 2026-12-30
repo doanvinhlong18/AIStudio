@@ -268,6 +268,8 @@ class Pipeline:
         ids = [s.id for s in ep.script.scenes]
         if [s.id for s in ep.art.scenes] != ids:
             raise ValueError("Storyboard phải giữ đúng ID và thứ tự cảnh của kịch bản")
+        self.validate_story_cast(ep)
+        story_cast = {r.character.id: r.character for r in ep.script.cast}
         parts, chars = {}, {}
 
         def part(ref, kind):
@@ -300,6 +302,8 @@ class Pipeline:
             for ref in scene.props:
                 part(ref, "prop")
             for actor in scene.actors:
+                if story_cast and story_cast.get(actor.character.id) != actor.character:
+                    raise ValueError("Storyboard phải giữ đúng mẫu và phiên bản đã phân vai trong truyện")
                 c = CharacterDefinition.model_validate(
                     self.db.require_active("characters", actor.character.id, actor.character.version)
                 )
@@ -331,11 +335,21 @@ class Pipeline:
                 part(PartRef(id=f"expression-{actor.expression}"), "expression")
         return list(parts.values()), list(chars.values())
 
+    def validate_story_cast(self, ep):
+        for role in ep.script.cast:
+            self.db.require_active("characters", role.character.id, role.character.version)
+            if ep.speech_mode == "dialogue" and role.character.id not in ep.voice_cast:
+                raise ValueError(f"Vai {role.name} cần mẫu nhân vật có giọng đã duyệt trong tập")
+
     def validate_speech(self, ep):
+        self.validate_story_cast(ep)
+        cast_ids = {r.character.id for r in ep.script.cast}
         for scene in ep.script.scenes:
             if bool(scene.dialogue) != (ep.speech_mode == "dialogue"):
                 raise ValueError("Kịch bản phải dùng đúng chế độ giọng đã chọn cho tập")
             for turn in scene.dialogue:
+                if cast_ids and turn.speaker_id not in cast_ids:
+                    raise ValueError("Người nói phải giữ đúng nhân vật đã phân vai")
                 profile = ep.voice_cast.get(turn.speaker_id)
                 if not profile or not profile.approved or profile.id != turn.speaker_id:
                     raise ValueError(f"Nhân vật {turn.speaker_id} chưa có giọng đã duyệt trong tập này")
@@ -350,6 +364,7 @@ class Pipeline:
 
         context["environments"] = Environments(self.config, self.db).catalog()
         context["speech_mode"] = ep.speech_mode
+        context["story_cast"] = [r.model_dump() for r in ep.script.cast] if ep.script else []
         context["voice_cast"] = {
             id: {"version": v.version, "preset": v.preset} for id, v in ep.voice_cast.items()
         }
@@ -378,17 +393,22 @@ class Pipeline:
                     )
                     self.db.save_episode(ep, expected_revision=job.revision)
                     raise ValueError(f"Lời kể dài {ep.duration:.1f}s; cần sửa về 60–90s trước khi duyệt")
-                ep.script = await self.runtime.run(
+                previous_cast = ep.script.cast
+                adjusted = await self.runtime.run(
                     "creative",
                     {
                         **context,
                         "previous_script": ep.script.model_dump(),
                         "measured_seconds": ep.duration,
-                        "instruction": "Adjust narration length to 60–90 seconds.",
+                        "story_cast": [r.model_dump() for r in previous_cast],
+                        "instruction": "Adjust narration length to 60–90 seconds. Preserve the story, role names and exact character references in cast.",
                     },
                     Script,
                     ep.id,
                 )
+                if adjusted.cast != previous_cast:
+                    raise ValueError("Điều chỉnh thời lượng không được đổi dàn vai của truyện")
+                ep.script = adjusted
             ep.checkpoint, ep.status = "script_ready", Status.SCRIPT_REVIEW
         elif job.stage == "art":
             if not ep.script_approved:
@@ -473,6 +493,7 @@ class Pipeline:
                 parts=parts,
                 characters=characters,
                 voice_cast=ep.voice_cast,
+                story_cast=ep.script.cast,
             )
             ep.artifacts = await self.media.render(ep.timeline, ep.id, ep.revision)
             ep.checkpoint = "render_ready"
@@ -508,6 +529,7 @@ class Pipeline:
                 "description": ep.script.description,
                 "hashtags": ep.script.hashtags,
                 "revision": ep.revision,
+                "story_cast": [r.model_dump() for r in ep.script.cast],
                 "qa": ep.qa.model_dump(),
                 "voice_source": self.config.piper_model_revision,
                 "voice_attribution": "VAIS-1000 Vietnamese corpus, CC BY 4.0; Piper voice rhasspy/piper-voices",

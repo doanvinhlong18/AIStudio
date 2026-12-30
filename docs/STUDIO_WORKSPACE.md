@@ -11,6 +11,14 @@ Mở **Nhân vật** ngay phía trên ô chat, chọn một mẫu và bấm **b�
 - “Tạo tư thế vui, vẫy tay cho Bình, giữ nguyên ngoại hình.”
 - Chọn bản nháp, nhắn “Sửa lời cảnh 2 ngắn hơn” hoặc “Đổi nền cảnh 3 sang phòng đã có trong thư viện”.
 
+## Truyện cổ tích và phân vai tự động
+
+Nhắn “Làm truyện Tấm Cám, tự chọn mẫu phù hợp trong thư viện và gán tên vai theo truyện” hoặc bấm **Kể truyện cổ tích** để studio chọn một truyện dân gian Việt Nam quen thuộc. Creative nhận diện các vai, chọn đúng ID/phiên bản mẫu đang có và trả bảng `script.cast` cùng kịch bản. Tên vai như Tấm, Cám chỉ dùng cho tập đó; cùng một mẫu có thể đóng vai khác ở tập sau. Tên thư viện và giọng cố định không đổi.
+
+Bản nháp hiển thị ảnh và tên dưới **Dàn vai trong truyện**. Nút duyệt kịch bản đồng thời duyệt dàn vai; storyboard và các lần điều chỉnh thời lượng phải giữ bảng này. Lời thoại dùng mã người nói của mẫu đã chọn, giao diện hiển thị tên vai. Timeline và metadata lưu bảng vai để mở lại tập cũ không bị đổi theo tên thư viện hiện tại. Các tập cũ chưa có bảng vai vẫn dùng cách hiển thị trước đây.
+
+Studio nhận diện truyện quen thuộc từ yêu cầu; bước này không tự duyệt web hoặc xác minh một ấn bản cụ thể. Nếu không xác định chắc tên truyện, trợ lý hỏi lại. Chọn các vai chính phù hợp với tài nguyên hiện có; vai phụ ngoài hình có thể được kể bằng lời. Hình mới, phục trang hoặc bối cảnh còn thiếu vẫn cần quy trình tạo và duyệt tài nguyên; phân vai không tự biến đổi ngoại hình.
+
 Studio đọc yêu cầu bằng vai trò Creative đang có và skill project `studio-assistant`. Kịch bản/hình ảnh dùng các workflow hiện tại. Màu giọng và ảnh đã chọn vẫn được giữ theo phiên bản; không tự tạo lại toàn bộ thư viện.
 
 Khi tạo tập, studio bắt đầu viết và đọc thử, đưa lời thoại để bạn duyệt, chuẩn bị hình, rồi dựng/QA. Hình mới được xem và chọn theo bộ của đúng tập. Cuối cùng bạn xem video và chọn giữ bản. Các nút duyệt kiểm tra revision/snapshot, không duyệt nhầm một bản đã thay đổi. Yêu cầu sửa cảnh được áp dụng một lần, hủy duyệt kết quả phụ thuộc rồi chuẩn bị bản cập nhật.

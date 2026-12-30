@@ -16,7 +16,7 @@
     "setup": "node scripts/run_python.mjs scripts/setup.py",
     "doctor": "node scripts/run_python.mjs scripts/doctor.py",
     "test": "node scripts/run_python.mjs -m pytest -q",
-    "test:web": "node --experimental-strip-types --test tests/environment_render_requests.test.mjs"
+    "test:web": "node --experimental-strip-types --test tests/environment_render_requests.test.mjs tests/story_cast.test.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

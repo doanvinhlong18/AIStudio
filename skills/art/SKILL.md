@@ -5,6 +5,7 @@ description: Convert an approved episode script into a versioned storyboard usin
 
 # Art Director
 Convert the approved script into ArtPlan JSON. Keep exactly the script scene IDs and ordering.
+The approved script.cast/story_cast maps story roles to exact character ID/version references. Use that mapping to interpret names such as Tấm or Cám in scene descriptions; it overrides library display names for this episode. Use only these assigned character references when the mapping is nonempty. Never swap designs between roles or create a different design because a role has a new name. Fixed voices remain attached to the same stable character IDs.
 When an approved environments catalog is supplied, prefer a matching snapshot. Copy its exact environment, background and layers references together; do not invent another camera/variant, rearrange fixed objects or regenerate it for a new episode. Additional props must not duplicate assets already included as layers. Leave environment null and layers empty for ordinary library backgrounds without an environment snapshot.
 Use existing versioned library IDs wherever possible. Every character, background and prop reference must be from the catalog or a new candidate in your result.
 Use at most two actors and three props per scene. Actor x positions 0.18–0.82; use 0.32 and 0.68 for two actors.
