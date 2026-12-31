@@ -48,6 +48,9 @@ from .models import (
     StudioReviewApproval,
     StudioArtworkApproval,
     R2ConnectionInput,
+    WritingCreate,
+    WritingSave,
+    WritingRewrite,
 )
 from .pipeline import Pipeline
 from .runtime import CodexRuntime
@@ -58,6 +61,7 @@ from .video_library import VideoLibrary
 from .r2 import MIMES, R2Store
 from .r2_sync import status as sync_status
 from .legacy_video_library import VideoLibrary as LegacyVideoLibrary
+from .writing import Writing
 
 
 def create_app(config=None):
@@ -71,6 +75,7 @@ def create_app(config=None):
     environments = Environments(cfg, db, pipeline.runtime, artwork)
     voices = Voices(db)
     studio = Studio(cfg, db, pipeline, artwork)
+    writing = Writing(cfg, db, pipeline)
     videos = VideoLibrary(cfg, db)
     app = FastAPI(title="AI Animation Studio", version="0.1.0")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
@@ -577,6 +582,33 @@ def create_app(config=None):
         return [
             db.episode(e["id"])
             for e in sorted(db.list("episodes"), key=lambda e: e["created_at"], reverse=True)
+        ]
+
+    @app.post("/api/writing")
+    def create_writing(value: WritingCreate):
+        return writing.create(value)
+
+    @app.put("/api/writing/{id}")
+    def save_writing(id: str, value: WritingSave):
+        return writing.save(id, value)
+
+    @app.post("/api/writing/{id}/rewrite")
+    def rewrite_writing(id: str, value: WritingRewrite):
+        return writing.rewrite(id, value)
+
+    @app.post("/api/writing/{id}/promote")
+    def promote_writing(id: str, value: SceneRenderRequest):
+        return writing.promote(id, value.expected_revision)
+
+    @app.get("/api/writing/{id}/history")
+    def writing_history(id: str):
+        db.episode(id)
+        with db.connect() as c:
+            rows = c.execute("SELECT body FROM documents WHERE collection='episode_history' AND id=? "
+                             "ORDER BY version DESC LIMIT 20", (id,)).fetchall()
+        return [
+            {"revision": ep["revision"], "screenplay": ep["screenplay"]}
+            for r in rows if (ep := json.loads(r[0])).get("screenplay")
         ]
 
     @app.post("/api/episodes")

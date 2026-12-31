@@ -89,6 +89,8 @@ class Pipeline:
         return self._cast_service
 
     def next_stage(self, ep):
+        if ep.writing_only:
+            return "writing" if ep.checkpoint == "writing_pending" else None
         if (
             ep.checkpoint in {"draft", "story_cast_pending"}
             and ep.cast_mode == "story"
@@ -115,6 +117,17 @@ class Pipeline:
         if action == "pause":
             ep = self.db.pause_episode(id)
             self.db.event("episode.updated", {"status": ep.status, "revision": ep.revision}, ep.id)
+            return ep
+        elif ep.writing_only:
+            if action not in {"run", "resume", "retry"} or ep.checkpoint != "writing_pending":
+                raise ValueError("Bản thảo nằm ở màn Biên kịch; hãy chốt kịch bản trước khi sản xuất")
+            ep.status, ep.error = Status.RUNNING, None
+            with self.db.connect() as c:
+                c.execute("UPDATE jobs SET state='queued',error=NULL,attempts=0,available_at=? "
+                          "WHERE episode_id=? AND revision=? AND state='failed'",
+                          (time.time(), ep.id, ep.revision))
+            self.db.save_episode(ep, expected_revision=expected_revision)
+            self.schedule(ep)
             return ep
         elif action in {"run", "resume", "retry"}:
             allowed = {Status.DRAFT, Status.PAUSED, Status.ATTENTION}
@@ -582,6 +595,8 @@ class Pipeline:
 
         context["environments"] = Environments(self.config, self.db).catalog()
         context["speech_mode"] = ep.speech_mode
+        if ep.screenplay_approved and ep.screenplay:
+            context["screenplay"] = ep.screenplay.model_dump()
         if ep.qa_feedback:
             context["qa_feedback"] = ep.qa_feedback.model_dump()
         if ep.qa_repair:
@@ -597,7 +612,11 @@ class Pipeline:
             context["library"]["characters"] = [
                 c for c in context["library"]["characters"] if c["id"] in ep.voice_cast
             ]
-        if job.stage == "story_cast":
+        if job.stage == "writing":
+            from .writing import Writing
+
+            ep = await Writing(self.config, self.db, self).execute(ep, self.runtime)
+        elif job.stage == "story_cast":
             from .story_cast import StoryCastBlocked
 
             ep.checkpoint = "story_cast_pending"
@@ -664,9 +683,13 @@ class Pipeline:
             from .story_cast import locked_script_schema
 
             script_contract = locked_script_schema(ep.prepared_cast) if ep.cast_mode == "story" else Script
+            if not ep.script and ep.screenplay_approved and ep.screenplay:
+                from .writing import compile_screenplay
+
+                ep.script = compile_screenplay(ep.screenplay, ep.prepared_cast, ep.speech_mode)
             if not ep.script or all(s.location_id for s in ep.script.scenes):
                 script_contract = located_script_schema(script_contract)
-            edited = ep.script is not None and not ep.timing_repair_requested
+            edited = ep.script is not None and (not ep.timing_repair_requested or ep.screenplay_approved)
             if not ep.script:
                 generated = await self.runtime.run("creative", context, script_contract, ep.id)
                 ep.script = script_contract.model_validate(generated.model_dump())

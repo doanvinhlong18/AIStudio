@@ -557,6 +557,80 @@ class SceneRenderRequest(Model):
     expected_revision: int = Field(ge=1)
 
 
+class WritingRole(Model):
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=150)
+    description: str = Field(default="", max_length=1200)
+
+
+class WritingLocation(Model):
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=150)
+    description: str = Field(default="", max_length=600)
+
+
+class WritingTurn(Model):
+    role_id: str
+    text: str = Field(max_length=600)
+
+
+class WritingScene(Model):
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,40}$")
+    location_id: str
+    beat: str = Field(default="", max_length=400)
+    visual: str = Field(default="", max_length=600)
+    narration: str = Field(default="", max_length=900)
+    dialogue: list[WritingTurn] = Field(default_factory=list, max_length=20)
+
+
+class Screenplay(Model):
+    title: str = Field(min_length=1, max_length=150)
+    logline: str = Field(default="", max_length=400)
+    synopsis: str = Field(default="", max_length=3000)
+    roles: list[WritingRole] = Field(default_factory=list, max_length=12)
+    locations: list[WritingLocation] = Field(min_length=1, max_length=30)
+    scenes: list[WritingScene] = Field(min_length=1, max_length=180)
+
+    @model_validator(mode="after")
+    def linked_scenes(self):
+        self.title = self.title.strip()
+        if not self.title:
+            raise ValueError("Tên kịch bản không được để trống")
+        for value in [*self.roles, *self.locations]:
+            value.name = value.name.strip()
+            if not value.name:
+                raise ValueError("Tên vai và địa điểm không được để trống")
+        for values in (self.roles, self.locations, self.scenes):
+            if len({v.id for v in values}) != len(values):
+                raise ValueError("Mã vai, địa điểm và cảnh phải riêng biệt trong từng danh sách")
+        if len({r.name.strip().casefold() for r in self.roles}) != len(self.roles):
+            raise ValueError("Tên vai không được trùng nhau")
+        if any(s.location_id not in {v.id for v in self.locations} for s in self.scenes):
+            raise ValueError("Mỗi cảnh cần chọn một địa điểm trong kịch bản")
+        if any(t.role_id not in {r.id for r in self.roles} for s in self.scenes for t in s.dialogue):
+            raise ValueError("Người nói phải thuộc dàn vai trong kịch bản")
+        return self
+
+
+class WritingCreate(Model):
+    request_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
+    idea: str = Field(min_length=5, max_length=4000)
+    speech_mode: Literal["narration", "dialogue"] = "narration"
+    target_seconds: int = Field(default=75, ge=60, le=1800)
+    source_episode_id: str | None = None
+
+
+class WritingSave(Model):
+    expected_revision: int = Field(ge=1)
+    screenplay: Screenplay
+
+
+class WritingRewrite(Model):
+    expected_revision: int = Field(ge=1)
+    instruction: str = Field(min_length=5, max_length=4000)
+    scene_id: str | None = None
+
+
 class EpisodeSpec(Model):
     id: str
     series_id: str = "main"
@@ -573,6 +647,11 @@ class EpisodeSpec(Model):
     voice_cast: dict[str, CharacterVoice] = Field(default_factory=dict)
     status: Status = Status.DRAFT
     checkpoint: str = "draft"
+    writing_only: bool = False
+    screenplay: Screenplay | None = None
+    screenplay_approved: bool = False
+    writing_instruction: str | None = None
+    writing_scene_id: str | None = None
     script: Script | None = None
     art: ArtPlan | None = None
     production: ProductionPlan | None = None
@@ -916,6 +995,9 @@ class VideoLibraryItem(Model):
 
 
 class Contracts(Model):
+    writing_create: WritingCreate
+    writing_save: WritingSave
+    writing_rewrite: WritingRewrite
     series: Series
     part: AssetPart
     character: CharacterDefinition

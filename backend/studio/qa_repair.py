@@ -49,6 +49,10 @@ def prepare_retry(episode):
 def apply_repair(episode, plan):
     episode.qa_repair = plan
     episode.video_approved = False
+    if plan.action == "script" and episode.screenplay_approved:
+        episode.status, episode.checkpoint = Status.ATTENTION, "qa_repair_blocked"
+        episode.error = "Kịch bản đã được chốt ở bàn Biên kịch. Cần người dùng sửa và duyệt lời mới trước khi tiếp tục."
+        return
     if plan.action in {"needs_assets", "manual"}:
         if plan.action == "needs_assets" and episode.auto_repair:
             episode.status, episode.checkpoint, episode.error = Status.RUNNING, "auto_assets_pending", None

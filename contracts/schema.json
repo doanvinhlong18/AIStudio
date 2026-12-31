@@ -1506,6 +1506,51 @@
           "title": "Checkpoint",
           "type": "string"
         },
+        "writing_only": {
+          "default": false,
+          "title": "Writing Only",
+          "type": "boolean"
+        },
+        "screenplay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Screenplay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "screenplay_approved": {
+          "default": false,
+          "title": "Screenplay Approved",
+          "type": "boolean"
+        },
+        "writing_instruction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Writing Instruction"
+        },
+        "writing_scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Writing Scene Id"
+        },
         "script": {
           "anyOf": [
             {
@@ -1761,6 +1806,11 @@
         "voice_cast",
         "status",
         "checkpoint",
+        "writing_only",
+        "screenplay",
+        "screenplay_approved",
+        "writing_instruction",
+        "writing_scene_id",
         "script",
         "art",
         "production",
@@ -2564,6 +2614,65 @@
         "approved"
       ],
       "title": "ScenePreview",
+      "type": "object"
+    },
+    "Screenplay": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "logline": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Logline",
+          "type": "string"
+        },
+        "synopsis": {
+          "default": "",
+          "maxLength": 3000,
+          "title": "Synopsis",
+          "type": "string"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/WritingRole"
+          },
+          "maxItems": 12,
+          "title": "Roles",
+          "type": "array"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/$defs/WritingLocation"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Locations",
+          "type": "array"
+        },
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/WritingScene"
+          },
+          "maxItems": 180,
+          "minItems": 1,
+          "title": "Scenes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "logline",
+        "synopsis",
+        "roles",
+        "locations",
+        "scenes"
+      ],
+      "title": "Screenplay",
       "type": "object"
     },
     "Script": {
@@ -3498,10 +3607,254 @@
       ],
       "title": "VoiceEngine",
       "type": "object"
+    },
+    "WritingCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "request_key": {
+          "pattern": "^[a-zA-Z0-9_-]{8,80}$",
+          "title": "Request Key",
+          "type": "string"
+        },
+        "idea": {
+          "maxLength": 4000,
+          "minLength": 5,
+          "title": "Idea",
+          "type": "string"
+        },
+        "speech_mode": {
+          "default": "narration",
+          "enum": [
+            "narration",
+            "dialogue"
+          ],
+          "title": "Speech Mode",
+          "type": "string"
+        },
+        "target_seconds": {
+          "default": 75,
+          "maximum": 1800,
+          "minimum": 60,
+          "title": "Target Seconds",
+          "type": "integer"
+        },
+        "source_episode_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Episode Id"
+        }
+      },
+      "required": [
+        "request_key",
+        "idea",
+        "speech_mode",
+        "target_seconds",
+        "source_episode_id"
+      ],
+      "title": "WritingCreate",
+      "type": "object"
+    },
+    "WritingLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ],
+      "title": "WritingLocation",
+      "type": "object"
+    },
+    "WritingRewrite": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 1,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "instruction": {
+          "maxLength": 4000,
+          "minLength": 5,
+          "title": "Instruction",
+          "type": "string"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene Id"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "instruction",
+        "scene_id"
+      ],
+      "title": "WritingRewrite",
+      "type": "object"
+    },
+    "WritingRole": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 1200,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ],
+      "title": "WritingRole",
+      "type": "object"
+    },
+    "WritingSave": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 1,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "screenplay": {
+          "$ref": "#/$defs/Screenplay"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "screenplay"
+      ],
+      "title": "WritingSave",
+      "type": "object"
+    },
+    "WritingScene": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "location_id": {
+          "title": "Location Id",
+          "type": "string"
+        },
+        "beat": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Beat",
+          "type": "string"
+        },
+        "visual": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Visual",
+          "type": "string"
+        },
+        "narration": {
+          "default": "",
+          "maxLength": 900,
+          "title": "Narration",
+          "type": "string"
+        },
+        "dialogue": {
+          "items": {
+            "$ref": "#/$defs/WritingTurn"
+          },
+          "maxItems": 20,
+          "title": "Dialogue",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "location_id",
+        "beat",
+        "visual",
+        "narration",
+        "dialogue"
+      ],
+      "title": "WritingScene",
+      "type": "object"
+    },
+    "WritingTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "role_id": {
+          "title": "Role Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 600,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role_id",
+        "text"
+      ],
+      "title": "WritingTurn",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
+    "writing_create": {
+      "$ref": "#/$defs/WritingCreate"
+    },
+    "writing_save": {
+      "$ref": "#/$defs/WritingSave"
+    },
+    "writing_rewrite": {
+      "$ref": "#/$defs/WritingRewrite"
+    },
     "series": {
       "$ref": "#/$defs/Series"
     },
@@ -3564,6 +3917,9 @@
     }
   },
   "required": [
+    "writing_create",
+    "writing_save",
+    "writing_rewrite",
     "series",
     "part",
     "character",

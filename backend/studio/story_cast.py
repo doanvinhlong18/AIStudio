@@ -55,6 +55,7 @@ class StoryCastPreparation:
                 "style": ep.style_snapshot,
                 "roles": [r.name for r in ep.script.cast] if ep.script else [],
                 "speech": ep.speech_mode,
+                **({"screenplay": ep.screenplay.model_dump()} if ep.screenplay_approved and ep.screenplay else {}),
             }
         )
 
@@ -104,7 +105,9 @@ class StoryCastPreparation:
                 {
                     **context,
                     "previous_script": ep.script.model_dump() if ep.script else None,
-                    "fixed_role_names": [r.name for r in ep.script.cast] if ep.script else [],
+                    "fixed_role_names": [r.name for r in ep.script.cast] if ep.script else (
+                        [r.name for r in ep.screenplay.roles] if ep.screenplay_approved and ep.screenplay else []
+                    ),
                     "approved_voices": [v.model_dump() for v in Voices(self.db).cast().values()],
                     "available_presets": voice_manifest()["presets"],
                 },
@@ -113,7 +116,9 @@ class StoryCastPreparation:
                 skill_name="story-cast",
             )
             plan = CastBlueprint.model_validate(plan.model_dump())
-            expected = {r.name for r in ep.script.cast} if ep.script else set()
+            expected = {r.name for r in ep.script.cast} if ep.script else (
+                {r.name for r in ep.screenplay.roles} if ep.screenplay_approved and ep.screenplay else set()
+            )
             if expected and {r.name for r in plan.roles} != expected:
                 raise StoryCastBlocked("Thiết kế lại phải giữ đúng tên và đủ vai trong kịch bản đã có")
             state = {"plan": plan.model_dump(mode="json"), "roles": {}, "revision": ep.revision}

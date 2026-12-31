@@ -68,6 +68,7 @@ class AutomaticAssets:
                 {
                     "idea": ep.idea,
                     "script": ep.script.model_dump(),
+                    "screenplay": ep.screenplay.model_dump() if ep.screenplay_approved and ep.screenplay else None,
                     "location_continuity": location_context(ep.script),
                     "cast_blueprint": ep.cast_blueprint.model_dump() if ep.cast_blueprint else None,
                     "qa_feedback": ep.qa_feedback.model_dump() if ep.qa_feedback else None,

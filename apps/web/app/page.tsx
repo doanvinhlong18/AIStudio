@@ -1,5 +1,6 @@
 'use client';
 import {StorySettings} from './StorySettings';
+import {ScreenwritingWorkspace} from './ScreenwritingWorkspace';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowDownToLine,ArrowRight,AudioLines,Check,ChevronRight,Clapperboard,Clock3,Film,Flower2,FolderHeart,Layers3,LayoutDashboard,LoaderCircle,MessageSquare,Pause,Play,Plus,RefreshCw,Search,Settings2,Sparkles,X} from 'lucide-react';
 import type {AssetPart,ArtworkJob,CharacterDefinition,CharacterIdentity,EpisodeSpec,Job,Series,ScriptScene,DialogueTurn,StudioRequest} from '@studio/contracts';
@@ -21,7 +22,7 @@ type Preview={id:string;duration:number;artifacts:Record<string,string>;human_ap
 type Metrics={agents:{role:string;calls:number;seconds:number;input_tokens:number;output_tokens:number;cached_tokens:number}[];stages:{stage:string;calls:number;seconds:number}[]};
 type Data={series:Series;health:Health;parts:AssetPart[];allParts:AssetPart[];characters:CharacterDefinition[];allCharacters:CharacterDefinition[];identities:CharacterIdentity[];episodes:EpisodeSpec[];jobs:Job[];previews:Preview[];metrics:Metrics;requests:StudioRequest[];artworkJobs:ArtworkJob[]};
 const labels:Record<string,string>={draft:'Bản nháp',running:'Đang sản xuất',script_review:'Duyệt kịch bản',asset_review:'Duyệt tài nguyên',scene_review:'Duyệt từng cảnh',video_review:'Duyệt video',approved:'Hoàn thành',paused:'Tạm dừng',attention:'Cần xử lý',queued:'Trong hàng đợi',completed:'Đã xong',failed:'Gặp lỗi',cancelled:'Đã bỏ qua'};
-const stages:Record<string,string>={scene_render:'Dựng lại cảnh',assemble:'Ghép các cảnh đã duyệt',performance:'Bộ ảnh miệng nói',creative:'Kịch bản & giọng kể',art:'Storyboard & tài nguyên',production:'Kế hoạch dựng',render:'Dựng video',qa:'Kiểm tra chất lượng',qa_repair:'Phân tích và sửa lỗi QA',auto_assets:'Tự bổ sung hình còn thiếu'};
+const stages:Record<string,string>={writing:'Biên tập kịch bản',scene_render:'Dựng lại cảnh',assemble:'Ghép các cảnh đã duyệt',performance:'Bộ ảnh miệng nói',creative:'Kịch bản & giọng kể',art:'Storyboard & tài nguyên',production:'Kế hoạch dựng',render:'Dựng video',qa:'Kiểm tra chất lượng',qa_repair:'Phân tích và sửa lỗi QA',auto_assets:'Tự bổ sung hình còn thiếu'};
 const fileUrl=(path:string,download=false)=>`/api/files/${path}${download?'?download=true':''}`;
 function latestVersions<T extends {id:string;version:number}>(values:T[]):T[]{
   const latest=new Map<string,T>();
@@ -45,6 +46,7 @@ export default function Studio(){
     }catch(e){setError((e as Error).message);}
   },[]);
   const refreshTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get('view')==='writing')setTab('writing');},[]);
   useEffect(()=>{
     refresh();const interval=setInterval(refresh,10000),events=new EventSource('/api/events');
     events.onmessage=event=>{
@@ -59,8 +61,8 @@ export default function Studio(){
   const pending=data?.episodes.filter(e=>e.status.endsWith('review')).length||0;
   const running=data?.episodes.filter(e=>e.status==='running').length||0;
   const done=data?.episodes.filter(e=>e.status==='approved').length||0;
-  const nav=[{id:'studio',name:'Sáng tạo cùng Mầm',icon:MessageSquare},{id:'results',name:'Kho video',icon:Film},{id:'overview',name:'Tổng quan',icon:LayoutDashboard},{id:'episodes',name:'Chỉnh sửa tập phim',icon:Clapperboard},{id:'library',name:'Thư viện chi tiết',icon:FolderHeart},{id:'production',name:'Theo dõi công việc',icon:Layers3},{id:'series',name:'Thiết lập',icon:Settings2}];
-  const goEpisode=(id:string)=>{setSelected(id);setTab(tab==='episodes'?'episodes':'studio');};
+  const nav=[{id:'studio',name:'Sáng tạo cùng Mầm',icon:MessageSquare},{id:'writing',name:'Biên kịch',icon:Clapperboard},{id:'results',name:'Kho video',icon:Film},{id:'overview',name:'Tổng quan',icon:LayoutDashboard},{id:'episodes',name:'Chỉnh sửa tập phim',icon:Clapperboard},{id:'library',name:'Thư viện chi tiết',icon:FolderHeart},{id:'production',name:'Theo dõi công việc',icon:Layers3},{id:'series',name:'Thiết lập',icon:Settings2}];
+  const goEpisode=(id:string)=>{setSelected(id);setTab(data?.episodes.find(e=>e.id===id)?.writing_only?'writing':tab==='episodes'?'episodes':'studio');};
   const action=(id:string,name:string)=>act(`${id}-${name}`,()=>api(`episodes/${id}/actions`,'POST',{action:name,expected_revision:data?.episodes.find(e=>e.id===id)?.revision}));
   function episodeButtons(e:EpisodeSpec){
     const map:Record<string,[string,string]>={draft:['run','Bắt đầu sản xuất'],paused:['resume','Tiếp tục'],attention:['retry','Thử lại'],script_review:['approve_script','Duyệt kịch bản'],asset_review:['approve_assets','Tiếp tục với tài nguyên đã duyệt'],video_review:['approve_video','Duyệt video cuối']};
@@ -73,7 +75,7 @@ export default function Studio(){
     <aside className="sidebar"><a className="brand" href="/"><span className="brand-symbol"><Flower2 size={27}/></span><span>Mầm<span className="brand-small">ANIMATION STUDIO</span></span></a>
       <div className="workspace"><span className="workspace-avatar">M</span><div><strong>Xưởng của bạn</strong><small>Không gian cá nhân</small></div><span className="local-pill">LOCAL</span></div>
       <div className="nav-label">KHÔNG GIAN SÁNG TẠO</div>
-      <nav>{nav.slice(0,2).map(item=><button key={item.id} className={tab===item.id?'nav-item active':'nav-item'} onClick={()=>setTab(item.id)}><item.icon size={19}/><span>{item.name}</span></button>)}<button className="nav-item advanced-toggle" aria-expanded={advanced} onClick={()=>setAdvanced(v=>!v)} title="Công cụ chi tiết"><Settings2 size={19}/><span>Công cụ chi tiết</span></button>{advanced&&nav.slice(2).map(item=><button key={item.id} className={tab===item.id?'nav-item active':'nav-item'} onClick={()=>setTab(item.id)}><item.icon size={18}/><span>{item.name}</span></button>)}</nav>
+      <nav>{nav.slice(0,3).map(item=><button key={item.id} className={tab===item.id?'nav-item active':'nav-item'} onClick={()=>setTab(item.id)}><item.icon size={19}/><span>{item.name}</span></button>)}<button className="nav-item advanced-toggle" aria-expanded={advanced} onClick={()=>setAdvanced(v=>!v)} title="Công cụ chi tiết"><Settings2 size={19}/><span>Công cụ chi tiết</span></button>{advanced&&nav.slice(3).map(item=><button key={item.id} className={tab===item.id?'nav-item active':'nav-item'} onClick={()=>setTab(item.id)}><item.icon size={18}/><span>{item.name}</span></button>)}</nav>
       <div className="sidebar-note"><Sparkles size={19}/><strong>Bạn kể ý tưởng. Mầm lo các bước.</strong><p>Nhân vật thân quen, thêm những câu chuyện mới.</p></div>
       <div className="sidebar-bottom"><span className={`connection-dot ${data?.health.worker_online?'online':''}`}/><div><strong>{data?.health.worker_online?'Studio sẵn sàng':'Studio đang chờ khởi động'}</strong><small>Dữ liệu lưu trên máy của bạn</small></div></div>
     </aside>
@@ -82,8 +84,9 @@ export default function Studio(){
       <div className="content">
         {error&&<div className="error" role="alert"><span>{error}</span><button onClick={()=>setError('')} aria-label="Đóng thông báo"><X size={17}/></button></div>}
         {!data?<div className="loading"><LoaderCircle className="spin"/> Đang mở xưởng sáng tạo…</div>:<>
-        {((data.series.speech_mode==='narration'&&!data.series.voice_approved)||(data.series.cast_mode!=='story'&&!data.series.artwork_approved))&&tab!=='series'&&tab!=='studio'&&<button className="setup-banner" onClick={()=>setTab('series')}><Sparkles size={18}/><span>Chuẩn bị xưởng: nghe giọng kể và duyệt bộ nhân vật đầu tiên.</span><ArrowRight size={17}/></button>}
-        {tab==='studio'&&<StudioWorkspace series={data.series} health={data.health} characters={data.characters} identities={data.identities} characterVersions={data.allCharacters} parts={data.allParts} episodes={data.episodes} jobs={data.jobs} requests={data.requests} artworkJobs={data.artworkJobs} selected={selected} onSelect={setSelected} onAdvanced={(view,id)=>{setAdvanced(true);setTab(view);if(id)setSelected(id);}} refresh={refresh}/>}
+        {((data.series.speech_mode==='narration'&&!data.series.voice_approved)||(data.series.cast_mode!=='story'&&!data.series.artwork_approved))&&tab!=='series'&&tab!=='studio'&&tab!=='writing'&&<button className="setup-banner" onClick={()=>setTab('series')}><Sparkles size={18}/><span>Chuẩn bị xưởng: nghe giọng kể và duyệt bộ nhân vật đầu tiên.</span><ArrowRight size={17}/></button>}
+        {tab==='writing'&&<ScreenwritingWorkspace episodes={data.episodes} series={data.series} selected={selected} onSelect={setSelected} onProduction={id=>{setSelected(id);setTab('studio');}} refresh={refresh}/>}
+        {tab==='studio'&&<StudioWorkspace series={data.series} health={data.health} characters={data.characters} identities={data.identities} characterVersions={data.allCharacters} parts={data.allParts} episodes={data.episodes.filter(e=>!e.writing_only)} jobs={data.jobs} requests={data.requests} artworkJobs={data.artworkJobs} selected={selected} onSelect={setSelected} onAdvanced={(view,id)=>{setAdvanced(true);setTab(view);if(id)setSelected(id);}} refresh={refresh}/>}
         {tab==='overview'&&<>
           <div className="page-heading"><div className="eyebrow">MỖI Ý TƯỞNG LÀ MỘT KHỞI ĐẦU</div><h1>Hôm nay, mình kể chuyện gì?</h1><p>Từ một ý tưởng nhỏ đến một thế giới chuyển động.</p></div>
           <section className="hero"><div className="hero-copy"><span className="hero-label"><span/> XƯỞNG HOẠT HÌNH CỦA BẠN</span><h2>Câu chuyện mới.<br/>Những người bạn quen.</h2><p>Nhân vật minh họa, nét vẽ ấm áp, câu chuyện của bạn.<br/>Để Codex cùng bạn làm phần còn lại.</p><button className="button dark" onClick={()=>{setTab('episodes');setSelected(null);}}><Plus size={17}/> Tạo tập phim mới <ArrowRight size={17}/></button><div className="hero-foot"><span>✧ 2D chibi</span><span>◷ 60–90 giây</span><span>▯ 9:16</span></div></div><div className="hero-art"><div className="art-orbit one"/><div className="art-orbit two"/><span className="art-star star-one">✳</span><span className="art-star star-two">✧</span>{data.characters.slice(0,2).map((c,i)=><img key={`${c.id}-${c.version}`} className={`hero-character ${i===0?'first':'second'}`} style={data.characters.length===1?{left:0,right:0,margin:'auto',width:'90%',height:'100%',bottom:0}:undefined} src={`/api/characters/${c.id}/${c.version}/preview?expression=happy`} alt={`Nhân vật ${c.name}`}/>)}<span className="floating-label"><Check size={13}/> Cùng một nhân vật, muôn câu chuyện</span></div></section>

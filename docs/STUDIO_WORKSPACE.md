@@ -55,3 +55,7 @@ Storyboard và kế hoạch dựng nhận schema riêng theo đúng các cảnh 
 - Các hành động tập phim nhận `expected_revision` để từ chối nút duyệt cũ.
 
 `tests/test_studio_assistant.py` kiểm tra idempotency, lease, phục hồi sau lỗi giữa lúc thực thi và lưu phản hồi, receipt sửa cảnh, snapshot duyệt, ranh giới thao tác AI và kết quả hình chờ người dùng. Fixture hình chỉ là PNG tổng hợp cho test, không phải bằng chứng chất lượng ảnh. Chạy bằng `npm test`; TypeScript/build kiểm tra các component mới.
+
+## Viết kịch bản trước khi sản xuất
+
+Mở **Biên kịch** trên thanh chính để viết và biên tập truyện ở không gian riêng. Mở bản thảo chưa gọi AI hay tạo media; chủ động nhờ AI sửa toàn truyện hoặc một cảnh, rồi **Chốt & chuyển sản xuất** khi hài lòng. Xem [quy trình đầy đủ](SCREENWRITING.md).
