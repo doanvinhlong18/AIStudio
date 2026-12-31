@@ -10,3 +10,5 @@ Each environment task names its scene_ids, region and period from the story's re
 Each new prop belongs to one project_key for consistent cultural/source verification. Its key will be used as an exact layout object ID and prop registry ID. Reuse the same prop across scenes (fruit, shoes, fish, betel); for transformation sequences plan the essential distinct object images. Do not create or rename the fixed character designs or voices in this workflow. Generation and human approval happen after this plan; do not claim images or sources exist.
 
 Set duration_range only when the user's idea explicitly requested a narrower duration (for example 75–85s); otherwise use null. Do not change the plot to avoid missing assets. Output data only, with no commands, approvals, external credentials or music.
+
+Use script.location_id and location_continuity to group scenes. One setting gets one shared background task covering all relevant scene_ids, not one generation per sentence, reply or shot. Reuse the same approved snapshot for recurring appearances. Different place/time/lighting IDs remain separate; never move a continuing conversation just to vary the background.

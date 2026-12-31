@@ -162,6 +162,10 @@ export type Hashtags = string[];
  */
 export type Scenes = [ScriptScene, ...ScriptScene[]];
 export type Id7 = string;
+/**
+ * Stable setting ID for one place/time/lighting. Reuse across dialogue cuts and returns; change only for an explicit new setting. Null is for legacy scripts.
+ */
+export type LocationId = string | null;
 export type Narration = string;
 /**
  * @maxItems 20
@@ -1913,6 +1917,7 @@ export interface Script {
 }
 export interface ScriptScene {
   id: Id7;
+  location_id: LocationId;
   narration: Narration;
   dialogue: Dialogue;
   visual: Visual;

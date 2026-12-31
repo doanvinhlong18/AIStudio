@@ -2623,6 +2623,20 @@
           "title": "Id",
           "type": "string"
         },
+        "location_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable setting ID for one place/time/lighting. Reuse across dialogue cuts and returns; change only for an explicit new setting. Null is for legacy scripts.",
+          "title": "Location Id"
+        },
         "narration": {
           "default": "",
           "maxLength": 900,
@@ -2646,6 +2660,7 @@
       },
       "required": [
         "id",
+        "location_id",
         "narration",
         "dialogue",
         "visual"

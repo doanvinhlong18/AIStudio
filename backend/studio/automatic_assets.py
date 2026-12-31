@@ -16,6 +16,7 @@ from .environment_models import (
 )
 from .environments import Environments, PHASES
 from .models import AssetPart, QARepairPlan, Status, StudioAssetReview
+from .continuity import location_asset_schema, location_context
 
 
 class AssetsBlocked(ValueError):
@@ -30,10 +31,14 @@ class AutomaticAssets:
         self.researcher = researcher
 
     def key(self, ep):
+        script = ep.script.model_dump()
+        for scene in script["scenes"]:
+            if scene.get("location_id") is None:
+                scene.pop("location_id", None)  # Keep pre-location recovery keys stable.
         return "automatic-assets:" + digest(
             {
                 "episode": ep.id,
-                "script": ep.script.model_dump(),
+                "script": script,
                 "qa": ep.qa_feedback.model_dump() if ep.qa_feedback else None,
                 "style": ep.style_snapshot or self.db.get("series", "main")["style"],
                 **(
@@ -57,11 +62,13 @@ class AutomaticAssets:
         key = self.key(ep)
         state = self.db.capability(key)
         if not state:
+            schema = location_asset_schema(ep.script, AutomaticAssetPlan)
             plan = await self.runtime.run(
                 "art",
                 {
                     "idea": ep.idea,
                     "script": ep.script.model_dump(),
+                    "location_continuity": location_context(ep.script),
                     "cast_blueprint": ep.cast_blueprint.model_dump() if ep.cast_blueprint else None,
                     "qa_feedback": ep.qa_feedback.model_dump() if ep.qa_feedback else None,
                     "library": catalog(self.db),
@@ -74,11 +81,11 @@ class AutomaticAssets:
                     "video_format": ep.video_format,
                     "visual_style": ep.visual_style,
                 },
-                AutomaticAssetPlan,
+                schema,
                 ep.id,
                 skill_name="automatic-assets",
             )
-            plan = AutomaticAssetPlan.model_validate(plan.model_dump())
+            plan = schema.model_validate(plan.model_dump())
             ids = {s.id for s in ep.script.scenes}
             if any(not set(v.scene_ids).issubset(ids) for v in [*plan.environments, *plan.props]):
                 raise AssetsBlocked("Kế hoạch hình có mã cảnh không thuộc tập này")

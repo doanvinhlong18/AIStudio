@@ -33,6 +33,7 @@ from studio.speech_motion import speech_windows
 from studio.story_cast import StoryCastPreparation
 from studio.visual_styles import FLAT_2D
 from studio.r2 import sha256_file
+from studio.continuity import bind_locations, location_issues
 
 
 def preview_timing(audio, fps=30):
@@ -216,10 +217,6 @@ async def main(interaction=False):
                 "village",
                 "Sân một làng quê cổ tích Việt Nam, nhà mái ngói thấp, hàng tre và lối đất sạch, nắng dịu.",
             ),
-            (
-                "palace",
-                "Sân cung điện cổ tích Việt Nam cách điệu, mái ngói đỏ, cột gỗ, bậc đá và cây xanh, tường màu đất nhạt. Không khẳng định triều đại cụ thể.",
-            ),
         ]:
             request = ArtworkRequest(
                 request_key="pilot-" + key + "-v1",
@@ -249,6 +246,7 @@ async def main(interaction=False):
         script = [
             ScriptScene(
                 id="p1",
+                location_id="village-courtyard-day",
                 visual="Thạch Sanh gặp công chúa ở sân làng",
                 dialogue=[
                     {
@@ -259,7 +257,8 @@ async def main(interaction=False):
             ),
             ScriptScene(
                 id="p2",
-                visual="Công chúa cảm ơn Thạch Sanh ở sân cung điện",
+                location_id="village-courtyard-day",
+                visual="Công chúa đáp lời Thạch Sanh ngay tại sân làng, cùng cuộc trò chuyện",
                 dialogue=[
                     {
                         "speaker_id": roles["Công chúa"].id,
@@ -269,7 +268,8 @@ async def main(interaction=False):
             ),
             ScriptScene(
                 id="p3",
-                visual="Nhà vua và công chúa gặp Thạch Sanh",
+                location_id="village-courtyard-day",
+                visual="Nhà vua tham gia cuộc trò chuyện với công chúa và Thạch Sanh tại cùng sân làng",
                 dialogue=[
                     {
                         "speaker_id": roles["Nhà vua"].id,
@@ -300,13 +300,13 @@ async def main(interaction=False):
                 ),
                 ArtScene(
                     id="p2",
-                    background=backgrounds[1],
+                    background=backgrounds[0],
                     actors=[actor("Thạch Sanh", 0.3), actor("Công chúa", 0.7)],
                     camera="push",
                 ),
                 ArtScene(
                     id="p3",
-                    background=backgrounds[1],
+                    background=backgrounds[0],
                     actors=[actor("Thạch Sanh", 0.2), actor("Nhà vua", 0.5), actor("Công chúa", 0.8)],
                     camera="pull",
                 ),
@@ -340,6 +340,7 @@ async def main(interaction=False):
             cast=ep.prepared_cast,
         )
         ep.status = Status.RUNNING
+        bind_locations(ep.script, ep.art)
         db.save_episode(ep)
         await PerformancePreparation(cfg, db, runtime, art).build(ep)
         parts = [AssetPart.model_validate(p) for p in db.list("parts", all_versions=True)]
@@ -370,12 +371,13 @@ async def main(interaction=False):
             story_cast=ep.prepared_cast,
         )
         artifacts = await media.render(
-            timeline, "interaction-preview" if interaction else "draft-preview", 2 if interaction else 1
+            timeline, "interaction-preview" if interaction else "draft-preview", 3 if interaction else 2
         )
         output = cfg.data_dir / artifacts["video"]
         report = await probe(output)
         seconds = sum(s.duration_frames for s in scenes) / 30
         issues = validate_media(report, seconds, width=1920, height=1080, duration_range=(10, 40))
+        issues += location_issues(ep.script, timeline)
         metadata = {
             "human_approved": False,
             "draft_preview": True,

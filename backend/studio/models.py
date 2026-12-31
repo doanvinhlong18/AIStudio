@@ -286,6 +286,11 @@ class StoryRole(Model):
 
 class ScriptScene(Model):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,40}$")
+    location_id: str | None = Field(
+        default=None,
+        pattern=r"^[a-zA-Z0-9_-]{1,80}$",
+        description="Stable setting ID for one place/time/lighting. Reuse across dialogue cuts and returns; change only for an explicit new setting. Null is for legacy scripts.",
+    )
     narration: str = Field(default="", max_length=900)
     dialogue: list[DialogueTurn] = Field(default_factory=list, max_length=20)
     visual: str = Field(min_length=1, max_length=600)
@@ -648,6 +653,7 @@ class Action(Model):
 
 
 class SceneEdit(Model):
+    location_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     narrates: bool | None = None
     narration: str | None = Field(default=None, max_length=900)
     dialogue: list[DialogueTurn] | None = Field(default=None, max_length=20)

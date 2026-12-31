@@ -39,7 +39,7 @@ def script():
         description="Bản thử",
         hashtags=["chibi"],
         scenes=[
-            ScriptScene(id=f"s{i}", narration=f"Lời kể cho cảnh {i}.", visual="An đứng trong công viên")
+            ScriptScene(id=f"s{i}", location_id="park-day", narration=f"Lời kể cho cảnh {i}.", visual="An đứng trong công viên")
             for i in range(8)
         ],
     )

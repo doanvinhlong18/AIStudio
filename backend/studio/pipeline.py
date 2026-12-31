@@ -27,6 +27,7 @@ from .visual_styles import direction, dimensions
 from .speech_motion import speech_windows
 from .scene_review import SceneReview
 from .staging import requested_view, matches_view
+from .continuity import bind_locations, located_script_schema, location_context, location_issues
 
 
 class Pipeline:
@@ -312,7 +313,7 @@ class Pipeline:
         updated = ScriptScene.model_validate(
             {
                 **scene.model_dump(),
-                **{k: v for k, v in fields.items() if k in {"narration", "dialogue", "visual"}},
+                **{k: v for k, v in fields.items() if k in {"narration", "dialogue", "visual", "location_id"}},
             }
         )
         ep.script.scenes = [updated if s.id == scene_id else s for s in ep.script.scenes]
@@ -324,7 +325,7 @@ class Pipeline:
         ep.timing_repair_requested = False
         ep.video_approved = False
         ep.qa, ep.timeline, ep.artifacts, ep.error = None, None, {}, None
-        if any(k in fields for k in ("narration", "dialogue", "visual")):
+        if any(k in fields for k in ("narration", "dialogue", "visual", "location_id")):
             ep.script_approved = ep.assets_approved = False
             ep.dirty_scenes = list(dict.fromkeys(ep.dirty_scenes + [scene_id]))
             ep.checkpoint, ep.status = "draft", Status.DRAFT
@@ -393,6 +394,10 @@ class Pipeline:
             if ep.production and "camera" in fields:
                 next(s for s in ep.production.scenes if s.id == scene_id).camera = fields["camera"]
             ArtScene.model_validate(art_scene.model_dump())
+            if any(k in fields for k in ("background", "environment", "layers")):
+                changed = bind_locations(ep.script, ep.art, preferred_id=scene_id)
+                for changed_id in changed:
+                    ep.scene_previews.pop(changed_id, None)
             self.resolve_assets(ep, approved=False)
             ep.checkpoint = "production_ready" if ep.production else "art_ready"
             if "view" in fields or (
@@ -420,6 +425,8 @@ class Pipeline:
         ids = [s.id for s in ep.script.scenes]
         if [s.id for s in ep.art.scenes] != ids:
             raise ValueError("Storyboard phải giữ đúng ID và thứ tự cảnh của kịch bản")
+        if issues := location_issues(ep.script, ep.art):
+            raise ValueError("; ".join(issues))
         self.validate_story_cast(ep)
         story_cast = {r.character.id: r.character for r in ep.script.cast}
         parts, chars = {}, {}
@@ -657,9 +664,12 @@ class Pipeline:
             from .story_cast import locked_script_schema
 
             script_contract = locked_script_schema(ep.prepared_cast) if ep.cast_mode == "story" else Script
+            if not ep.script or all(s.location_id for s in ep.script.scenes):
+                script_contract = located_script_schema(script_contract)
             edited = ep.script is not None and not ep.timing_repair_requested
             if not ep.script:
-                ep.script = await self.runtime.run("creative", context, script_contract, ep.id)
+                generated = await self.runtime.run("creative", context, script_contract, ep.id)
+                ep.script = script_contract.model_validate(generated.model_dump())
             for attempt in range(3):
                 self.validate_speech(ep)
                 ep.audio = (
@@ -695,6 +705,10 @@ class Pipeline:
                 )
                 if adjusted.cast != previous_cast:
                     raise ValueError("Điều chỉnh thời lượng không được đổi dàn vai của truyện")
+                if {s.id: s.location_id for s in adjusted.scenes} != {
+                    s.id: s.location_id for s in ep.script.scenes
+                }:
+                    raise ValueError("Điều chỉnh thời lượng phải giữ đúng bối cảnh của từng cảnh")
                 if ep.script and [s.id for s in adjusted.scenes] != [s.id for s in ep.script.scenes]:
                     raise ValueError("Điều chỉnh thời lượng phải giữ đúng ID và thứ tự cảnh")
                 if ep.script and ep.timing_repair_requested:
@@ -720,7 +734,11 @@ class Pipeline:
                 source_script["scenes"] = [s for s in source_script["scenes"] if s["id"] in ep.dirty_scenes]
             expected_ids = [s["id"] for s in source_script["scenes"]]
             schema = plan_schema(ArtPlan, expected_ids)
-            art_context = {**context, "script": source_script, "expected_scene_ids": expected_ids}
+            locked_ids = [s.id for s in ep.art.scenes if s.id not in expected_ids] if partial else []
+            art_context = {
+                **context, "script": source_script, "expected_scene_ids": expected_ids,
+                "location_continuity": location_context(ep.script, ep.art, locked_ids),
+            }
             generated = await self.runtime.run("art", art_context, schema, ep.id)
             generated = schema.model_validate(generated.model_dump())
             if [s.id for s in generated.scenes] != [s["id"] for s in source_script["scenes"]]:
@@ -738,6 +756,9 @@ class Pipeline:
                 ep.art.new_characters += generated.new_characters
             else:
                 ep.art = generated
+            changed = bind_locations(ep.script, ep.art, mutable_ids=expected_ids)
+            if changed:
+                self.db.event("storyboard.locations_reused", {"scene_ids": changed}, ep.id)
             if ep.cast_mode == "story" or any(a.view != "auto" for s in ep.art.scenes for a in s.actors):
                 from .performance import PerformancePreparation
 
@@ -895,6 +916,7 @@ class Pipeline:
                 height=ep.timeline.height,
                 duration_range=ep.duration_range,
             )
+            issues += location_issues(ep.script, ep.timeline)
             if (
                 not ep.duration_range[0]
                 <= sum(s.duration_frames / 30 for s in ep.timeline.scenes)

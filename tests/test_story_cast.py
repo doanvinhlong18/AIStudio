@@ -41,6 +41,7 @@ def story(dialogue=False):
         scenes=[
             ScriptScene(
                 id=f"s{i}",
+                location_id="park-day",
                 visual="Tấm và Cám đứng trong công viên có sẵn.",
                 narration="Tấm chăm chỉ, còn Cám đứng bên cạnh." if not dialogue else "",
                 dialogue=[

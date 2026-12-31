@@ -105,6 +105,7 @@ class DialogueRuntime:
             scenes=[
                 ScriptScene(
                     id=f"s{i}",
+                    location_id="conversation-day",
                     visual="Hai người trò chuyện",
                     dialogue=[
                         DialogueTurn(speaker_id="an", text=f"Câu hỏi số {i}."),
