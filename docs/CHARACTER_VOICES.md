@@ -60,3 +60,7 @@ Kết quả trong `.runtime/dialogue-fixture/`: video dọc ngắn, SRT, thumbna
 | `PATCH /api/episodes/{id}/scenes/{scene}` | Sửa `dialogue: [{speaker_id, text}]`; backend từ chối người nói chưa có giọng đã duyệt trong bản chụp tập |
 
 Preset không có trong danh mục, cập nhật bằng version cũ, giả mạo trường duyệt hoặc dùng mẫu của version khác đều bị từ chối. Đổi ảnh/tư thế nhân vật cùng ID không đổi hồ sơ giọng.
+
+## Người dẫn truyện riêng
+
+Chế độ `mixed` kết hợp một giọng dẫn ngoài hình với giọng cố định của từng nhân vật. Hồ sơ người dẫn nằm trong collection riêng và cần nghe duyệt, không lấy một nhân vật làm người kể. Tập giữ snapshot `narrator_voice` độc lập với `voice_cast`. Xem [cách dùng](NARRATED_DIALOGUE.md).

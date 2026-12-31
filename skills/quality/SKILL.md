@@ -14,3 +14,5 @@ Any technical issue in the input is a blocking issue. List concrete defects in i
 When visual_input_available is false, do not claim to have inspected rendered images. State this limitation in notes.
 When a rendered image is attached, inspect layout, clipping and visibility. Human final approval is always required.
 Do not reject a video solely for limited animation or a front-facing SVG style; those are the intended format.
+
+For mixed mode, check the full ordered speech list (null narrator vs actor IDs). The third-person narrator is offscreen with a separate fixed voice; no actor should mouth the narration. Flag unexplained arrivals/disappearances, missing motivation, jumps in cause/effect or time/place, and a new speaker appearing with no prior introduction/visible entrance. Ask for a focused script/entrance repair, not unrelated redraws. Do not mark a sequence of disconnected lines as narratively complete solely because audio/media pass. A narration cue must precede or accompany an arrival before that character's first speech. Preserve human-approved manuscript wording and report requested content changes for human review.

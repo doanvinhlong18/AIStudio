@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {isSpeaking,mouthOpen,mouthAmount,performanceMotion,storyLayout,actorX,actorFacing,activeSpeaker,facingBlend,mirrorFor} from '../packages/renderer/src/storyMotion.ts';
+import {isSpeaking,mouthOpen,mouthAmount,performanceMotion,storyLayout,actorX,actorFacing,activeSpeaker,facingBlend,mirrorFor,speechActor} from '../packages/renderer/src/storyMotion.ts';
 
 test('only the actual speaker or designated narrator moves their mouth',()=>{
   const actor={character:{id:'an'},motion:'nod',narrates:false};
@@ -78,4 +78,17 @@ test('landscape staging fits its canvas and preserves portrait layout',()=>{
   assert.ok(layout.propTop+layout.propSize<1080);
   assert.equal(storyLayout(1080,1920).foot,1440);
   assert.notEqual(performanceMotion('nod',0,30,true),performanceMotion('nod',9,30,true));
+});
+
+
+test('offscreen narration never moves an actor mouth or selects an unseen character speaker',()=>{
+  const actor={character:{id:'an'},motion:'idle',narrates:true};
+  const windows=[{start:0,end:3,speaker_id:null},{start:3,end:5,speaker_id:'an'},{start:5,end:7,speaker_id:null}];
+  assert.equal(isSpeaking(speechActor(actor,true),windows,30,30),false);
+  assert.equal(mouthAmount(speechActor(actor,true),windows,30,30),0);
+  assert.equal(isSpeaking(speechActor(actor,true),windows,105,30),true);
+  assert.equal(activeSpeaker(windows,30,30),null);
+  assert.equal(activeSpeaker(windows,105,30),'an');
+  assert.equal(activeSpeaker(windows,180,30),null);
+  assert.equal(isSpeaking(speechActor(actor,false),windows,30,30),true); // Existing on-camera narrators retain behavior.
 });

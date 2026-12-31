@@ -28,6 +28,7 @@ from .speech_motion import speech_windows
 from .scene_review import SceneReview
 from .staging import requested_view, matches_view
 from .continuity import bind_locations, located_script_schema, location_context, location_issues
+from .speech import dialogue_turns, audio_beats
 
 
 class Pipeline:
@@ -65,7 +66,8 @@ class Pipeline:
                 max(60, round(series.target_seconds * 0.9, 2)),
                 min(1800, round(series.target_seconds * 1.1, 2)),
             ),
-            voice_cast=Voices(self.db).cast() if series.speech_mode == "dialogue" else {},
+            voice_cast=Voices(self.db).cast() if series.speech_mode in {"dialogue", "mixed"} else {},
+            narrator_voice=Voices(self.db, narrator=True).cast().get("narrator") if series.speech_mode == "mixed" else None,
         )
         with self.db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
@@ -163,7 +165,11 @@ class Pipeline:
                 ep.speech_mode == "narration" and not series.voice_approved
             ):
                 raise ValueError("Hãy nghe duyệt giọng và duyệt bộ nhân vật mẫu trong phần Series trước")
-            if ep.speech_mode == "dialogue" and (ep.cast_mode == "library" or ep.cast_approved):
+            if ep.speech_mode == "mixed" and not ep.narrator_voice:
+                ep.narrator_voice = Voices(self.db, narrator=True).cast().get("narrator")
+            if ep.speech_mode == "mixed" and (not ep.narrator_voice or not ep.narrator_voice.approved):
+                raise ValueError("Chọn, nghe và khóa giọng người dẫn truyện riêng trong Thiết lập trước")
+            if ep.speech_mode in {"dialogue", "mixed"} and (ep.cast_mode == "library" or ep.cast_approved):
                 if not ep.voice_cast and not ep.script:
                     ep.voice_cast = Voices(self.db).cast()
                 if not ep.voice_cast or any(not v.approved for v in ep.voice_cast.values()):
@@ -218,7 +224,7 @@ class Pipeline:
         elif action == "refresh_voices":
             if ep.status == Status.RUNNING:
                 raise Conflict("Tạm dừng tập phim trước khi cập nhật giọng")
-            if ep.speech_mode != "dialogue":
+            if ep.speech_mode not in {"dialogue", "mixed"}:
                 raise ValueError("Tập này đang dùng lời kể Piper")
             cast = Voices(self.db).cast()
             if not cast:
@@ -234,7 +240,7 @@ class Pipeline:
                 ep.dirty_scenes = list(
                     dict.fromkeys(
                         ep.dirty_scenes
-                        + [s.id for s in ep.script.scenes if any(t.speaker_id in changed for t in s.dialogue)]
+                        + [s.id for s in ep.script.scenes if any(t.speaker_id in changed for t in dialogue_turns(s))]
                     )
                 )
             ep.revision += 1
@@ -326,7 +332,7 @@ class Pipeline:
         updated = ScriptScene.model_validate(
             {
                 **scene.model_dump(),
-                **{k: v for k, v in fields.items() if k in {"narration", "dialogue", "visual", "location_id"}},
+                **{k: v for k, v in fields.items() if k in {"narration", "dialogue", "speech", "visual", "location_id"}},
             }
         )
         ep.script.scenes = [updated if s.id == scene_id else s for s in ep.script.scenes]
@@ -338,7 +344,7 @@ class Pipeline:
         ep.timing_repair_requested = False
         ep.video_approved = False
         ep.qa, ep.timeline, ep.artifacts, ep.error = None, None, {}, None
-        if any(k in fields for k in ("narration", "dialogue", "visual", "location_id")):
+        if any(k in fields for k in ("narration", "dialogue", "speech", "visual", "location_id")):
             ep.script_approved = ep.assets_approved = False
             ep.dirty_scenes = list(dict.fromkeys(ep.dirty_scenes + [scene_id]))
             ep.checkpoint, ep.status = "draft", Status.DRAFT
@@ -458,9 +464,11 @@ class Pipeline:
 
         for scene in ep.art.scenes:
             ArtScene.model_validate(scene.model_dump())
-            speakers = {t.speaker_id for t in next(s for s in ep.script.scenes if s.id == scene.id).dialogue}
+            speakers = {t.speaker_id for t in dialogue_turns(next(s for s in ep.script.scenes if s.id == scene.id))}
             if not speakers.issubset({a.character.id for a in scene.actors}):
                 raise ValueError("Storyboard phải có đúng nhân vật đang nói trong cảnh")
+            if ep.speech_mode == "mixed" and any(a.narrates for a in scene.actors):
+                raise ValueError("Người dẫn truyện nói ngoài hình; không gán lời kể cho nhân vật trong cảnh")
             part(scene.background, "background")
             if ep.video_format == "landscape" and scene.layers:
                 raise ValueError(
@@ -549,21 +557,25 @@ class Pipeline:
                 raise ValueError("Kịch bản phải dùng đúng dàn nhân vật theo truyện đã được duyệt")
         for role in ep.script.cast:
             self.db.require_active("characters", role.character.id, role.character.version)
-            if ep.speech_mode == "dialogue" and role.character.id not in ep.voice_cast:
+            if ep.speech_mode in {"dialogue", "mixed"} and role.character.id not in ep.voice_cast:
                 raise ValueError(f"Vai {role.name} cần mẫu nhân vật có giọng đã duyệt trong tập")
 
     def validate_speech(self, ep):
         self.validate_story_cast(ep)
         cast_ids = {r.character.id for r in ep.script.cast}
         for scene in ep.script.scenes:
-            if bool(scene.dialogue) != (ep.speech_mode == "dialogue"):
+            if ep.speech_mode == "mixed" and (not scene.speech or scene.narration or scene.dialogue):
+                raise ValueError("Chế độ kể xen thoại cần chuỗi speech theo đúng thứ tự người dẫn và nhân vật")
+            if ep.speech_mode != "mixed" and (scene.speech or bool(scene.dialogue) != (ep.speech_mode == "dialogue")):
                 raise ValueError("Kịch bản phải dùng đúng chế độ giọng đã chọn cho tập")
-            for turn in scene.dialogue:
+            for turn in dialogue_turns(scene):
                 if cast_ids and turn.speaker_id not in cast_ids:
                     raise ValueError("Người nói phải giữ đúng nhân vật đã phân vai")
                 profile = ep.voice_cast.get(turn.speaker_id)
                 if not profile or not profile.approved or profile.id != turn.speaker_id:
                     raise ValueError(f"Nhân vật {turn.speaker_id} chưa có giọng đã duyệt trong tập này")
+        if ep.speech_mode == "mixed" and (not ep.narrator_voice or not ep.narrator_voice.approved or ep.narrator_voice.id != "narrator"):
+            raise ValueError("Tập cần phiên bản giọng người dẫn truyện đã nghe duyệt")
 
     async def execute(self, job, owner=None):
         ep = self.db.episode(job.episode_id)
@@ -608,7 +620,7 @@ class Pipeline:
         context["voice_cast"] = {
             id: {"version": v.version, "preset": v.preset} for id, v in ep.voice_cast.items()
         }
-        if ep.speech_mode == "dialogue":
+        if ep.speech_mode in {"dialogue", "mixed"}:
             context["library"]["characters"] = [
                 c for c in context["library"]["characters"] if c["id"] in ep.voice_cast
             ]
@@ -696,7 +708,8 @@ class Pipeline:
             for attempt in range(3):
                 self.validate_speech(ep)
                 ep.audio = (
-                    await self.media.dialogue(ep.script.scenes, ep.voice_cast)
+                    await self.media.mixed(ep.script.scenes, ep.voice_cast, ep.narrator_voice)
+                    if ep.speech_mode == "mixed" else await self.media.dialogue(ep.script.scenes, ep.voice_cast)
                     if ep.speech_mode == "dialogue"
                     else {s.id: await self.media.narrate(s.narration) for s in ep.script.scenes}
                 )
@@ -761,6 +774,7 @@ class Pipeline:
             art_context = {
                 **context, "script": source_script, "expected_scene_ids": expected_ids,
                 "location_continuity": location_context(ep.script, ep.art, locked_ids),
+                "speech_timing": {id: audio_beats(ep.audio[id]) for id in expected_ids if id in ep.audio},
             }
             generated = await self.runtime.run("art", art_context, schema, ep.id)
             generated = schema.model_validate(generated.model_dump())
@@ -782,6 +796,10 @@ class Pipeline:
             changed = bind_locations(ep.script, ep.art, mutable_ids=expected_ids)
             if changed:
                 self.db.event("storyboard.locations_reused", {"scene_ids": changed}, ep.id)
+            if ep.speech_mode == "mixed":
+                for scene in ep.art.scenes:
+                    for actor in scene.actors:
+                        actor.narrates = False
             if ep.cast_mode == "story" or any(a.view != "auto" for s in ep.art.scenes for a in s.actors):
                 from .performance import PerformancePreparation
 
@@ -871,6 +889,7 @@ class Pipeline:
                 parts=parts,
                 characters=characters,
                 voice_cast=ep.voice_cast,
+                narrator_voice=ep.narrator_voice,
                 story_cast=ep.script.cast,
             )
             refresh = ep.qa_repair.scene_ids if ep.qa_repair and ep.qa_repair.action == "render" else []
@@ -983,11 +1002,12 @@ class Pipeline:
                 "voice_source": self.config.piper_model_revision,
                 "voice_attribution": "VAIS-1000 Vietnamese corpus, CC BY 4.0; Piper voice rhasspy/piper-voices",
             }
-            if ep.speech_mode == "dialogue":
+            if ep.speech_mode in {"dialogue", "mixed"}:
                 metadata.update(
                     voice_source="VieNeu-TTS v3 Turbo",
                     voice_attribution="VieNeu-TTS Apache-2.0; MOSS codec, upstream licenses apply",
                     voice_cast={id: v.model_dump() for id, v in ep.voice_cast.items()},
+                    narrator_voice=ep.narrator_voice.model_dump() if ep.narrator_voice else None,
                 )
             atomic_json(output.parent / "metadata.json", metadata)
             ep.artifacts["metadata"] = (

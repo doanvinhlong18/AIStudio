@@ -7,7 +7,7 @@ export function VisualStyleSelect({value,onChange,disabled=false}:{value:string;
 
 export function StorySettings({value,onChange,onSave,busy}:{value:Series;onChange:(series:Series)=>void;onSave:()=>void;busy:boolean}){
   return <section className="panel settings-panel"><h2>Hình ảnh & cách dựng</h2>
-    <button className="button" type="button" onClick={()=>onChange({...value,cast_mode:'story',visual_style:'flat_2d',video_format:'landscape',animation_mode:'limited_2d',target_seconds:300,show_captions:true,review_scenes:true})}>Chọn mẫu Kể chuyện 2D</button>
+    <button className="button" type="button" onClick={()=>onChange({...value,cast_mode:'story',speech_mode:'mixed',visual_style:'flat_2d',video_format:'landscape',animation_mode:'limited_2d',target_seconds:300,show_captions:true,review_scenes:true})}>Chọn mẫu Kể chuyện 2D</button>
     <label className="field"><span>Dàn nhân vật cho tập mới</span><select value={value.cast_mode??'library'} onChange={e=>onChange({...value,cast_mode:e.target.value as Series['cast_mode']})}><option value="story">Thiết kế theo truyện · tuổi, trang phục và thời kỳ phù hợp</option><option value="library">Dùng nguyên dàn nhân vật trong thư viện</option></select></label>
     <p className="hint">Mẫu 5 phút, khung ngang, nét viền đen và diễn xuất nhẹ. Bạn có thể chỉnh thời lượng bên dưới.</p>
     <VisualStyleSelect value={value.visual_style??'series'} onChange={v=>onChange({...value,visual_style:v as Series['visual_style']})}/>

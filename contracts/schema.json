@@ -1485,7 +1485,8 @@
           "default": "narration",
           "enum": [
             "narration",
-            "dialogue"
+            "dialogue",
+            "mixed"
           ],
           "title": "Speech Mode",
           "type": "string"
@@ -1496,6 +1497,17 @@
           },
           "title": "Voice Cast",
           "type": "object"
+        },
+        "narrator_voice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CharacterVoice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "status": {
           "$ref": "#/$defs/Status",
@@ -1804,6 +1816,7 @@
         "cast_preview",
         "speech_mode",
         "voice_cast",
+        "narrator_voice",
         "status",
         "checkpoint",
         "writing_only",
@@ -2246,6 +2259,22 @@
           "default": null,
           "title": "Dialogue"
         },
+        "speech": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SpeechTurn"
+              },
+              "maxItems": 40,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speech"
+        },
         "visual": {
           "anyOf": [
             {
@@ -2265,6 +2294,7 @@
         "scene_id",
         "narration",
         "dialogue",
+        "speech",
         "visual"
       ],
       "title": "QAScriptFix",
@@ -2760,6 +2790,14 @@
           "title": "Dialogue",
           "type": "array"
         },
+        "speech": {
+          "items": {
+            "$ref": "#/$defs/SpeechTurn"
+          },
+          "maxItems": 40,
+          "title": "Speech",
+          "type": "array"
+        },
         "visual": {
           "maxLength": 600,
           "minLength": 1,
@@ -2772,6 +2810,7 @@
         "location_id",
         "narration",
         "dialogue",
+        "speech",
         "visual"
       ],
       "title": "ScriptScene",
@@ -2869,7 +2908,8 @@
           "default": "narration",
           "enum": [
             "narration",
-            "dialogue"
+            "dialogue",
+            "mixed"
           ],
           "title": "Speech Mode",
           "type": "string"
@@ -2904,6 +2944,37 @@
         "artwork_approved"
       ],
       "title": "Series",
+      "type": "object"
+    },
+    "SpeechTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "speaker_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null means the offscreen third-person narrator, otherwise the exact character ID.",
+          "title": "Speaker Id"
+        },
+        "text": {
+          "maxLength": 900,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "speaker_id",
+        "text"
+      ],
+      "title": "SpeechTurn",
       "type": "object"
     },
     "SpeechWindow": {
@@ -3370,6 +3441,17 @@
           "title": "Voice Cast",
           "type": "object"
         },
+        "narrator_voice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CharacterVoice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "story_cast": {
           "items": {
             "$ref": "#/$defs/StoryRole"
@@ -3390,6 +3472,7 @@
         "characters",
         "parts",
         "voice_cast",
+        "narrator_voice",
         "story_cast"
       ],
       "title": "Timeline",
@@ -3623,10 +3706,11 @@
           "type": "string"
         },
         "speech_mode": {
-          "default": "narration",
+          "default": "mixed",
           "enum": [
             "narration",
-            "dialogue"
+            "dialogue",
+            "mixed"
           ],
           "title": "Speech Mode",
           "type": "string"
@@ -3764,11 +3848,29 @@
         },
         "screenplay": {
           "$ref": "#/$defs/Screenplay"
+        },
+        "speech_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "narration",
+                "dialogue",
+                "mixed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speech Mode"
         }
       },
       "required": [
         "expected_revision",
-        "screenplay"
+        "screenplay",
+        "speech_mode"
       ],
       "title": "WritingSave",
       "type": "object"
@@ -3810,6 +3912,14 @@
           "maxItems": 20,
           "title": "Dialogue",
           "type": "array"
+        },
+        "speech": {
+          "items": {
+            "$ref": "#/$defs/WritingSpeech"
+          },
+          "maxItems": 40,
+          "title": "Speech",
+          "type": "array"
         }
       },
       "required": [
@@ -3818,9 +3928,40 @@
         "beat",
         "visual",
         "narration",
-        "dialogue"
+        "dialogue",
+        "speech"
       ],
       "title": "WritingScene",
+      "type": "object"
+    },
+    "WritingSpeech": {
+      "additionalProperties": false,
+      "properties": {
+        "role_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null means the offscreen narrator; otherwise a story role ID.",
+          "title": "Role Id"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 900,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role_id",
+        "text"
+      ],
+      "title": "WritingSpeech",
       "type": "object"
     },
     "WritingTurn": {

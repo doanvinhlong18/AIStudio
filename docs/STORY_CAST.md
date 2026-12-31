@@ -28,7 +28,7 @@ Trong **Chỉnh sửa tập phim → từng cảnh**, chọn diễn viên rồi 
 
 ## Nhịp thoại và khung miệng
 
-Thời lượng cảnh mẫu lấy từ WAV thật và chỉ thêm hai frame chuyển nhịp ở 30 fps. Không ép câu thoại ngắn thành cảnh 8 giây; không tăng tốc hay cắt bớt lời nói. Mẫu ba câu hiện khoảng 15 giây thay vì 24 giây.
+Thời lượng cảnh mẫu lấy từ WAV thật và chỉ thêm hai frame chuyển nhịp ở 30 fps. Không ép câu thoại ngắn thành cảnh 8 giây; không tăng tốc hay cắt bớt lời nói. Bản chỉ có ba lượt thoại trước đây khoảng 15 giây thay vì 24 giây. Bản người dẫn xen thoại dài hơn theo chính các lời dẫn bổ sung, không thêm khoảng chờ rỗng.
 
 Khi tạo bộ miệng nói, Quality xác định vùng miệng trên ảnh nghỉ và ảnh mở miệng bằng skill `mouth-patch`. Backend ghép riêng vùng này lên ảnh nghỉ, giữ nguyên mọi pixel thân/tóc/trang phục và alpha bên ngoài vùng ghép. Tài nguyên ghép có ID mới, chưa duyệt, có nguồn ảnh và vùng ghép để kiểm tra lại; không sửa hình đã duyệt. Nếu chưa đọc được ảnh hoặc không xác định được vùng miệng thì dừng bước này thay vì tự đoán.
 

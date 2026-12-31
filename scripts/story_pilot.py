@@ -19,10 +19,12 @@ from studio.models import (
     ArtworkRequest,
     AssetPart,
     CharacterDefinition,
+    CharacterVoice,
     EpisodeSpec,
     PartRef,
     ScenePlan,
     ScriptScene,
+    SpeechTurn,
     Status,
     Timeline,
 )
@@ -34,6 +36,7 @@ from studio.story_cast import StoryCastPreparation
 from studio.visual_styles import FLAT_2D
 from studio.r2 import sha256_file
 from studio.continuity import bind_locations, location_issues
+from studio.voices import Voices, engine_spec
 
 
 def preview_timing(audio, fps=30):
@@ -58,6 +61,8 @@ def publish_draft_cast(cfg, prod_cfg, source_db, target_db, ep, output, interact
                 previous_revision = existing.revision
                 existing.revision += 1
                 existing.cast_preview = relative
+                existing.speech_mode = ep.speech_mode
+                existing.narrator_voice = ep.narrator_voice
                 target_db.save_episode(existing, expected_revision=previous_revision)
                 target_db.event("story_cast.preview_ready", {"episode": token}, token)
         return token
@@ -278,7 +283,39 @@ async def main(interaction=False):
                 ],
             ),
         ]
-        audio = await media.dialogue(script, ep.voice_cast)
+        narrator = None
+        if interaction:
+            narrator = next(iter(Voices(prod, narrator=True).list()), None) or CharacterVoice(
+                id="narrator",
+                version=1,
+                preset="Thiện Minh",
+                engine=engine_spec(),
+                approved=False,
+            )
+            leads = {
+                "p1": "Sáng hôm ấy, Thạch Sanh mang giỏ quả vừa hái được đến chia cho bà con. Thấy chàng đứng dưới bóng đa, công chúa dừng lại hỏi chuyện.",
+                "p3": "Đúng lúc ấy, nhà vua vừa đi thăm làng trở về. Nghe công chúa kể lại tấm lòng của chàng trai, ông dừng bước, đến bên hai người.",
+            }
+            for index, scene in enumerate(script):
+                scene.speech = (
+                    [SpeechTurn(speaker_id=None, text=leads[scene.id])] if scene.id in leads else []
+                ) + [SpeechTurn(speaker_id=t.speaker_id, text=t.text) for t in scene.dialogue]
+                if scene.id == "p3":
+                    scene.speech.append(
+                        SpeechTurn(
+                            speaker_id=None,
+                            text="Công chúa nhìn giỏ quả rồi mỉm cười. Từ một món quà giản dị, ba người đã tìm thấy niềm vui trong việc sẻ chia.",
+                        )
+                    )
+                    scene.visual = "Vua xuất hiện từ lối vào sân làng sau lời dẫn giới thiệu, dừng cạnh hai người rồi mới nói; cuối cảnh giữ ba nhân vật phản ứng nhẹ bên giỏ quả, không đổi bối cảnh."
+                scene.dialogue = []
+                scene = ScriptScene.model_validate(scene.model_dump())
+                script[index] = scene
+            audio = await media.mixed(script, ep.voice_cast, narrator)
+        else:
+            audio = await media.dialogue(script, ep.voice_cast)
+        ep.speech_mode, ep.narrator_voice = ("mixed" if interaction else "dialogue"), narrator
+        ep.audio = audio
 
         def actor(name, x):
             ref = roles[name]
@@ -325,6 +362,8 @@ async def main(interaction=False):
             first.x = 0.24
             first.positions = [ActorPosition(at=0, x=0.24), ActorPosition(at=0.3, x=0.36)]
             king = ep.art.scenes[2].actors[1]
+            king.visible_from = 0.10
+            king.fade_in = 0.12
             ep.art.scenes[2].actors[0].look_at = roles["Nhà vua"].id
             ep.art.scenes[2].actors[2].look_at = roles["Nhà vua"].id
             king.gaze = [
@@ -369,14 +408,15 @@ async def main(interaction=False):
             parts=parts,
             characters=characters,
             story_cast=ep.prepared_cast,
+            narrator_voice=narrator,
         )
         artifacts = await media.render(
-            timeline, "interaction-preview" if interaction else "draft-preview", 3 if interaction else 2
+            timeline, "interaction-preview" if interaction else "draft-preview", 4 if interaction else 2
         )
         output = cfg.data_dir / artifacts["video"]
         report = await probe(output)
         seconds = sum(s.duration_frames for s in scenes) / 30
-        issues = validate_media(report, seconds, width=1920, height=1080, duration_range=(10, 40))
+        issues = validate_media(report, seconds, width=1920, height=1080, duration_range=(10, 90))
         issues += location_issues(ep.script, timeline)
         metadata = {
             "human_approved": False,
@@ -386,10 +426,30 @@ async def main(interaction=False):
             "issues": issues,
             "artifacts": artifacts,
             "cast": [r.model_dump() for r in ep.prepared_cast],
+            "speech_mode": ep.speech_mode,
+            "narrator_voice": narrator.model_dump() if narrator else None,
             "limits": "Original model-generated draft. Mouth switching follows measured speech activity, not phoneme alignment. No music. No production approval.",
         }
         atomic_json(output.parent / "metadata.json", metadata)
         if not issues:
+            if narrator:
+                voices = Voices(prod, narrator=True)
+                current = next(iter(voices.list()), None)
+                if current is None:
+                    from studio.models import VoiceAssignment
+
+                    current = voices.assign(
+                        "narrator", VoiceAssignment(preset=narrator.preset, expected_version=0)
+                    )
+                if current.model_dump(exclude={"approved"}) == narrator.model_dump(exclude={"approved"}):
+                    sample = next(a for segments in audio.values() for a in segments if a.speaker_id is None)
+                    target = source.data_dir / sample.path
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    if not target.exists():
+                        partial = target.with_suffix(".narrator-partial.wav")
+                        shutil.copyfile(cfg.data_dir / sample.path, partial)
+                        partial.replace(target)
+                    voices.record_sample(current, sample)
             publish_draft_cast(cfg, source, db, prod, ep, output, interaction)
         print(
             json.dumps(

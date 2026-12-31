@@ -8,6 +8,8 @@ export function isSpeaking(actor:Actor,windows:Window[],frame:number,fps:number)
   return windows.some(w=>seconds>=w.start&&seconds<w.end&&(w.speaker_id===actor.character.id||w.speaker_id===null&&actor.narrates));
 }
 
+export function speechActor(actor:Actor,offscreenNarrator:boolean){return offscreenNarrator?{...actor,narrates:false}:actor;}
+
 export function mouthOpen(speaking:boolean,frame:number,fps:number){
   // Compatibility helper: speech activity controls the mouth, never a fixed strobe.
   return speaking;
@@ -45,6 +47,8 @@ export function actorX(actor:Actor,frame:number,duration:number){
 
 export function activeSpeaker(windows:Window[],frame:number,fps:number){
   const seconds=frame/fps;
+  const current=windows.find(w=>w.start<=seconds&&seconds<w.end);
+  if(current?.speaker_id===null)return null;
   // Hold a speaker across the quiet gaps between words so listeners do not dart about.
   const spoken=windows.filter(w=>w.speaker_id!==null&&w.start<=seconds).sort((a,b)=>b.start-a.start);
   return spoken[0]?.speaker_id??windows.find(w=>w.speaker_id!==null)?.speaker_id??null;

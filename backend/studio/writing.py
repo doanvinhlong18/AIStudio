@@ -33,12 +33,22 @@ def validate_ready(draft, mode, scene_ids=None):
             continue
         if not scene.visual.strip():
             raise ValueError(f"Cảnh {scene.id} còn thiếu mô tả hình ảnh")
-        if mode == "narration":
+        if mode == "mixed":
+            if (
+                scene.narration
+                or scene.dialogue
+                or not scene.speech
+                or any(not t.text.strip() for t in scene.speech)
+            ):
+                raise ValueError(f"Cảnh {scene.id} cần chuỗi lời dẫn và thoại theo thứ tự")
+        elif scene.speech:
+            raise ValueError(f"Cảnh {scene.id}: chuỗi lời xen kẽ chỉ dùng cho chế độ kết hợp")
+        elif mode == "narration":
             if not scene.narration.strip() or scene.dialogue:
                 raise ValueError(f"Cảnh {scene.id} cần lời kể và không có lượt đối thoại")
         elif scene.narration.strip() or not scene.dialogue or any(not t.text.strip() for t in scene.dialogue):
             raise ValueError(f"Cảnh {scene.id} cần đối thoại và không có lời kể")
-        if len({t.role_id for t in scene.dialogue}) > 2:
+        if len({t.role_id for t in (scene.speech or scene.dialogue) if t.role_id is not None}) > 2:
             raise ValueError(f"Cảnh {scene.id} chỉ hỗ trợ tối đa hai người nói")
 
 
@@ -60,6 +70,9 @@ def compile_screenplay(draft, cast, mode):
                 visual=s.visual,
                 narration=s.narration,
                 dialogue=[dict(speaker_id=roles[t.role_id].id, text=t.text) for t in s.dialogue],
+                speech=[
+                    dict(speaker_id=roles[t.role_id].id if t.role_id else None, text=t.text) for t in s.speech
+                ],
             )
             for s in draft.scenes
         ],
@@ -78,7 +91,9 @@ def from_episode(ep):
     ]
     known = {r.id for r in roles}
     for s in ep.script.scenes:
-        for t in s.dialogue:
+        for t in s.speech or s.dialogue:
+            if t.speaker_id is None:
+                continue
             if t.speaker_id not in known:
                 roles.append(WritingRole(id=t.speaker_id, name=t.speaker_id))
                 known.add(t.speaker_id)
@@ -116,6 +131,7 @@ def from_episode(ep):
                 visual=s.visual,
                 narration=s.narration,
                 dialogue=[dict(role_id=t.speaker_id, text=t.text) for t in s.dialogue],
+                speech=[dict(role_id=t.speaker_id, text=t.text) for t in s.speech],
             )
         )
     return Screenplay(
@@ -198,9 +214,13 @@ class Writing:
 
     def save(self, id, value):
         ep = self.editable(id, value.expected_revision)
-        if ep.screenplay == value.screenplay:
+        if ep.screenplay == value.screenplay and (
+            not value.speech_mode or value.speech_mode == ep.speech_mode
+        ):
             return ep
         ep.screenplay, ep.screenplay_approved = value.screenplay, False
+        if value.speech_mode:
+            ep.speech_mode = value.speech_mode
         ep.revision += 1
         ep.status, ep.checkpoint, ep.error = Status.DRAFT, "writing_ready", None
         ep.writing_instruction = ep.writing_scene_id = None
@@ -243,6 +263,10 @@ class Writing:
         ep.script = None
         ep.cast_mode, ep.cast_approved = "story", False
         ep.prepared_cast, ep.voice_cast = [], {}
+        if ep.speech_mode == "mixed":
+            from .voices import Voices
+
+            ep.narrator_voice = Voices(self.db, narrator=True).cast().get("narrator")
         ep.status, ep.checkpoint, ep.error = Status.DRAFT, "draft", None
         self.db.save_episode(ep, expected_revision=revision)
         self.db.event("writing.approved", {"revision": ep.revision}, id)

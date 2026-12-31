@@ -43,7 +43,7 @@ class Series(Model):
     cast_mode: Literal["library", "story"] = "library"
     rules: str = "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng."
     voice: Literal["vi_VN-vais1000-medium"] = "vi_VN-vais1000-medium"
-    speech_mode: Literal["narration", "dialogue"] = "narration"
+    speech_mode: Literal["narration", "dialogue", "mixed"] = "narration"
     voice_approved: bool = False
     artwork_approved: bool = False
 
@@ -284,6 +284,11 @@ class StoryRole(Model):
         return RenameCharacter.readable_name(value)
 
 
+class SpeechTurn(Model):
+    speaker_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,80}$", description="Null means the offscreen third-person narrator, otherwise the exact character ID.")
+    text: str = Field(min_length=1, max_length=900)
+
+
 class ScriptScene(Model):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,40}$")
     location_id: str | None = Field(
@@ -293,15 +298,17 @@ class ScriptScene(Model):
     )
     narration: str = Field(default="", max_length=900)
     dialogue: list[DialogueTurn] = Field(default_factory=list, max_length=20)
+    speech: list[SpeechTurn] = Field(default_factory=list, max_length=40)
     visual: str = Field(min_length=1, max_length=600)
 
     @model_validator(mode="after")
     def speech_source(self):
-        if bool(self.narration.strip()) == bool(self.dialogue):
-            raise ValueError("Mỗi cảnh cần lời kể hoặc hội thoại")
-        if len({turn.speaker_id for turn in self.dialogue}) > 2:
+        if sum((bool(self.narration.strip()), bool(self.dialogue), bool(self.speech))) != 1:
+            raise ValueError("Mỗi cảnh cần một nguồn lời: lời kể, hội thoại hoặc chuỗi lời xen kẽ")
+        turns = self.speech or self.dialogue
+        if len({turn.speaker_id for turn in turns if turn.speaker_id is not None}) > 2:
             raise ValueError("Mỗi cảnh hỗ trợ tối đa hai người nói")
-        if any(not turn.text.strip() for turn in self.dialogue):
+        if any(not turn.text.strip() for turn in turns):
             raise ValueError("Lời thoại không được để trống")
         return self
 
@@ -322,7 +329,8 @@ class Script(Model):
         if len({r.character.id for r in self.cast}) != len(self.cast):
             raise ValueError("Mỗi mẫu nhân vật chỉ đóng một vai trong cùng tập")
         if self.cast and any(
-            t.speaker_id not in {r.character.id for r in self.cast} for s in self.scenes for t in s.dialogue
+            t.speaker_id is not None and t.speaker_id not in {r.character.id for r in self.cast}
+            for s in self.scenes for t in (s.speech or s.dialogue)
         ):
             raise ValueError("Người nói phải thuộc dàn vai của truyện")
         return self
@@ -494,6 +502,7 @@ class Timeline(Model):
     characters: list[CharacterDefinition]
     parts: list[AssetPart]
     voice_cast: dict[str, CharacterVoice] = Field(default_factory=dict)
+    narrator_voice: CharacterVoice | None = None
     story_cast: list[StoryRole] = Field(default_factory=list, max_length=12)
 
 
@@ -507,6 +516,7 @@ class QAScriptFix(Model):
     scene_id: str
     narration: str | None = Field(default=None, max_length=900)
     dialogue: list[DialogueTurn] | None = Field(default=None, max_length=20)
+    speech: list[SpeechTurn] | None = Field(default=None, max_length=40)
     visual: str | None = Field(default=None, min_length=1, max_length=600)
 
     @model_validator(mode="after")
@@ -574,6 +584,11 @@ class WritingTurn(Model):
     text: str = Field(max_length=600)
 
 
+class WritingSpeech(Model):
+    role_id: str | None = Field(default=None, description="Null means the offscreen narrator; otherwise a story role ID.")
+    text: str = Field(default="", max_length=900)
+
+
 class WritingScene(Model):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,40}$")
     location_id: str
@@ -581,6 +596,7 @@ class WritingScene(Model):
     visual: str = Field(default="", max_length=600)
     narration: str = Field(default="", max_length=900)
     dialogue: list[WritingTurn] = Field(default_factory=list, max_length=20)
+    speech: list[WritingSpeech] = Field(default_factory=list, max_length=40)
 
 
 class Screenplay(Model):
@@ -607,7 +623,7 @@ class Screenplay(Model):
             raise ValueError("Tên vai không được trùng nhau")
         if any(s.location_id not in {v.id for v in self.locations} for s in self.scenes):
             raise ValueError("Mỗi cảnh cần chọn một địa điểm trong kịch bản")
-        if any(t.role_id not in {r.id for r in self.roles} for s in self.scenes for t in s.dialogue):
+        if any(t.role_id is not None and t.role_id not in {r.id for r in self.roles} for s in self.scenes for t in (s.speech or s.dialogue)):
             raise ValueError("Người nói phải thuộc dàn vai trong kịch bản")
         return self
 
@@ -615,7 +631,7 @@ class Screenplay(Model):
 class WritingCreate(Model):
     request_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
     idea: str = Field(min_length=5, max_length=4000)
-    speech_mode: Literal["narration", "dialogue"] = "narration"
+    speech_mode: Literal["narration", "dialogue", "mixed"] = "mixed"
     target_seconds: int = Field(default=75, ge=60, le=1800)
     source_episode_id: str | None = None
 
@@ -623,6 +639,7 @@ class WritingCreate(Model):
 class WritingSave(Model):
     expected_revision: int = Field(ge=1)
     screenplay: Screenplay
+    speech_mode: Literal["narration", "dialogue", "mixed"] | None = None
 
 
 class WritingRewrite(Model):
@@ -643,8 +660,9 @@ class EpisodeSpec(Model):
     story_assets_prepared: bool = False
     story_voice_samples: dict[str, AudioSegment] = Field(default_factory=dict)
     cast_preview: str | None = Field(default=None, pattern=r"^artifacts/[a-zA-Z0-9_/-]+\.mp4$")
-    speech_mode: Literal["narration", "dialogue"] = "narration"
+    speech_mode: Literal["narration", "dialogue", "mixed"] = "narration"
     voice_cast: dict[str, CharacterVoice] = Field(default_factory=dict)
+    narrator_voice: CharacterVoice | None = None
     status: Status = Status.DRAFT
     checkpoint: str = "draft"
     writing_only: bool = False
@@ -736,6 +754,7 @@ class SceneEdit(Model):
     narrates: bool | None = None
     narration: str | None = Field(default=None, max_length=900)
     dialogue: list[DialogueTurn] | None = Field(default=None, max_length=20)
+    speech: list[SpeechTurn] | None = Field(default=None, max_length=40)
     visual: str | None = Field(default=None, min_length=1, max_length=600)
     expression: Expression | None = None
     motion: Motion | None = None

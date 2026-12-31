@@ -141,7 +141,7 @@ class StoryCastPreparation:
             if not char:
                 char = await self.draw(ep, plan, role, item, key, state)
             cast.append(StoryRole(name=role.name, character=PartRef(id=char.id, version=char.version)))
-            if ep.speech_mode == "dialogue":
+            if ep.speech_mode in {"dialogue", "mixed"}:
                 await self.prepare_voice(ep, role, char, item, key, state)
             self.check(ep)
             ep.cast_blueprint, ep.prepared_cast = plan, list(cast)
@@ -333,7 +333,7 @@ class StoryCastPreparation:
             characters.append(char)
             parts.append(part)
             profile = ep.voice_cast.get(char.id)
-            if ep.speech_mode == "dialogue" and (not profile or not profile.approved):
+            if ep.speech_mode in {"dialogue", "mixed"} and (not profile or not profile.approved):
                 sample = ep.story_voice_samples.get(char.id)
                 proof = (
                     self.db.capability(f"character_voice_sample:{char.id}:{profile.version}")
@@ -381,7 +381,9 @@ class StoryCastPreparation:
         new_cast = {r.name: r.character.id for r in ep.prepared_cast}
         if ep.script:
             for scene in ep.script.scenes:
-                for turn in scene.dialogue:
+                for turn in (scene.speech or scene.dialogue):
+                    if turn.speaker_id is None:
+                        continue
                     turn.speaker_id = new_cast[old_cast[turn.speaker_id]]
             ep.script.cast = ep.prepared_cast
         ep.voice_cast = {

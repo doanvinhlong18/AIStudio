@@ -8,6 +8,7 @@ from .db import Conflict
 from .models import ArtworkRequest, AssetPart, PartRef, SpriteBinding, Status, PoseVisualQA
 from .assets import validate_image
 from .staging import requested_view, matches_view
+from .speech import dialogue_turns, has_narration
 
 
 class PoseRejected(ValueError):
@@ -203,9 +204,9 @@ class PerformancePreparation:
         plans = []
         for scene in ep.art.scenes:
             script = next(s for s in ep.script.scenes if s.id == scene.id)
-            speakers = {t.speaker_id for t in script.dialogue}
+            speakers = {t.speaker_id for t in dialogue_turns(script)}
             for actor in scene.actors:
-                if actor.character.id not in speakers and not (script.narration and actor.narrates):
+                if actor.character.id not in speakers and not (ep.speech_mode != "mixed" and has_narration(script) and actor.narrates):
                     continue
                 if not actor.sprite:
                     raise ValueError("Chế độ diễn xuất cần ảnh PNG chuẩn cho nhân vật nói")

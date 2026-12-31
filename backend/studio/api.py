@@ -74,6 +74,7 @@ def create_app(config=None):
     artwork = Artwork(cfg, db, pipeline.runtime)
     environments = Environments(cfg, db, pipeline.runtime, artwork)
     voices = Voices(db)
+    narrator_voices = Voices(db, narrator=True)
     studio = Studio(cfg, db, pipeline, artwork)
     writing = Writing(cfg, db, pipeline)
     videos = VideoLibrary(cfg, db)
@@ -498,6 +499,30 @@ def create_app(config=None):
     @app.get("/api/character-voices")
     def character_voices():
         return voices.list()
+
+    @app.get("/api/narrator-voice")
+    def narrator_voice():
+        profile = next(iter(narrator_voices.list()), None)
+        proof = db.capability(f"narrator_voice_sample:narrator:{profile.version}") if profile else None
+        return {"profile": profile, "sample": proof.get("audio") if proof else None}
+
+    @app.put("/api/narrator-voice")
+    def assign_narrator_voice(value: VoiceAssignment):
+        return narrator_voices.assign("narrator", value)
+
+    @app.post("/api/narrator-voice/{version}/sample")
+    async def narrator_sample(version: int):
+        profile = narrator_voices.get("narrator", version)
+        scene = ScriptScene(id="narrator-sample", visual="Mẫu người dẫn ngoài hình", dialogue=[DialogueTurn(
+            speaker_id="narrator", text="Sáng hôm ấy, khi nắng vừa lên trên mái ngói, Thạch Sanh mang giỏ quả đến sân làng. Chàng chưa biết cuộc gặp gỡ này sẽ mở đầu cho một câu chuyện mới.",
+        )])
+        sample = (await media.dialogue([scene], {"narrator": profile}))[scene.id][0].model_copy(update={"speaker_id": None})
+        narrator_voices.record_sample(profile, sample)
+        return sample
+
+    @app.post("/api/narrator-voice/{version}/approve")
+    def approve_narrator_voice(version: int):
+        return narrator_voices.approve("narrator", version)
 
     @app.put("/api/characters/{id}/voice")
     def assign_voice(id: str, value: VoiceAssignment):

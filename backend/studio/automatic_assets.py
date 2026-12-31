@@ -33,6 +33,8 @@ class AutomaticAssets:
     def key(self, ep):
         script = ep.script.model_dump()
         for scene in script["scenes"]:
+            if not scene.get("speech"):
+                scene.pop("speech", None)  # Preserve recovery keys of legacy speech formats.
             if scene.get("location_id") is None:
                 scene.pop("location_id", None)  # Keep pre-location recovery keys stable.
         return "automatic-assets:" + digest(

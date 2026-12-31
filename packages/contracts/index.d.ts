@@ -7,7 +7,7 @@
 
 export type RequestKey = string;
 export type Idea = string;
-export type SpeechMode = "narration" | "dialogue";
+export type SpeechMode = "narration" | "dialogue" | "mixed";
 export type TargetSeconds = number;
 export type SourceEpisodeId = string | null;
 export type ExpectedRevision = number;
@@ -311,6 +311,16 @@ export type Dialogue =
     ];
 export type RoleId = string;
 export type Text = string;
+/**
+ * Null means the offscreen narrator; otherwise a story role ID.
+ */
+export type RoleId1 = string | null;
+export type Text1 = string;
+/**
+ * @maxItems 40
+ */
+export type Speech = WritingSpeech[];
+export type SpeechMode1 = "narration" | "dialogue" | "mixed" | null;
 export type ExpectedRevision1 = number;
 export type Instruction = string;
 export type SceneId = string | null;
@@ -327,7 +337,7 @@ export type ReviewScenes = boolean;
 export type CastMode = "library" | "story";
 export type Rules = string;
 export type Voice = "vi_VN-vais1000-medium";
-export type SpeechMode1 = "narration" | "dialogue";
+export type SpeechMode2 = "narration" | "dialogue" | "mixed";
 export type VoiceApproved = boolean;
 export type ArtworkApproved = boolean;
 export type Id4 = string;
@@ -444,13 +454,13 @@ export type Name8 = string;
 export type PreparedCast = StoryRole[];
 export type CastApproved = boolean;
 export type StoryAssetsPrepared = boolean;
-export type Text1 = string;
+export type Text2 = string;
 export type Path1 = string;
 export type Duration = number;
 export type CacheKey = string;
 export type SpeakerId = string | null;
 export type CastPreview = string | null;
-export type SpeechMode2 = "narration" | "dialogue";
+export type SpeechMode3 = "narration" | "dialogue" | "mixed";
 export type Status =
   | "draft"
   | "running"
@@ -692,7 +702,16 @@ export type Dialogue1 =
       DialogueTurn
     ];
 export type SpeakerId1 = string;
-export type Text2 = string;
+export type Text3 = string;
+/**
+ * Null means the offscreen third-person narrator, otherwise the exact character ID.
+ */
+export type SpeakerId2 = string | null;
+export type Text4 = string;
+/**
+ * @maxItems 40
+ */
+export type Speech1 = SpeechTurn[];
 export type Visual1 = string;
 /**
  * @maxItems 12
@@ -1330,14 +1349,14 @@ export type PropTracks1 =
 export type Layers1 = EnvironmentLayer[];
 export type DurationFrames = number;
 export type Audio1 = AudioSegment[];
-export type Text3 = string;
+export type Text5 = string;
 export type Start = number;
 export type End = number;
-export type SpeakerId2 = string | null;
+export type SpeakerId3 = string | null;
 export type Cues = Cue[];
 export type Start1 = number;
 export type End1 = number;
-export type SpeakerId3 = string | null;
+export type SpeakerId4 = string | null;
 export type SpeechWindows = SpeechWindow[];
 export type Transition1 = "cut" | "fade";
 export type Scenes4 = ScenePlan[];
@@ -1770,6 +1789,7 @@ export type Dialogue2 =
         ]
     )
   | null;
+export type Speech2 = SpeechTurn[] | null;
 export type Visual2 = string | null;
 /**
  * @maxItems 180
@@ -1959,12 +1979,12 @@ export type Error2 = string | null;
 export type CreatedAt2 = number;
 export type UpdatedAt1 = number;
 export type RequestKey3 = string;
-export type Text4 = string;
+export type Text6 = string;
 export type EpisodeId1 = string | null;
 export type CharacterId = string | null;
 export type ExpectedRevision3 = number | null;
 export type Id18 = string;
-export type Text5 = string;
+export type Text7 = string;
 export type ContextEpisodeId = string | null;
 export type State2 = "queued" | "running" | "completed" | "attention";
 export type Message = string;
@@ -2047,6 +2067,7 @@ export interface WritingCreate {
 export interface WritingSave {
   expected_revision: ExpectedRevision;
   screenplay: Screenplay;
+  speech_mode: SpeechMode1;
 }
 export interface Screenplay {
   title: Title;
@@ -2073,10 +2094,15 @@ export interface WritingScene {
   visual: Visual;
   narration: Narration;
   dialogue: Dialogue;
+  speech: Speech;
 }
 export interface WritingTurn {
   role_id: RoleId;
   text: Text;
+}
+export interface WritingSpeech {
+  role_id: RoleId1;
+  text: Text1;
 }
 export interface WritingRewrite {
   expected_revision: ExpectedRevision1;
@@ -2097,7 +2123,7 @@ export interface Series {
   cast_mode: CastMode;
   rules: Rules;
   voice: Voice;
-  speech_mode: SpeechMode1;
+  speech_mode: SpeechMode2;
   voice_approved: VoiceApproved;
   artwork_approved: ArtworkApproved;
 }
@@ -2204,8 +2230,9 @@ export interface EpisodeSpec {
   story_assets_prepared: StoryAssetsPrepared;
   story_voice_samples: StoryVoiceSamples;
   cast_preview: CastPreview;
-  speech_mode: SpeechMode2;
+  speech_mode: SpeechMode3;
   voice_cast: VoiceCast;
+  narrator_voice: CharacterVoice | null;
   status: Status;
   checkpoint: Checkpoint;
   writing_only: WritingOnly;
@@ -2265,7 +2292,7 @@ export interface StoryVoiceSamples {
   [k: string]: AudioSegment;
 }
 export interface AudioSegment {
-  text: Text1;
+  text: Text2;
   path: Path1;
   duration: Duration;
   cache_key: CacheKey;
@@ -2287,11 +2314,16 @@ export interface ScriptScene {
   location_id: LocationId1;
   narration: Narration1;
   dialogue: Dialogue1;
+  speech: Speech1;
   visual: Visual1;
 }
 export interface DialogueTurn {
   speaker_id: SpeakerId1;
-  text: Text2;
+  text: Text3;
+}
+export interface SpeechTurn {
+  speaker_id: SpeakerId2;
+  text: Text4;
 }
 export interface ArtPlan {
   scenes: Scenes2;
@@ -2384,6 +2416,7 @@ export interface Timeline {
   characters: Characters;
   parts: Parts;
   voice_cast: VoiceCast1;
+  narrator_voice: CharacterVoice | null;
   story_cast: StoryCast;
 }
 export interface ScenePlan {
@@ -2402,15 +2435,15 @@ export interface ScenePlan {
   transition: Transition1;
 }
 export interface Cue {
-  text: Text3;
+  text: Text5;
   start: Start;
   end: End;
-  speaker_id: SpeakerId2;
+  speaker_id: SpeakerId3;
 }
 export interface SpeechWindow {
   start: Start1;
   end: End1;
-  speaker_id: SpeakerId3;
+  speaker_id: SpeakerId4;
 }
 export interface VoiceCast1 {
   [k: string]: CharacterVoice;
@@ -2442,6 +2475,7 @@ export interface QAScriptFix {
   scene_id: SceneId2;
   narration: Narration2;
   dialogue: Dialogue2;
+  speech: Speech2;
   visual: Visual2;
 }
 export interface Artifacts {
@@ -2518,14 +2552,14 @@ export interface ArtworkJob {
 }
 export interface StudioMessage {
   request_key: RequestKey3;
-  text: Text4;
+  text: Text6;
   episode_id: EpisodeId1;
   character_id: CharacterId;
   expected_revision: ExpectedRevision3;
 }
 export interface StudioRequest {
   id: Id18;
-  text: Text5;
+  text: Text7;
   context_episode_id: ContextEpisodeId;
   state: State2;
   message: Message;

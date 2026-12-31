@@ -157,6 +157,7 @@ def test_existing_asset_preparation_keeps_its_recovery_key(config, db):
     old_script = source.model_dump()
     for scene in old_script["scenes"]:
         scene.pop("location_id")
+        scene.pop("speech")
     expected = "automatic-assets:" + digest(
         {
             "episode": ep.id,

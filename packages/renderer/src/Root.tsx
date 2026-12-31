@@ -5,7 +5,7 @@ import {Character, extract} from './Character';
 import {SpriteArt} from './SpriteArt';
 import {EnvironmentLayers} from './EnvironmentLayers';
 import {visibility,cameraZoom} from './timing';
-import {isSpeaking,mouthAmount,performanceMotion,storyLayout,actorX,activeSpeaker,facingBlend,mirrorFor} from './storyMotion';
+import {isSpeaking,mouthAmount,performanceMotion,storyLayout,actorX,activeSpeaker,facingBlend,mirrorFor,speechActor} from './storyMotion';
 
 export type Props = {timeline:Timeline;assetBase:string;sceneIndex?:number};
 function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;assetBase:string}) {
@@ -40,8 +40,9 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
         const c=timeline.characters.find(c=>c.id===actor.character.id && c.version===actor.character.version);
         if (!c) throw new Error(`Missing character ${actor.character.id}`);
         const size=layout.actorSize*actor.scale*c.scale;
-        const speaking=limited&&isSpeaking(actor,scene.speech_windows||[],frame,fps);
-        const opening=limited?mouthAmount(actor,scene.speech_windows||[],frame,fps):0;
+        const speakingActor=speechActor(actor,!!timeline.narrator_voice);
+        const speaking=limited&&isSpeaking(speakingActor,scene.speech_windows||[],frame,fps);
+        const opening=limited?mouthAmount(speakingActor,scene.speech_windows||[],frame,fps):0;
         const actorOpacity=visibility(actor,frame,scene.duration_frames);
         const stageX=actorX(actor,frame,scene.duration_frames)*width;
         const direction=facingBlend(actor,scene.actors,focusWindows,frame,fps,scene.duration_frames);
@@ -102,7 +103,7 @@ export function Film({timeline,assetBase,sceneIndex}:Props) {
     return <Sequence key={scene.id} from={from} durationInFrames={scene.duration_frames}><Scene scene={scene} timeline={timeline} assetBase={assetBase}/></Sequence>;
   })}</AbsoluteFill>;
 }
-const defaults:Props={timeline:{animation_mode:'still',show_captions:true,series_name:'Chuyện nhỏ mỗi ngày',width:1080,height:1920,fps:30,scenes:[],parts:[],characters:[],voice_cast:{},story_cast:[]},assetBase:''};
+const defaults:Props={timeline:{animation_mode:'still',show_captions:true,series_name:'Chuyện nhỏ mỗi ngày',width:1080,height:1920,fps:30,scenes:[],parts:[],characters:[],voice_cast:{},narrator_voice:null,story_cast:[]},assetBase:''};
 const Root=()=> <Composition id="Studio" component={Film} width={1080} height={1920} fps={30} durationInFrames={300} defaultProps={defaults}
   calculateMetadata={({props})=>({width:props.timeline.width,height:props.timeline.height,fps:props.timeline.fps,durationInFrames:Math.max(1,props.sceneIndex === undefined ? props.timeline.scenes.reduce((n,s)=>n+s.duration_frames,0) : props.timeline.scenes[props.sceneIndex].duration_frames)})}/>;
 registerRoot(Root);

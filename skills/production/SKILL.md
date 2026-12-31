@@ -14,3 +14,5 @@ Produce ProductionPlan JSON from an approved script and art plan.
 Preserve every scene ID and its order exactly. Choose camera static/push/pan/pull and transition cut/fade for each scene. pull is a gentle zoom back. Actor/prop visibility and fade timing are already supplied by the storyboard; keep them unchanged.
 Prefer subtle camera changes and cuts; use fades for changes in time or location.
 The engine determines timing from the actual narration WAV files. Never invent audio durations, file paths, code or new assets.
+
+For mixed mode, narration and dialogue share an ordered audio track. Keep exact audio ordering, speaker IDs and real durations. Narrator speech has speaker_id=null and no on-screen mouth; actor mouths follow only their own IDs. Place a character entrance during/after its narrative introduction and before its first line. Keep scene beats connected and never use an unexplained cut to hide a missing arrival.

@@ -2,6 +2,8 @@
 
 **Viết trước, dựng sau:** mở **Biên kịch** để phát triển ý tưởng, dàn vai, địa điểm và từng cảnh; sửa cùng AI, lưu các phiên bản rồi chốt sang sản xuất. Bước viết chưa tạo hình hay giọng. [Cách dùng bàn biên kịch](docs/SCREENWRITING.md).
 
+**Cách kể đề xuất:** người dẫn nam kể ngôi thứ ba ngoài hình, xen lời thoại do chính các nhân vật nói. Bàn viết có thứ tự lời dẫn/thoại; giọng dẫn được nghe duyệt và giữ riêng theo phiên bản. [Thiết lập và giới hạn](docs/NARRATED_DIALOGUE.md).
+
 Studio hoạt hình chibi 2D: **nói yêu cầu → xem bản nháp → chọn bản bạn thích**. Màn hình chính là cuộc trò chuyện để tạo tập, thêm nhân vật/tư thế và sửa cảnh. Studio tự nối các bước viết, ghép hình, dựng và QA; bạn duyệt lời thoại, hình mới và video ngay bên cạnh. [Cách dùng màn hình sáng tạo](docs/STUDIO_WORKSPACE.md).
 
 ## Cài trên máy Windows mới

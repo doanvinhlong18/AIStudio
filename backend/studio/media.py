@@ -163,6 +163,38 @@ class Media:
                 )
             return results
 
+    async def mixed(self, scenes, voice_cast, narrator_voice):
+        """One ordered batch; narrator has an independent voice and a null on-screen speaker."""
+        from types import SimpleNamespace
+        from .speech import NARRATOR_ID, NARRATOR_KEY, spoken_turns
+
+        if not narrator_voice or narrator_voice.id != NARRATOR_ID:
+            raise ValueError("Chưa chọn giọng dẫn truyện riêng; không dùng giọng nhân vật thay thế")
+        if any(t.speaker_id == NARRATOR_KEY for s in scenes for t in spoken_turns(s)):
+            raise ValueError("Mã giọng dẫn truyện được dành riêng cho hệ thống")
+        ordered = {s.id: spoken_turns(s) for s in scenes}
+        inputs = [
+            SimpleNamespace(
+                id=s.id,
+                dialogue=[
+                    SimpleNamespace(
+                        speaker_id=t.speaker_id if t.speaker_id is not None else NARRATOR_KEY,
+                        text=t.text,
+                    )
+                    for t in ordered[s.id]
+                ],
+            )
+            for s in scenes
+        ]
+        result = await self.dialogue(inputs, {**voice_cast, NARRATOR_KEY: narrator_voice})
+        return {
+            s.id: [
+                audio.model_copy(update={"speaker_id": turn.speaker_id})
+                for turn, audio in zip(ordered[s.id], result[s.id], strict=True)
+            ]
+            for s in scenes
+        }
+
     def renderer_engine(self):
         version = (
             (ROOT / "package-lock.json").read_text(encoding="utf-8")
@@ -183,21 +215,21 @@ class Media:
         characters = [
             c
             for c in payload["characters"]
-            if any(
-                a.character.id == c["id"] and a.character.version == c["version"]
-                for a in scene.actors
-            )
+            if any(a.character.id == c["id"] and a.character.version == c["version"] for a in scene.actors)
         ]
-        needed = {(scene.background.id, scene.background.version)} | {
-            (p.id, p.version) for p in scene.props
-        }
+        needed = {(scene.background.id, scene.background.version)} | {(p.id, p.version) for p in scene.props}
         for c in characters:
             needed |= {(c[k]["id"], c[k]["version"]) for k in ("body", "hair", "outfit") if c.get(k)}
             if c.get("base_sprite"):
                 needed.add((c["base_sprite"]["id"], c["base_sprite"]["version"]))
         needed |= {(f"expression-{a.expression}", 1) for a in scene.actors if not a.sprite}
         needed |= {(a.sprite.id, a.sprite.version) for a in scene.actors if a.sprite}
-        needed |= {(ref.id, ref.version) for actor in scene.actors for ref in (actor.rest_sprite, actor.talking_sprite) if ref}
+        needed |= {
+            (ref.id, ref.version)
+            for actor in scene.actors
+            for ref in (actor.rest_sprite, actor.talking_sprite)
+            if ref
+        }
         needed |= {(v.asset.id, v.asset.version) for v in scene.prop_tracks}
         needed |= {(v.asset.id, v.asset.version) for v in scene.layers if v.asset}
         used_parts = [p for p in payload["parts"] if (p["id"], p["version"]) in needed]
@@ -206,8 +238,10 @@ class Media:
                 "scene": scene.model_dump(),
                 "characters": characters,
                 "parts": used_parts,
-                "engine": engine, "canvas": [timeline.width, timeline.height, timeline.fps],
-                "animation_mode": timeline.animation_mode, "show_captions": timeline.show_captions,
+                "engine": engine,
+                "canvas": [timeline.width, timeline.height, timeline.fps],
+                "animation_mode": timeline.animation_mode,
+                "show_captions": timeline.show_captions,
                 "series_name": timeline.series_name,
             }
         )
@@ -230,15 +264,27 @@ class Media:
     async def render(self, timeline, episode_id, revision, *, refresh_scene_ids=None):
         # Legacy episodes keep their existing automatic assembly workflow.
         async with self.render_slots:
-            previews = await self._render_scenes(timeline, episode_id, revision, refresh_scene_ids=refresh_scene_ids)
+            previews = await self._render_scenes(
+                timeline, episode_id, revision, refresh_scene_ids=refresh_scene_ids
+            )
             return await self._assemble(timeline, episode_id, revision, previews)
 
-    async def render_scenes(self, timeline, episode_id, revision, *, refresh_scene_ids=None, scene_ids=None, on_scene=None):
+    async def render_scenes(
+        self, timeline, episode_id, revision, *, refresh_scene_ids=None, scene_ids=None, on_scene=None
+    ):
         async with self.render_slots:
-            return await self._render_scenes(timeline, episode_id, revision, refresh_scene_ids=refresh_scene_ids,
-                                             scene_ids=scene_ids, on_scene=on_scene)
+            return await self._render_scenes(
+                timeline,
+                episode_id,
+                revision,
+                refresh_scene_ids=refresh_scene_ids,
+                scene_ids=scene_ids,
+                on_scene=on_scene,
+            )
 
-    async def _render_scenes(self, timeline, episode_id, revision, *, refresh_scene_ids=None, scene_ids=None, on_scene=None):
+    async def _render_scenes(
+        self, timeline, episode_id, revision, *, refresh_scene_ids=None, scene_ids=None, on_scene=None
+    ):
         cfg, engine = self.config, self.renderer_engine()
         input_path = cfg.data_dir / "jobs" / f"{episode_id}-{revision}-timeline.json"
         atomic_json(input_path, timeline.model_dump(mode="json"))
@@ -261,23 +307,50 @@ class Media:
             if not preview:
                 refresh = scene.id in (refresh_scene_ids or [])
                 cached = None if refresh else self.db.cache_get(key)
-                path = Path(cached["path"]) if cached else cfg.data_dir / "artifacts" / f"{key}-{uuid.uuid4().hex[:10]}.mp4"
+                path = (
+                    Path(cached["path"])
+                    if cached
+                    else cfg.data_dir / "artifacts" / f"{key}-{uuid.uuid4().hex[:10]}.mp4"
+                )
                 if not cached or not path.is_file():
                     # A fresh immutable file preserves clips approved in other episodes.
                     path = cfg.data_dir / "artifacts" / f"{key}-{uuid.uuid4().hex[:10]}.mp4"
+
                     def progress(line):
                         try:
                             item = json.loads(line)
-                            self.db.event("render.progress", {"scene": scene.id, "progress": item.get("progress", 0)}, episode_id)
+                            self.db.event(
+                                "render.progress",
+                                {"scene": scene.id, "progress": item.get("progress", 0)},
+                                episode_id,
+                            )
                         except ValueError:
                             pass
-                    await run_process(["node", ROOT / "packages/renderer/render.mjs", input_path, path,
-                                       cfg.data_dir, "video", str(i)], cwd=ROOT, timeout=1800, on_line=progress)
+
+                    await run_process(
+                        [
+                            "node",
+                            ROOT / "packages/renderer/render.mjs",
+                            input_path,
+                            path,
+                            cfg.data_dir,
+                            "video",
+                            str(i),
+                        ],
+                        cwd=ROOT,
+                        timeout=1800,
+                        on_line=progress,
+                    )
                     self.db.cache_put(key, "scene", path, {"scene": scene.id})
                 with path.open("rb") as source:
                     sha = hashlib.file_digest(source, "sha256").hexdigest()
-                preview = ScenePreview(scene_id=scene.id, source_key=key, path=path.relative_to(cfg.data_dir).as_posix(),
-                                       sha256=sha, duration=scene.duration_frames / timeline.fps)
+                preview = ScenePreview(
+                    scene_id=scene.id,
+                    source_key=key,
+                    path=path.relative_to(cfg.data_dir).as_posix(),
+                    sha256=sha,
+                    duration=scene.duration_frames / timeline.fps,
+                )
                 self.validate_scene_preview(timeline, preview, engine=engine)
                 self.db.capability(receipt, preview.model_dump())
             if self.db.r2_auto_upload:
@@ -297,7 +370,10 @@ class Media:
         if [p.scene_id for p in previews] != [s.id for s in timeline.scenes]:
             raise ValueError("Các clip phải giữ đủ cảnh và đúng thứ tự kịch bản")
         engine = self.renderer_engine()
-        segments = [self.validate_scene_preview(timeline, p, require_approval=require_approval, engine=engine) for p in previews]
+        segments = [
+            self.validate_scene_preview(timeline, p, require_approval=require_approval, engine=engine)
+            for p in previews
+        ]
         input_path = cfg.data_dir / "jobs" / f"{episode_id}-{revision}-timeline.json"
         atomic_json(input_path, payload)
         output_dir = cfg.data_dir / "artifacts" / episode_id / str(revision)
@@ -385,10 +461,21 @@ class Media:
                 episode = {}
             with self.db.connect() as c:
                 files = [queue_file(c, self.db, cfg.data_dir / p) for p in artifacts.values()]
-                queue_manifest(c, self.db, "video", {"episode_id": episode_id, "revision": revision, "artifacts": artifacts,
-                    "title": (episode.get("script") or {}).get("title") or episode.get("idea", episode_id),
-                    "duration": sum(s.duration_frames for s in timeline.scenes) / timeline.fps,
-                    "created_at": episode.get("created_at", 0)}, files)
+                queue_manifest(
+                    c,
+                    self.db,
+                    "video",
+                    {
+                        "episode_id": episode_id,
+                        "revision": revision,
+                        "artifacts": artifacts,
+                        "title": (episode.get("script") or {}).get("title")
+                        or episode.get("idea", episode_id),
+                        "duration": sum(s.duration_frames for s in timeline.scenes) / timeline.fps,
+                        "created_at": episode.get("created_at", 0),
+                    },
+                    files,
+                )
         return artifacts
 
 
