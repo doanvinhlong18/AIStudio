@@ -125,7 +125,13 @@ class Artwork:
         write_atomic(path, data)
         with Image.open(path) as image:
             width, height = image.size
-        return {"id": id, "url": f"/api/artwork/uploads/{id}", "bytes": len(data), "width": width, "height": height}
+        return {
+            "id": id,
+            "url": f"/api/artwork/uploads/{id}",
+            "bytes": len(data),
+            "width": width,
+            "height": height,
+        }
 
     def uploaded_path(self, id):
         if not re.fullmatch(r"[a-f0-9]{64}", id):
@@ -150,7 +156,12 @@ class Artwork:
             char = self.db.require_active(
                 "characters", request.sprite.character.id, request.sprite.character.version
             )
-            if not request.reference and not request.reference_upload and char.get("render_mode") == "sprite" and imported is None:
+            if (
+                not request.reference
+                and not request.reference_upload
+                and char.get("render_mode") == "sprite"
+                and imported is None
+            ):
                 request = request.model_copy(
                     update={"reference": PartRef.model_validate(char["base_sprite"])}
                 )
@@ -163,11 +174,15 @@ class Artwork:
             validate_image(self.db, part)
             if request.sprite and part.sprite and request.sprite.character != part.sprite.character:
                 raise ValueError("Ảnh tham chiếu thuộc một phiên bản nhân vật khác")
-        uploaded = self.uploaded_path(request.reference_upload).read_bytes() if request.reference_upload else None
+        uploaded = (
+            self.uploaded_path(request.reference_upload).read_bytes() if request.reference_upload else None
+        )
         data = png_bytes(imported) if imported is not None else None
         # Model and series art direction are snapshots; queued work cannot silently change.
         series = self.db.get("series", "main")
-        preset = request.visual_style if request.visual_style != "series" else series.get("visual_style", "series")
+        preset = (
+            request.visual_style if request.visual_style != "series" else series.get("visual_style", "series")
+        )
         if preset != "series":
             request = request.model_copy(update={"visual_style": preset})
         payload = {
@@ -310,7 +325,8 @@ class Artwork:
             silhouette = (
                 "Semi-realistic environment prop, natural materials and physically supported construction. No decorative sticker border."
                 if request.kind == "prop" and "environment" in request.tags and not flat
-                else "Dark ink outline and flat color silhouette; no cream sticker border." if flat
+                else "Dark ink outline and flat color silhouette; no cream sticker border."
+                if flat
                 else "Clean illustrated sticker silhouette and cream outline."
             )
             common += f"One isolated subject on a perfectly flat {color} background, with that color absent from the subject. No gradients or cast shadow on the background. {silhouette} Full silhouette visible, 10 percent margin on every edge.\n"
@@ -340,7 +356,9 @@ class Artwork:
         reference = None
         if request.reference_upload:
             reference = self.folder(job.id) / "reference.png"
-            if not reference.is_file() or hashlib.sha256(reference.read_bytes()).hexdigest() != payload.get("reference_upload_sha256"):
+            if not reference.is_file() or hashlib.sha256(reference.read_bytes()).hexdigest() != payload.get(
+                "reference_upload_sha256"
+            ):
                 raise ValueError("Không tìm thấy bản tham chiếu đã xác minh; chưa gọi model")
         elif request.reference:
             part = AssetPart.model_validate(
@@ -351,7 +369,15 @@ class Artwork:
         self.db.event("artwork.requested", {"id": job.id, "model": model, "engine": selected})
         async with self.runtime.slots:
             raw = await image_engine(self.cfg, selected, client_factory=httpx.AsyncClient).generate(
-                self.prompt(request, style), model, ("background-landscape" if request.kind == "background" and request.image_format == "landscape" else request.kind), reference, self.folder(job.id)
+                self.prompt(request, style),
+                model,
+                (
+                    "background-landscape"
+                    if request.kind == "background" and request.image_format == "landscape"
+                    else request.kind
+                ),
+                reference,
+                self.folder(job.id),
             )
         return png_bytes(raw)
 
@@ -375,20 +401,30 @@ class Artwork:
         if not self.heartbeat(job.id, owner):
             raise Conflict("Artwork worker đã mất lease")
         if request.character_draft:
-            metadata = {"request": request.model_dump(mode="json"), "model": payload["model"],
-                        "engine": payload.get("engine", "9router"), "style": payload["style"],
-                        "character_draft": True, "approved": False, "seconds": round(time.monotonic() - started, 2)}
+            metadata = {
+                "request": request.model_dump(mode="json"),
+                "model": payload["model"],
+                "engine": payload.get("engine", "9router"),
+                "style": payload["style"],
+                "character_draft": True,
+                "approved": False,
+                "seconds": round(time.monotonic() - started, 2),
+            }
             atomic_json(folder / "provenance.json", metadata)
             with self.db.connect() as c:
                 c.execute("BEGIN IMMEDIATE")
                 updated = c.execute(
                     "UPDATE artwork_jobs SET state='completed',step='review',result=NULL,owner=NULL,lease_until=NULL,error=NULL,updated_at=? "
                     "WHERE id=? AND owner=? AND state='running' AND lease_until>?",
-                    (time.time(), job.id, owner, time.time())).rowcount
+                    (time.time(), job.id, owner, time.time()),
+                ).rowcount
                 if not updated:
                     raise Conflict("Artwork worker đã mất lease; chưa công bố bản nháp")
                 if self.db.r2_auto_upload:
-                    files = [queue_file(c, self.db, raw_path), queue_file(c, self.db, folder / "provenance.json")]
+                    files = [
+                        queue_file(c, self.db, raw_path),
+                        queue_file(c, self.db, folder / "provenance.json"),
+                    ]
                     if request.reference_upload:
                         files.append(queue_file(c, self.db, folder / "reference.png"))
                     queue_manifest(c, self.db, "character-design", metadata, files)
@@ -425,23 +461,40 @@ class Artwork:
                     "LD_LIBRARY_PATH",
                 }
             }
-            await run_process(
-                [
-                    self.cfg.spritegen_python,
-                    "-m",
-                    "sprite_gen.cli",
-                    "cutout",
-                    raw_path,
-                    "--out",
-                    output,
-                    "--key",
-                    request.key_color,
-                    "--white-check",
-                ],
-                env=env,
-                cwd=folder,
-                timeout=180,
-            )
+            with Image.open(raw_path) as source:
+                rgba = source.convert("RGBA")
+                corners = [
+                    (0, 0),
+                    (rgba.width - 1, 0),
+                    (0, rgba.height - 1),
+                    (rgba.width - 1, rgba.height - 1),
+                ]
+                native_alpha = (
+                    all(rgba.getpixel(p)[3] <= 8 for p in corners)
+                    and rgba.getchannel("A").getbbox() is not None
+                )
+                if native_alpha:
+                    # Re-keying an already transparent PNG can mistake near-black RGB
+                    # in transparent corners for the key and erase hair/ink outlines.
+                    rgba.save(output)
+            if not native_alpha:
+                await run_process(
+                    [
+                        self.cfg.spritegen_python,
+                        "-m",
+                        "sprite_gen.cli",
+                        "cutout",
+                        raw_path,
+                        "--out",
+                        output,
+                        "--key",
+                        request.key_color,
+                        "--white-check",
+                    ],
+                    env=env,
+                    cwd=folder,
+                    timeout=180,
+                )
             with Image.open(output) as value:
                 value = value.convert("RGBA")
                 alpha = value.getchannel("A")
@@ -548,7 +601,9 @@ class Artwork:
                 files = [original, provenance]
                 if request.reference_upload:
                     files.append(queue_file(c, self.db, folder / "reference.png"))
-                queue_manifest(c, self.db, "artwork", {"job_id": job.id, "part": part.model_dump(mode="json")}, files)
+                queue_manifest(
+                    c, self.db, "artwork", {"job_id": job.id, "part": part.model_dump(mode="json")}, files
+                )
             c.execute(
                 "UPDATE artwork_jobs SET state='completed',step='review',result=?,owner=NULL,lease_until=NULL,error=NULL,updated_at=? WHERE id=? AND owner=?",
                 (PartRef(id=part.id, version=part.version).model_dump_json(), time.time(), job.id, owner),

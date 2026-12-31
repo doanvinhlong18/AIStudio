@@ -32,6 +32,7 @@ class Pipeline:
     def __init__(self, config, db, runtime, media):
         self.config, self.db, self.runtime, self.media = config, db, runtime, media
         self._asset_service = None
+        self._cast_service = None
         self.scene_review = SceneReview(db, media)
 
     def automatic_assets(self):
@@ -42,12 +43,14 @@ class Pipeline:
         return self._asset_service
 
     def create(self, idea, *, episode_id=None):
+        # New story designs are prepared independently of the fixed series cast.
         series = Series.model_validate(self.db.get("series", "main"))
         ep = EpisodeSpec(
             id=episode_id or uuid.uuid4().hex[:12],
             idea=idea,
             created_at=time.time(),
             speech_mode=series.speech_mode,
+            cast_mode=series.cast_mode,
             visual_style=series.visual_style, video_format=series.video_format, animation_mode=series.animation_mode,
             style_snapshot=direction(series.visual_style, series.style), show_captions=series.show_captions,
             review_scenes=series.review_scenes,
@@ -69,7 +72,15 @@ class Pipeline:
         self.db.event("episode.created", {"id": ep.id}, ep.id)
         return ep
 
+    def story_cast(self):
+        if self._cast_service is None:
+            from .story_cast import StoryCastPreparation
+            self._cast_service = StoryCastPreparation(self.config, self.db, self.runtime, self.media)
+        return self._cast_service
+
     def next_stage(self, ep):
+        if ep.checkpoint in {"draft", "story_cast_pending"} and ep.cast_mode == "story" and not ep.cast_approved:
+            return "story_cast"
         return {
             "draft": "creative",
             "script_ready": "art",
@@ -98,6 +109,8 @@ class Pipeline:
             if ep.status not in allowed:
                 raise ValueError("Cần hoàn tất bước duyệt trước khi tiếp tục")
             prepare_retry(ep)
+            if ep.checkpoint == "story_cast_pending" and action == "retry":
+                ep.revision += 1
             if ep.checkpoint == "performance_pending" and action == "retry":
                 ep.revision += 1
                 ep.performance_retry = True
@@ -119,9 +132,9 @@ class Pipeline:
             if not self.next_stage(ep):
                 raise ValueError("Bản nháp chưa có bước để tiếp tục; hãy chọn yêu cầu sửa cảnh")
             series = Series.model_validate(self.db.get("series", "main"))
-            if not series.artwork_approved or (ep.speech_mode == "narration" and not series.voice_approved):
+            if (ep.cast_mode == "library" and not series.artwork_approved) or (ep.speech_mode == "narration" and not series.voice_approved):
                 raise ValueError("Hãy nghe duyệt giọng và duyệt bộ nhân vật mẫu trong phần Series trước")
-            if ep.speech_mode == "dialogue":
+            if ep.speech_mode == "dialogue" and (ep.cast_mode == "library" or ep.cast_approved):
                 if not ep.voice_cast and not ep.script:
                     ep.voice_cast = Voices(self.db).cast()
                 if not ep.voice_cast or any(not v.approved for v in ep.voice_cast.values()):
@@ -142,7 +155,11 @@ class Pipeline:
                 raise ValueError(f"Kịch bản chưa sẵn sàng hoặc thời lượng chưa đạt {ep.duration_range[0]:g}–{ep.duration_range[1]:g} giây")
             ep.script_approved, ep.status = True, Status.RUNNING
             self.validate_speech(ep)
+            if ep.cast_mode == "story" and not ep.story_assets_prepared:
+                ep.checkpoint = "auto_assets_pending"
         elif action == "approve_assets":
+            if ep.checkpoint == "story_cast_ready":
+                raise ValueError("Xem và duyệt đúng bộ nhân vật và mẫu giọng trong màn hình sáng tạo trước")
             if ep.checkpoint == "repair_assets_ready":
                 raise ValueError("Xem bộ hình mới và chọn đúng snapshot trong màn hình sáng tạo trước khi dựng tiếp")
             if ep.status != Status.ASSET_REVIEW:
@@ -196,6 +213,21 @@ class Pipeline:
             for scene_id in ep.dirty_scenes:
                 ep.scene_previews.pop(scene_id, None)
             ep.checkpoint, ep.status = "draft", Status.DRAFT
+        elif action == "rebuild_cast":
+            if ep.status == Status.RUNNING:
+                raise Conflict("Tạm dừng trước khi thiết kế lại dàn vai")
+            if not ep.script or not ep.script.cast:
+                raise ValueError("Cần kịch bản có dàn vai để giữ nguyên tên khi thiết kế lại")
+            ep.revision += 1
+            ep.cast_mode, ep.cast_approved = "story", False
+            ep.cast_preview = None
+            ep.cast_blueprint, ep.prepared_cast, ep.story_voice_samples = None, [], {}
+            ep.story_assets_prepared = False
+            ep.art = ep.production = ep.timeline = ep.qa = None
+            ep.qa_feedback = ep.qa_repair = None
+            ep.artifacts, ep.audio, ep.scene_previews = {}, {}, {}
+            ep.script_approved = ep.assets_approved = ep.video_approved = False
+            ep.checkpoint, ep.status, ep.error = "story_cast_pending", Status.RUNNING, None
         elif action == "revise":
             if not ep.script:
                 raise ValueError("Chưa có kịch bản để sửa")
@@ -427,6 +459,9 @@ class Pipeline:
         return list(parts.values()), list(chars.values())
 
     def validate_story_cast(self, ep):
+        if ep.cast_mode == "story":
+            if not ep.cast_approved or ep.script.cast != ep.prepared_cast:
+                raise ValueError("Kịch bản phải dùng đúng dàn nhân vật theo truyện đã được duyệt")
         for role in ep.script.cast:
             self.db.require_active("characters", role.character.id, role.character.version)
             if ep.speech_mode == "dialogue" and role.character.id not in ep.voice_cast:
@@ -469,6 +504,9 @@ class Pipeline:
         if ep.qa_repair:
             context["repair_instructions"] = ep.qa_repair.instructions
         context["story_cast"] = [r.model_dump() for r in ep.script.cast] if ep.script else []
+        if ep.cast_mode == "story":
+            context["story_cast"] = [r.model_dump() for r in ep.prepared_cast]
+            context["cast_blueprint"] = ep.cast_blueprint.model_dump() if ep.cast_blueprint else None
         context["voice_cast"] = {
             id: {"version": v.version, "preset": v.preset} for id, v in ep.voice_cast.items()
         }
@@ -476,7 +514,15 @@ class Pipeline:
             context["library"]["characters"] = [
                 c for c in context["library"]["characters"] if c["id"] in ep.voice_cast
             ]
-        if job.stage == "auto_assets":
+        if job.stage == "story_cast":
+            from .story_cast import StoryCastBlocked
+            ep.checkpoint = "story_cast_pending"
+            self.db.save_episode(ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner)
+            try:
+                ep = await self.story_cast().build(ep, context)
+            except StoryCastBlocked as exc:
+                ep.status, ep.error = Status.ATTENTION, str(exc)
+        elif job.stage == "auto_assets":
             if ep.checkpoint != "auto_assets_pending":
                 return ep
             from .automatic_assets import AssetsBlocked
@@ -513,7 +559,7 @@ class Pipeline:
                     "timeline": ep.timeline.model_dump() if ep.timeline else None,
                     "renderer_capabilities": {
                         "camera": ["static", "push", "pan", "pull"],
-                        "actors_per_scene": 2,
+                        "actors_per_scene": 4,
                         "actor_animation": "Actor visibility/fades use scene fractions 0..1. PNG poses support breathing; limited_2d additionally uses reviewed open/closed mouth drawings driven by WAV activity and mild whole-pose nod/sway. No articulated limbs or phoneme lip sync. prop_tracks sequence supplied images. Camera pull zooms back.",
                         "asset_generation": "Automatic source research, environment/artwork generation, visual QA and one human image review are available. Return needs_assets to invoke them; do not ask the user to create each asset manually.",
                         "render_repair": "Current renderer balances subtitle pages over measured audio and uses a high-contrast series title chip. Refreshing scene caches applies these fixes without changing speech.",
@@ -528,9 +574,11 @@ class Pipeline:
             if plan.action == "script":
                 self.validate_speech(ep)
         elif job.stage == "creative":
+            from .story_cast import locked_script_schema
+            script_contract = locked_script_schema(ep.prepared_cast) if ep.cast_mode == "story" else Script
             edited = ep.script is not None and not ep.timing_repair_requested
             if not ep.script:
-                ep.script = await self.runtime.run("creative", context, Script, ep.id)
+                ep.script = await self.runtime.run("creative", context, script_contract, ep.id)
             for attempt in range(3):
                 self.validate_speech(ep)
                 ep.audio = (
@@ -561,7 +609,7 @@ class Pipeline:
                         "instruction": f"Adjust spoken duration to {ep.duration_range[0]:g}–{ep.duration_range[1]:g} seconds. Preserve all scene IDs/order, story, role names and exact character references in cast.",
                         "duration_range": ep.duration_range,
                     },
-                    Script,
+                    script_contract,
                     ep.id,
                 )
                 if adjusted.cast != previous_cast:
@@ -609,6 +657,9 @@ class Pipeline:
                 ep.art.new_characters += generated.new_characters
             else:
                 ep.art = generated
+            if ep.cast_mode == "story":
+                from .performance import PerformancePreparation
+                await PerformancePreparation(self.config, self.db, self.runtime).prepare_poses(ep)
             try:
                 self.resolve_assets(ep, approved=False)
             except (ValueError, KeyError):

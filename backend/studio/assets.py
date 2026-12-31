@@ -174,7 +174,7 @@ def catalog(db):
         ],
         "characters": [
             {
-                **{k: c.get(k) for k in ("id", "version", "approved", "render_mode", "base_sprite")},
+                **{k: c.get(k) for k in ("id", "version", "approved", "render_mode", "base_sprite", "story_design", "story_style")},
                 "name": identities[c["id"]].name,
                 "aliases": identities[c["id"]].aliases,
                 "name_revision": identities[c["id"]].revision,

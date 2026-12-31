@@ -73,6 +73,8 @@ Mở **Sáng tạo cùng Mầm**, nhập điều bạn muốn làm. Ví dụ: �
 
 ## Tạo nền đẹp hơn, không cần OpenAI API key riêng
 
+Để làm truyện có dàn vai riêng, chọn **Thiết lập → Hình ảnh & cách dựng → Mẫu Kể chuyện 2D**. Studio tạo hồ sơ nhân vật theo bối cảnh, sinh/QA hình thật, cho bạn xem hình và nghe giọng trước khi khóa dàn vai. Truyện cũ có nút **Thiết kế lại dàn vai theo bối cảnh truyện**. [Quy trình và giới hạn](docs/STORY_CAST.md).
+
 Muốn làm video kể chuyện nét vẽ 2D viền đen, màu phẳng, mở **Series & giọng kể → Hình ảnh & cách dựng → Chọn mẫu Kể chuyện 2D**. Mẫu hỗ trợ khung ngang 16:9, thời lượng 1–30 phút, phụ đề tùy chọn và bộ ảnh miệng nói có duyệt. [Cách dùng và giới hạn diễn xuất](docs/STORY_2D.md).
 
 Tập mới chia thành các clip cảnh để xem và duyệt riêng. Sửa/dựng lại cảnh chưa đạt, giữ các cảnh còn lại rồi bấm **Ghép các cảnh thành video** sau khi duyệt đủ. Clip được xếp hàng lưu R2 ngay khi tạo xong nếu đã bật tự lưu.

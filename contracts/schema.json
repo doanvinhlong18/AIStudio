@@ -179,7 +179,7 @@
           "items": {
             "$ref": "#/$defs/Actor"
           },
-          "maxItems": 2,
+          "maxItems": 4,
           "minItems": 1,
           "title": "Actors",
           "type": "array"
@@ -666,6 +666,109 @@
       "title": "AudioSegment",
       "type": "object"
     },
+    "CastBlueprint": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "world": {
+          "maxLength": 1600,
+          "minLength": 10,
+          "title": "World",
+          "type": "string"
+        },
+        "palette": {
+          "maxLength": 300,
+          "minLength": 3,
+          "title": "Palette",
+          "type": "string"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/CastRoleBrief"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Roles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "world",
+        "palette",
+        "roles"
+      ],
+      "title": "CastBlueprint",
+      "type": "object"
+    },
+    "CastRoleBrief": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "design": {
+          "$ref": "#/$defs/StoryDesign"
+        },
+        "reuse": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "voice_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "voice_preset": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voice Preset"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "design",
+        "reuse",
+        "voice_source",
+        "voice_preset"
+      ],
+      "title": "CastRoleBrief",
+      "type": "object"
+    },
     "CharacterDefinition": {
       "additionalProperties": false,
       "properties": {
@@ -752,6 +855,22 @@
           "default": false,
           "title": "Approved",
           "type": "boolean"
+        },
+        "story_design": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StoryDesign"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "story_style": {
+          "default": "",
+          "title": "Story Style",
+          "type": "string"
         }
       },
       "required": [
@@ -765,7 +884,9 @@
         "outfit",
         "skin",
         "scale",
-        "approved"
+        "approved",
+        "story_design",
+        "story_style"
       ],
       "title": "CharacterDefinition",
       "type": "object"
@@ -1171,6 +1292,63 @@
           "title": "Revision",
           "type": "integer"
         },
+        "cast_mode": {
+          "default": "library",
+          "enum": [
+            "library",
+            "story"
+          ],
+          "title": "Cast Mode",
+          "type": "string"
+        },
+        "cast_blueprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CastBlueprint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "prepared_cast": {
+          "items": {
+            "$ref": "#/$defs/StoryRole"
+          },
+          "title": "Prepared Cast",
+          "type": "array"
+        },
+        "cast_approved": {
+          "default": false,
+          "title": "Cast Approved",
+          "type": "boolean"
+        },
+        "story_assets_prepared": {
+          "default": false,
+          "title": "Story Assets Prepared",
+          "type": "boolean"
+        },
+        "story_voice_samples": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AudioSegment"
+          },
+          "title": "Story Voice Samples",
+          "type": "object"
+        },
+        "cast_preview": {
+          "anyOf": [
+            {
+              "pattern": "^artifacts/[a-zA-Z0-9_/-]+\\.mp4$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cast Preview"
+        },
         "speech_mode": {
           "default": "narration",
           "enum": [
@@ -1440,6 +1618,13 @@
         "series_id",
         "idea",
         "revision",
+        "cast_mode",
+        "cast_blueprint",
+        "prepared_cast",
+        "cast_approved",
+        "story_assets_prepared",
+        "story_voice_samples",
+        "cast_preview",
         "speech_mode",
         "voice_cast",
         "status",
@@ -2064,7 +2249,7 @@
           "items": {
             "$ref": "#/$defs/Actor"
           },
-          "maxItems": 2,
+          "maxItems": 4,
           "minItems": 1,
           "title": "Actors",
           "type": "array"
@@ -2367,6 +2552,15 @@
           "title": "Review Scenes",
           "type": "boolean"
         },
+        "cast_mode": {
+          "default": "library",
+          "enum": [
+            "library",
+            "story"
+          ],
+          "title": "Cast Mode",
+          "type": "string"
+        },
         "rules": {
           "default": "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng.",
           "title": "Rules",
@@ -2409,6 +2603,7 @@
         "target_seconds",
         "show_captions",
         "review_scenes",
+        "cast_mode",
         "rules",
         "voice",
         "speech_mode",
@@ -2519,6 +2714,53 @@
       "title": "Status",
       "type": "string"
     },
+    "StoryDesign": {
+      "additionalProperties": false,
+      "properties": {
+        "period": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Period",
+          "type": "string"
+        },
+        "region": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "appearance": {
+          "maxLength": 1000,
+          "minLength": 10,
+          "title": "Appearance",
+          "type": "string"
+        },
+        "clothing": {
+          "maxLength": 1000,
+          "minLength": 10,
+          "title": "Clothing",
+          "type": "string"
+        },
+        "requirements": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Requirements",
+          "type": "array"
+        }
+      },
+      "required": [
+        "period",
+        "region",
+        "appearance",
+        "clothing",
+        "requirements"
+      ],
+      "title": "StoryDesign",
+      "type": "object"
+    },
     "StoryRole": {
       "additionalProperties": false,
       "properties": {
@@ -2567,6 +2809,24 @@
           },
           "title": "Characters",
           "type": "array"
+        },
+        "cast_blueprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CastBlueprint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "voice_samples": {
+          "items": {
+            "$ref": "#/$defs/AudioSegment"
+          },
+          "title": "Voice Samples",
+          "type": "array"
         }
       },
       "required": [
@@ -2574,7 +2834,9 @@
         "revision",
         "snapshot",
         "parts",
-        "characters"
+        "characters",
+        "cast_blueprint",
+        "voice_samples"
       ],
       "title": "StudioAssetReview",
       "type": "object"

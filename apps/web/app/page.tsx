@@ -81,7 +81,7 @@ export default function Studio(){
       <div className="content">
         {error&&<div className="error" role="alert"><span>{error}</span><button onClick={()=>setError('')} aria-label="Đóng thông báo"><X size={17}/></button></div>}
         {!data?<div className="loading"><LoaderCircle className="spin"/> Đang mở xưởng sáng tạo…</div>:<>
-        {(!data.series.voice_approved||!data.series.artwork_approved)&&tab!=='series'&&tab!=='studio'&&<button className="setup-banner" onClick={()=>setTab('series')}><Sparkles size={18}/><span>Chuẩn bị xưởng: nghe giọng kể và duyệt bộ nhân vật đầu tiên.</span><ArrowRight size={17}/></button>}
+        {((data.series.speech_mode==='narration'&&!data.series.voice_approved)||(data.series.cast_mode!=='story'&&!data.series.artwork_approved))&&tab!=='series'&&tab!=='studio'&&<button className="setup-banner" onClick={()=>setTab('series')}><Sparkles size={18}/><span>Chuẩn bị xưởng: nghe giọng kể và duyệt bộ nhân vật đầu tiên.</span><ArrowRight size={17}/></button>}
         {tab==='studio'&&<StudioWorkspace series={data.series} health={data.health} characters={data.characters} identities={data.identities} characterVersions={data.allCharacters} parts={data.allParts} episodes={data.episodes} jobs={data.jobs} requests={data.requests} artworkJobs={data.artworkJobs} selected={selected} onSelect={setSelected} onAdvanced={(view,id)=>{setAdvanced(true);setTab(view);if(id)setSelected(id);}} refresh={refresh}/>}
         {tab==='overview'&&<>
           <div className="page-heading"><div className="eyebrow">MỖI Ý TƯỞNG LÀ MỘT KHỞI ĐẦU</div><h1>Hôm nay, mình kể chuyện gì?</h1><p>Từ một ý tưởng nhỏ đến một thế giới chuyển động.</p></div>

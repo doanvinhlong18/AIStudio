@@ -15,6 +15,7 @@ export type AnimationMode = "still" | "limited_2d";
 export type TargetSeconds = number;
 export type ShowCaptions = boolean;
 export type ReviewScenes = boolean;
+export type CastMode = "library" | "story";
 export type Rules = string;
 export type Voice = "vi_VN-vais1000-medium";
 export type SpeechMode = "narration" | "dialogue";
@@ -51,6 +52,28 @@ export type RenderMode = "svg" | "sprite";
 export type Skin = string;
 export type Scale = number;
 export type Approved1 = boolean;
+export type Period = string;
+export type Region = string;
+export type Appearance = string;
+export type Clothing = string;
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+export type Requirements =
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string];
+export type StoryStyle = string;
 export type Id4 = string;
 export type Name3 = string;
 export type Revision = number;
@@ -72,6 +95,45 @@ export type Id6 = string;
 export type SeriesId = string;
 export type Idea = string;
 export type Revision1 = number;
+export type CastMode1 = "library" | "story";
+export type Title = string;
+export type World = string;
+export type Palette = string;
+/**
+ * @minItems 1
+ * @maxItems 8
+ */
+export type Roles =
+  | [CastRoleBrief]
+  | [CastRoleBrief, CastRoleBrief]
+  | [CastRoleBrief, CastRoleBrief, CastRoleBrief]
+  | [CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief]
+  | [CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief]
+  | [CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief]
+  | [CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief, CastRoleBrief]
+  | [
+      CastRoleBrief,
+      CastRoleBrief,
+      CastRoleBrief,
+      CastRoleBrief,
+      CastRoleBrief,
+      CastRoleBrief,
+      CastRoleBrief,
+      CastRoleBrief
+    ];
+export type Key = string;
+export type Name5 = string;
+export type VoicePreset = string | null;
+export type Name6 = string;
+export type PreparedCast = StoryRole[];
+export type CastApproved = boolean;
+export type StoryAssetsPrepared = boolean;
+export type Text = string;
+export type Path1 = string;
+export type Duration = number;
+export type CacheKey = string;
+export type SpeakerId = string | null;
+export type CastPreview = string | null;
 export type SpeechMode1 = "narration" | "dialogue";
 export type Status =
   | "draft"
@@ -84,7 +146,7 @@ export type Status =
   | "paused"
   | "attention";
 export type Checkpoint = string;
-export type Title = string;
+export type Title1 = string;
 export type Description = string;
 export type Hashtags = string[];
 /**
@@ -305,8 +367,8 @@ export type Dialogue =
       DialogueTurn,
       DialogueTurn
     ];
-export type SpeakerId = string;
-export type Text = string;
+export type SpeakerId1 = string;
+export type Text1 = string;
 export type Visual = string;
 /**
  * @maxItems 12
@@ -350,7 +412,6 @@ export type Cast =
       StoryRole,
       StoryRole
     ];
-export type Name5 = string;
 /**
  * @minItems 1
  */
@@ -358,9 +419,9 @@ export type Scenes1 = [ArtScene, ...ArtScene[]];
 export type Id8 = string;
 /**
  * @minItems 1
- * @maxItems 2
+ * @maxItems 4
  */
-export type Actors = [Actor] | [Actor, Actor];
+export type Actors = [Actor] | [Actor, Actor] | [Actor, Actor, Actor] | [Actor, Actor, Actor, Actor];
 export type VisibleFrom = number;
 export type VisibleUntil = number;
 export type FadeIn = number;
@@ -610,11 +671,6 @@ export type Scenes2 = [ProductionScene, ...ProductionScene[]];
 export type Id10 = string;
 export type Camera1 = "static" | "push" | "pan" | "pull";
 export type Transition = "cut" | "fade";
-export type Text1 = string;
-export type Path1 = string;
-export type Duration = number;
-export type CacheKey = string;
-export type SpeakerId1 = string | null;
 export type AnimationMode1 = "still" | "limited_2d";
 export type ShowCaptions1 = boolean;
 export type SeriesName = string;
@@ -624,9 +680,9 @@ export type Fps = number;
 export type Id11 = string;
 /**
  * @minItems 1
- * @maxItems 2
+ * @maxItems 4
  */
-export type Actors1 = [Actor] | [Actor, Actor];
+export type Actors1 = [Actor] | [Actor, Actor] | [Actor, Actor, Actor] | [Actor, Actor, Actor, Actor];
 /**
  * @maxItems 3
  */
@@ -1287,13 +1343,13 @@ export type LeaseUntil = number | null;
 export type Error1 = string | null;
 export type CreatedAt1 = number;
 export type UpdatedAt = number;
-export type Key = string;
+export type Key1 = string;
 export type Path3 = string;
 export type Kind1 = string;
 export type ImageBase64 = string;
 export type RequestKey = string;
 export type Description1 = string;
-export type Name6 = string;
+export type Name7 = string;
 export type Count = number;
 export type ReferenceUpload = string | null;
 export type ReferenceMode = "style" | "identity";
@@ -1302,7 +1358,7 @@ export type VisualStyle2 = "series" | "flat_2d" | "sticker";
 export type KeyColor = "magenta" | "green";
 export type RequestKey1 = string;
 export type AssetId = string;
-export type Name7 = string;
+export type Name8 = string;
 export type Kind2 = "background" | "prop" | "sprite";
 export type Prompt = string;
 /**
@@ -1444,7 +1500,7 @@ export type Tags1 =
 export type ReferenceUpload1 = string | null;
 export type ReferenceMode1 = "style" | "identity";
 export type Id13 = string;
-export type Name8 = string;
+export type Name9 = string;
 export type KeyColor1 = "magenta" | "green";
 export type CharacterDraft = boolean;
 export type VisualStyle3 = "series" | "flat_2d" | "sticker";
@@ -1475,6 +1531,7 @@ export type Revision3 = number;
 export type Snapshot = string;
 export type Parts1 = AssetPart[];
 export type Characters1 = CharacterDefinition[];
+export type VoiceSamples = AudioSegment[];
 export type AccountId = string;
 export type Bucket = string;
 export type Prefix = string;
@@ -1493,7 +1550,7 @@ export type CheckedAt = number | null;
 export type Id16 = string;
 export type EpisodeId4 = string;
 export type Revision4 = number;
-export type Title1 = string;
+export type Title2 = string;
 export type Duration3 = number;
 export type CreatedAt4 = number;
 export type HumanApproved = boolean;
@@ -1542,6 +1599,7 @@ export interface Series {
   target_seconds: TargetSeconds;
   show_captions: ShowCaptions;
   review_scenes: ReviewScenes;
+  cast_mode: CastMode;
   rules: Rules;
   voice: Voice;
   speech_mode: SpeechMode;
@@ -1591,6 +1649,15 @@ export interface CharacterDefinition {
   skin: Skin;
   scale: Scale;
   approved: Approved1;
+  story_design: StoryDesign | null;
+  story_style: StoryStyle;
+}
+export interface StoryDesign {
+  period: Period;
+  region: Region;
+  appearance: Appearance;
+  clothing: Clothing;
+  requirements: Requirements;
 }
 export interface CharacterIdentity {
   id: Id4;
@@ -1625,6 +1692,13 @@ export interface EpisodeSpec {
   series_id: SeriesId;
   idea: Idea;
   revision: Revision1;
+  cast_mode: CastMode1;
+  cast_blueprint: CastBlueprint | null;
+  prepared_cast: PreparedCast;
+  cast_approved: CastApproved;
+  story_assets_prepared: StoryAssetsPrepared;
+  story_voice_samples: StoryVoiceSamples;
+  cast_preview: CastPreview;
   speech_mode: SpeechMode1;
   voice_cast: VoiceCast;
   status: Status;
@@ -1659,11 +1733,40 @@ export interface EpisodeSpec {
   dirty_scenes: DirtyScenes;
   created_at: CreatedAt;
 }
+export interface CastBlueprint {
+  title: Title;
+  world: World;
+  palette: Palette;
+  roles: Roles;
+}
+export interface CastRoleBrief {
+  key: Key;
+  name: Name5;
+  design: StoryDesign;
+  reuse: PartRef | null;
+  voice_source: PartRef | null;
+  voice_preset: VoicePreset;
+}
+export interface StoryRole {
+  name: Name6;
+  character: PartRef;
+}
+export interface StoryVoiceSamples {
+  [k: string]: AudioSegment;
+}
+export interface AudioSegment {
+  text: Text;
+  path: Path1;
+  duration: Duration;
+  cache_key: CacheKey;
+  speaker_id: SpeakerId;
+  voice: PartRef | null;
+}
 export interface VoiceCast {
   [k: string]: CharacterVoice;
 }
 export interface Script {
-  title: Title;
+  title: Title1;
   description: Description;
   hashtags: Hashtags;
   scenes: Scenes;
@@ -1676,12 +1779,8 @@ export interface ScriptScene {
   visual: Visual;
 }
 export interface DialogueTurn {
-  speaker_id: SpeakerId;
-  text: Text;
-}
-export interface StoryRole {
-  name: Name5;
-  character: PartRef;
+  speaker_id: SpeakerId1;
+  text: Text1;
 }
 export interface ArtPlan {
   scenes: Scenes1;
@@ -1748,14 +1847,6 @@ export interface ProductionScene {
 }
 export interface Audio {
   [k: string]: AudioSegment[];
-}
-export interface AudioSegment {
-  text: Text1;
-  path: Path1;
-  duration: Duration;
-  cache_key: CacheKey;
-  speaker_id: SpeakerId1;
-  voice: PartRef | null;
 }
 export interface Timeline {
   animation_mode: AnimationMode1;
@@ -1845,7 +1936,7 @@ export interface Job {
   updated_at: UpdatedAt;
 }
 export interface Artifact {
-  key: Key;
+  key: Key1;
   path: Path3;
   kind: Kind1;
   metadata: Metadata;
@@ -1859,7 +1950,7 @@ export interface UploadImage {
 export interface CharacterDesignRequest {
   request_key: RequestKey;
   description: Description1;
-  name: Name6;
+  name: Name7;
   count: Count;
   reference: PartRef | null;
   reference_upload: ReferenceUpload;
@@ -1871,7 +1962,7 @@ export interface CharacterDesignRequest {
 export interface ArtworkRequest {
   request_key: RequestKey1;
   asset_id: AssetId;
-  name: Name7;
+  name: Name8;
   kind: Kind2;
   prompt: Prompt;
   tags: Tags1;
@@ -1887,7 +1978,7 @@ export interface ArtworkRequest {
 }
 export interface NewCharacter {
   id: Id13;
-  name: Name8;
+  name: Name9;
 }
 export interface ArtworkJob {
   id: Id14;
@@ -1924,6 +2015,8 @@ export interface StudioAssetReview {
   snapshot: Snapshot;
   parts: Parts1;
   characters: Characters1;
+  cast_blueprint: CastBlueprint | null;
+  voice_samples: VoiceSamples;
 }
 export interface R2ConnectionInput {
   account_id: AccountId;
@@ -1948,7 +2041,7 @@ export interface VideoLibraryItem {
   id: Id16;
   episode_id: EpisodeId4;
   revision: Revision4;
-  title: Title1;
+  title: Title2;
   duration: Duration3;
   created_at: CreatedAt4;
   human_approved: HumanApproved;

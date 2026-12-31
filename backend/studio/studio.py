@@ -335,6 +335,8 @@ class Studio:
 
     def review_assets(self, id):
         episode = self.db.episode(id)
+        if episode.checkpoint == "story_cast_ready":
+            return self.pipeline.story_cast().review(episode)
         if episode.checkpoint == "repair_assets_ready":
             return self.pipeline.automatic_assets().review(episode)
         parts, characters = self.pipeline.resolve_assets(episode, approved=False)
@@ -352,6 +354,10 @@ class Studio:
 
     def approve_assets(self, id, value):
         episode = self.db.episode(id)
+        if episode.checkpoint == "story_cast_ready":
+            episode = self.pipeline.story_cast().approve(episode, value)
+            self.pipeline.schedule(episode)
+            return episode
         if episode.checkpoint == "repair_assets_ready":
             episode = self.pipeline.automatic_assets().approve(episode, value)
             self.pipeline.schedule(episode)

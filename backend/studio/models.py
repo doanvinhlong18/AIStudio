@@ -40,6 +40,7 @@ class Series(Model):
     target_seconds: int = Field(default=75, ge=60, le=1800)
     show_captions: bool = True
     review_scenes: bool = True
+    cast_mode: Literal["library", "story"] = "library"
     rules: str = "Câu chuyện gần gũi, kết thúc tích cực, lời kể tiếng Việt rõ ràng."
     voice: Literal["vi_VN-vais1000-medium"] = "vi_VN-vais1000-medium"
     speech_mode: Literal["narration", "dialogue"] = "narration"
@@ -50,6 +51,56 @@ class Series(Model):
 class PartRef(Model):
     id: str
     version: int = Field(default=1, ge=1)
+
+
+class StoryDesign(Model):
+    period: str = Field(min_length=1, max_length=160)
+    region: str = Field(min_length=1, max_length=160)
+    appearance: str = Field(min_length=10, max_length=1000)
+    clothing: str = Field(min_length=10, max_length=1000)
+    requirements: list[str] = Field(min_length=1, max_length=12)
+
+
+class CastRoleBrief(Model):
+    key: str = Field(pattern=r"^[a-z0-9-]{1,40}$")
+    name: str = Field(min_length=1, max_length=120)
+    design: StoryDesign
+    reuse: PartRef | None = None
+    voice_source: PartRef | None = None
+    voice_preset: str | None = None
+
+    @model_validator(mode="after")
+    def one_voice_source(self):
+        if self.voice_source and self.voice_preset:
+            raise ValueError("Chỉ chọn giọng nguồn hoặc preset đề xuất")
+        return self
+
+
+class CastBlueprint(Model):
+    title: str = Field(min_length=1, max_length=150)
+    world: str = Field(min_length=10, max_length=1600)
+    palette: str = Field(min_length=3, max_length=300)
+    roles: list[CastRoleBrief] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def unique_roles(self):
+        if len({r.key for r in self.roles}) != len(self.roles) or len(
+            {r.name.casefold() for r in self.roles}
+        ) != len(self.roles):
+            raise ValueError("Mỗi vai cần key và tên riêng")
+        if len({(r.design.period, r.design.region) for r in self.roles}) != 1:
+            raise ValueError("Dàn nhân vật phải cùng thời kỳ và vùng bối cảnh")
+        reused = [r.reuse.id for r in self.roles if r.reuse]
+        if len(set(reused)) != len(reused):
+            raise ValueError("Một nhân vật không đóng hai vai trong cùng truyện")
+        return self
+
+
+class CastVisualQA(Model):
+    passed: bool
+    issues: list[str] = Field(default_factory=list, max_length=12)
+    checked_requirements: list[str]
+    notes: list[str] = Field(default_factory=list, max_length=8)
 
 
 class EnvironmentLayer(Model):
@@ -149,6 +200,8 @@ class CharacterDefinition(Model):
     skin: str = "#f4c7ab"
     scale: float = Field(default=1, ge=0.5, le=1.5)
     approved: bool = False
+    story_design: StoryDesign | None = None
+    story_style: str = ""
 
     @model_validator(mode="after")
     def character_art(self):
@@ -276,7 +329,7 @@ class PropTrack(Visibility):
 class ArtScene(Model):
     id: str
     background: PartRef
-    actors: list[Actor] = Field(min_length=1, max_length=2)
+    actors: list[Actor] = Field(min_length=1, max_length=4)
     props: list[PartRef] = Field(default_factory=list, max_length=3)
     camera: Camera = "static"
     prop_tracks: list[PropTrack] = Field(default_factory=list, max_length=20)
@@ -438,6 +491,13 @@ class EpisodeSpec(Model):
     series_id: str = "main"
     idea: str
     revision: int = 1
+    cast_mode: Literal["library", "story"] = "library"
+    cast_blueprint: CastBlueprint | None = None
+    prepared_cast: list[StoryRole] = Field(default_factory=list)
+    cast_approved: bool = False
+    story_assets_prepared: bool = False
+    story_voice_samples: dict[str, AudioSegment] = Field(default_factory=dict)
+    cast_preview: str | None = Field(default=None, pattern=r"^artifacts/[a-zA-Z0-9_/-]+\.mp4$")
     speech_mode: Literal["narration", "dialogue"] = "narration"
     voice_cast: dict[str, CharacterVoice] = Field(default_factory=dict)
     status: Status = Status.DRAFT
@@ -517,6 +577,7 @@ class Action(Model):
         "revise",
         "refresh_voices",
         "assemble",
+        "rebuild_cast",
     ]
 
 
@@ -588,7 +649,6 @@ class CharacterDesignRequest(Model):
     @classmethod
     def trim_brief(cls, value):
         return value.strip() if isinstance(value, str) else value
-
 
     @model_validator(mode="after")
     def uploaded_source(self):
@@ -695,6 +755,8 @@ class StudioAssetReview(Model):
     snapshot: str
     parts: list[AssetPart]
     characters: list[CharacterDefinition]
+    cast_blueprint: CastBlueprint | None = None
+    voice_samples: list[AudioSegment] = Field(default_factory=list)
 
 
 class StudioReviewApproval(Model):
