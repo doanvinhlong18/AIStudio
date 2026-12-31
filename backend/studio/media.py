@@ -378,7 +378,7 @@ class Media:
                 "timeline": output_dir / "timeline.json",
             }.items()
         }
-        if self.db.r2_auto_upload:
+        if self.db.r2_auto_upload and not self.db.r2_managed_videos:
             try:
                 episode = self.db.get("episodes", episode_id)
             except KeyError:

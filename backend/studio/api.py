@@ -3,7 +3,9 @@ import base64
 import json
 import time
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response, StreamingResponse, RedirectResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .assets import character_sprite, character_svg, seed, store_character, store_part, validate_image
 from .artwork import Artwork
@@ -45,20 +47,23 @@ from .models import (
     StudioMessage,
     StudioReviewApproval,
     StudioArtworkApproval,
+    R2ConnectionInput,
 )
 from .pipeline import Pipeline
 from .runtime import CodexRuntime
 from .settings import settings
 from .voices import Voices, voice_manifest
 from .studio import Studio
-from .r2_sync import status as r2_status
 from .video_library import VideoLibrary
+from .r2 import MIMES, R2Store
+from .r2_sync import status as sync_status
+from .legacy_video_library import VideoLibrary as LegacyVideoLibrary
 
 
 def create_app(config=None):
     cfg = config or settings()
     cfg.prepare()
-    db = Database(cfg.data_dir / "studio.sqlite3", r2_auto_upload=cfg.r2_auto_upload)
+    db = Database(cfg.data_dir / "studio.sqlite3", r2_auto_upload=cfg.r2_auto_upload, r2_managed_videos=True)
     seed(db)
     media = Media(cfg, db)
     pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), media)
@@ -66,6 +71,7 @@ def create_app(config=None):
     environments = Environments(cfg, db, pipeline.runtime, artwork)
     voices = Voices(db)
     studio = Studio(cfg, db, pipeline, artwork)
+    videos = VideoLibrary(cfg, db)
     app = FastAPI(title="AI Animation Studio", version="0.1.0")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     app.state.db, app.state.pipeline, app.state.config = db, pipeline, cfg
@@ -74,8 +80,65 @@ def create_app(config=None):
     app.state.character_designs = designs
     app.state.environments = environments
     app.state.studio = studio
-    videos = VideoLibrary(cfg, db)
     app.state.video_library = videos
+    legacy_videos = LegacyVideoLibrary(cfg, db)
+    app.state.legacy_video_library = legacy_videos
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc):
+        if request.url.path == "/api/storage/r2":
+            # Validation errors must not echo any submitted credential values.
+            return Response(
+                '{"detail":"Thông tin R2 không hợp lệ. Kiểm tra account, bucket, thư mục và cặp khóa."}',
+                status_code=422,
+                media_type="application/json",
+            )
+        return await request_validation_exception_handler(request, exc)
+
+    @app.get("/api/storage/r2")
+    def r2_status():
+        return {**sync_status(db), **videos.connection.status().model_dump()}
+
+    @app.put("/api/storage/r2")
+    def r2_connect(value: R2ConnectionInput):
+        previous = videos.connection.status()
+        target_changed = any(
+            getattr(previous, k) != getattr(value, k) for k in ("account_id", "bucket", "prefix")
+        )
+        if previous.configured and target_changed and videos.list():
+            raise ValueError(
+                "Kho đang có video. Giữ nguyên account, bucket và thư mục để tiếp tục quản lý và xóa đúng file."
+            )
+        return videos.connection.save(value)
+
+    @app.get("/api/video-library")
+    def video_library():
+        return videos.list()
+
+    @app.post("/api/video-library/sync")
+    def sync_video_library():
+        try:
+            videos.reconcile()
+            return videos.sync_remote()
+        except Exception as exc:
+            raise ValueError(R2Store.safe_error(exc)) from None
+
+    @app.post("/api/video-library/{id}/retry")
+    def retry_video(id: str):
+        return videos.retry(id)
+
+    @app.delete("/api/video-library/{id}")
+    def delete_video(id: str):
+        return videos.delete(id)
+
+    @app.get("/api/video-library/{id}/files/{role}")
+    def video_file(id: str, role: str, download: bool = False):
+        if role not in MIMES:
+            raise HTTPException(404, "Không tìm thấy file")
+        target = videos.file_url(id, role, download)
+        if isinstance(target, str):
+            return RedirectResponse(target, headers={"Cache-Control": "no-store"})
+        return FileResponse(target, filename=target.name if download else None, media_type=MIMES[role])
 
     @app.get("/api/studio/requests")
     def studio_requests():
@@ -179,18 +242,14 @@ def create_app(config=None):
             media_type="application/json",
         )
 
-    @app.get("/api/storage/r2")
-    def storage_status():
-        return r2_status(db)
-
     @app.get("/api/storage/r2/videos")
     def video_catalog(refresh: bool = False, limit: int = Query(default=100, ge=1, le=1000)):
-        return videos.list(refresh=refresh, limit=limit)
+        return legacy_videos.list(refresh=refresh, limit=limit)
 
     @app.get("/api/storage/r2/videos/{id}/files/{name}")
     def r2_video_file(id: str, name: str, download: bool = False):
         try:
-            url = videos.file_url(id, name, download)
+            url = legacy_videos.file_url(id, name, download)
         except (KeyError, ValueError):
             raise
         except Exception:
@@ -200,7 +259,7 @@ def create_app(config=None):
     @app.get("/api/storage/r2/videos/{id}/link/{name}")
     def r2_video_link(id: str, name: str):
         try:
-            url = videos.file_url(id, name)
+            url = legacy_videos.file_url(id, name)
         except (KeyError, ValueError):
             raise
         except Exception:
@@ -209,7 +268,20 @@ def create_app(config=None):
 
     @app.post("/api/storage/r2/episodes/{id}/sync")
     def sync_video(id: str):
-        videos.sync(id)
+        if db.r2_managed_videos:
+            ep = db.episode(id)
+            from .models import Status
+
+            if ep.status not in {Status.VIDEO_REVIEW, Status.APPROVED} or not ep.qa or not ep.qa.passed:
+                raise ValueError("Video cần đạt QA trước khi lưu vào kho R2")
+            if not videos.connection.status().configured:
+                raise ValueError("Kết nối R2 trong Thiết lập trước khi tải lên")
+            token = videos.register(ep)
+            if not token:
+                raise ValueError("Không tìm thấy bản video hoàn tất")
+            videos.retry(token)
+            return {"queued": True}
+        legacy_videos.sync(id)
         return {"queued": True}
 
     @app.get("/api/health")
@@ -572,7 +644,12 @@ def create_app(config=None):
         target = (cfg.data_dir / name).resolve()
         allowed = (cfg.data_dir / "artifacts").resolve()
         images = (cfg.data_dir / "library/images").resolve()
-        if not (target.is_relative_to(allowed) or target.is_relative_to(images)) or not target.is_file():
+        if not (target.is_relative_to(allowed) or target.is_relative_to(images)):
+            raise HTTPException(404, "Không tìm thấy file")
+        if not target.is_file():
+            remote = videos.remote_for_path(target.relative_to(cfg.data_dir).as_posix(), download)
+            if remote:
+                return RedirectResponse(remote, headers={"Cache-Control": "no-store"})
             raise HTTPException(404, "Không tìm thấy file")
         return FileResponse(target, filename=target.name if download else None)
 

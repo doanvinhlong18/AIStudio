@@ -17,9 +17,10 @@ class PausedConflict(Conflict):
 
 
 class Database:
-    def __init__(self, path: Path, *, r2_auto_upload=False):
+    def __init__(self, path: Path, *, r2_auto_upload=False, r2_managed_videos=False):
         self.path = path
         self.r2_auto_upload = r2_auto_upload
+        self.r2_managed_videos = r2_managed_videos
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as c:
             c.executescript(R2_SCHEMA)

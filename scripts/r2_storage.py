@@ -30,7 +30,7 @@ def configure(account_id, bucket, public_url="", prompt=False, path=CONFIG):
     cfg = R2Config(account_id, bucket, f"https://{account_id}.r2.cloudflarestorage.com",
                    public_url=public_url or old.get("R2_PUBLIC_BASE_URL", ""), access_key_id=key or "", secret_access_key=secret or "",
                    key_prefix=old.get("R2_KEY_PREFIX") or "ai-studio").validate()
-    values = {"R2_ACCOUNT_ID": cfg.account_id, "R2_BUCKET": cfg.bucket, "R2_ENDPOINT": cfg.endpoint,
+    values = {**old, "R2_ACCOUNT_ID": cfg.account_id, "R2_BUCKET": cfg.bucket, "R2_ENDPOINT": cfg.endpoint,
               "R2_REGION": cfg.region, "R2_PUBLIC_BASE_URL": cfg.public_url,
               "R2_ACCESS_KEY_ID": cfg.access_key_id, "R2_SECRET_ACCESS_KEY": cfg.secret_access_key,
               "R2_KEY_PREFIX": old.get("R2_KEY_PREFIX") or "ai-studio"}

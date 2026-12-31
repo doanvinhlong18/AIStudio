@@ -85,6 +85,9 @@ def queue_document(c, db, collection, body):
     if collection == "parts" and body.get("image"):
         files.append(queue_file(c, db, db.path.parent / body["image"]["path"]))
     if collection == "episodes":
+        # Final exports use the verified video queue; keep source/scene backups separate.
+        if db.r2_managed_videos:
+            body = {**body, "artifacts": {}}
         for name in body.get("artifacts", {}).values():
             files.append(queue_file(c, db, db.path.parent / name))
         for preview in body.get("scene_previews", {}).values():

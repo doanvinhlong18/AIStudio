@@ -1,7 +1,7 @@
 from enum import StrEnum
 import unicodedata
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from .visual_styles import VisualStyle, VideoFormat, AnimationMode
 
 
@@ -707,6 +707,75 @@ class StudioArtworkApproval(Model):
     assets: list[PartRef] = Field(min_length=1, max_length=5)
 
 
+class R2ConnectionInput(Model):
+    account_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    bucket: str = Field(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+    prefix: str = Field(default="studio/videos", pattern=r"^[a-zA-Z0-9][a-zA-Z0-9/_-]{0,100}$")
+    access_key_id: SecretStr | None = None
+    secret_access_key: SecretStr | None = None
+    enabled: bool = True
+    prune_local: bool = True
+
+    @field_validator("prefix")
+    @classmethod
+    def tidy_prefix(cls, value):
+        return value.rstrip("/")
+
+
+class R2Status(Model):
+    account_id: str
+    bucket: str
+    prefix: str
+    endpoint: str
+    configured: bool
+    enabled: bool
+    prune_local: bool
+    checked_at: float | None = None
+
+
+class VideoFile(Model):
+    role: Literal["video", "thumbnail", "subtitles", "metadata", "timeline"]
+    size: int = Field(ge=1, le=5_000_000_000)
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class VideoManifest(Model):
+    schema_version: Literal[1] = 1
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    episode_id: str
+    revision: int = Field(ge=1)
+    title: str = Field(min_length=1, max_length=150)
+    duration: float = Field(ge=0)
+    created_at: float
+    human_approved: bool = False
+    files: list[VideoFile] = Field(min_length=1, max_length=5)
+
+    @model_validator(mode="after")
+    def unique_files(self):
+        roles = [f.role for f in self.files]
+        if len(set(roles)) != len(roles) or "video" not in roles:
+            raise ValueError("Bộ video phải có một MP4 và không lặp file")
+        return self
+
+
+class VideoLibraryItem(Model):
+    id: str
+    episode_id: str
+    revision: int
+    title: str
+    duration: float
+    created_at: float
+    human_approved: bool
+    state: Literal["waiting_connection", "queued", "uploading", "ready", "deleting", "deleted", "error"]
+    progress: int
+    error: str | None
+    files: list[VideoFile]
+    local_available: bool
+    remote_available: bool
+    deletion_requested: bool
+    local_pruned: bool
+
+
 class Contracts(Model):
     series: Series
     part: AssetPart
@@ -725,3 +794,6 @@ class Contracts(Model):
     studio_message: StudioMessage
     studio_request: StudioRequest
     studio_asset_review: StudioAssetReview
+    r2_connection: R2ConnectionInput
+    r2_status: R2Status
+    video_library_item: VideoLibraryItem

@@ -1866,6 +1866,133 @@
       "title": "QAScriptFix",
       "type": "object"
     },
+    "R2ConnectionInput": {
+      "additionalProperties": false,
+      "properties": {
+        "account_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Account Id",
+          "type": "string"
+        },
+        "bucket": {
+          "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+          "title": "Bucket",
+          "type": "string"
+        },
+        "prefix": {
+          "default": "studio/videos",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9/_-]{0,100}$",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "access_key_id": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Access Key Id"
+        },
+        "secret_access_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Secret Access Key"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "prune_local": {
+          "default": true,
+          "title": "Prune Local",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "account_id",
+        "bucket",
+        "prefix",
+        "access_key_id",
+        "secret_access_key",
+        "enabled",
+        "prune_local"
+      ],
+      "title": "R2ConnectionInput",
+      "type": "object"
+    },
+    "R2Status": {
+      "additionalProperties": false,
+      "properties": {
+        "account_id": {
+          "title": "Account Id",
+          "type": "string"
+        },
+        "bucket": {
+          "title": "Bucket",
+          "type": "string"
+        },
+        "prefix": {
+          "title": "Prefix",
+          "type": "string"
+        },
+        "endpoint": {
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "configured": {
+          "title": "Configured",
+          "type": "boolean"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "prune_local": {
+          "title": "Prune Local",
+          "type": "boolean"
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked At"
+        }
+      },
+      "required": [
+        "account_id",
+        "bucket",
+        "prefix",
+        "endpoint",
+        "configured",
+        "enabled",
+        "prune_local",
+        "checked_at"
+      ],
+      "title": "R2Status",
+      "type": "object"
+    },
     "RasterImage": {
       "additionalProperties": false,
       "properties": {
@@ -2697,6 +2824,143 @@
       "title": "UploadImage",
       "type": "object"
     },
+    "VideoFile": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "video",
+            "thumbnail",
+            "subtitles",
+            "metadata",
+            "timeline"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 5000000000,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "size",
+        "sha256"
+      ],
+      "title": "VideoFile",
+      "type": "object"
+    },
+    "VideoLibraryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "episode_id": {
+          "title": "Episode Id",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "duration": {
+          "title": "Duration",
+          "type": "number"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "number"
+        },
+        "human_approved": {
+          "title": "Human Approved",
+          "type": "boolean"
+        },
+        "state": {
+          "enum": [
+            "waiting_connection",
+            "queued",
+            "uploading",
+            "ready",
+            "deleting",
+            "deleted",
+            "error"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "progress": {
+          "title": "Progress",
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/VideoFile"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "local_available": {
+          "title": "Local Available",
+          "type": "boolean"
+        },
+        "remote_available": {
+          "title": "Remote Available",
+          "type": "boolean"
+        },
+        "deletion_requested": {
+          "title": "Deletion Requested",
+          "type": "boolean"
+        },
+        "local_pruned": {
+          "title": "Local Pruned",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "episode_id",
+        "revision",
+        "title",
+        "duration",
+        "created_at",
+        "human_approved",
+        "state",
+        "progress",
+        "error",
+        "files",
+        "local_available",
+        "remote_available",
+        "deletion_requested",
+        "local_pruned"
+      ],
+      "title": "VideoLibraryItem",
+      "type": "object"
+    },
     "VoiceAssignment": {
       "additionalProperties": false,
       "properties": {
@@ -2810,6 +3074,15 @@
     },
     "studio_asset_review": {
       "$ref": "#/$defs/StudioAssetReview"
+    },
+    "r2_connection": {
+      "$ref": "#/$defs/R2ConnectionInput"
+    },
+    "r2_status": {
+      "$ref": "#/$defs/R2Status"
+    },
+    "video_library_item": {
+      "$ref": "#/$defs/VideoLibraryItem"
     }
   },
   "required": [
@@ -2829,7 +3102,10 @@
     "artwork_job",
     "studio_message",
     "studio_request",
-    "studio_asset_review"
+    "studio_asset_review",
+    "r2_connection",
+    "r2_status",
+    "video_library_item"
   ],
   "title": "Contracts",
   "type": "object"

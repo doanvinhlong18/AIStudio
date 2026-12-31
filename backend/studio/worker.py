@@ -12,15 +12,18 @@ from .runtime import CodexRuntime, RetryableError
 from .settings import settings
 from .studio import Studio
 from .r2_sync import R2Sync
+from .video_library import VideoLibrary
+from .r2 import R2Store
 
 
 async def run_worker():
     cfg = settings()
-    db = Database(cfg.data_dir / "studio.sqlite3", r2_auto_upload=cfg.r2_auto_upload)
+    db = Database(cfg.data_dir / "studio.sqlite3", r2_auto_upload=cfg.r2_auto_upload, r2_managed_videos=True)
     seed(db)
     pipeline = Pipeline(cfg, db, CodexRuntime(cfg, db), Media(cfg, db))
     artwork = Artwork(cfg, db, pipeline.runtime)
     studio = Studio(cfg, db, pipeline, artwork)
+    videos = VideoLibrary(cfg, db)
     owner = uuid.uuid4().hex
     for _ in range(8):
         if db.acquire_worker(owner):
@@ -130,6 +133,28 @@ async def run_worker():
 
     sync = R2Sync(db)
     sync_task = None
+
+    async def store_videos():
+        reconcile_at, sync_at = 0, 0
+        while not stopping.is_set():
+            try:
+                now = time.monotonic()
+                if now >= reconcile_at:
+                    reconcile_at = now + 10
+                    await asyncio.to_thread(videos.reconcile)
+                if now >= sync_at and videos.connection.status().configured:
+                    sync_at = now + 60
+                    await asyncio.to_thread(videos.sync_remote)
+                if await videos.run_once(owner, stopping):
+                    continue
+            except Exception as exc:
+                db.event("video.storage_error", {"error": R2Store.safe_error(exc)})
+            try:
+                await asyncio.wait_for(stopping.wait(), 2)
+            except TimeoutError:
+                pass
+
+    storage_task = asyncio.create_task(store_videos())
     active = set()
     art_task = None
     studio_task = None
@@ -179,6 +204,8 @@ async def run_worker():
         await asyncio.gather(studio_task, return_exceptions=True)
     if sync_task is not None:
         await asyncio.gather(sync_task, return_exceptions=True)
+    # Do not cancel a running SDK thread or release its lease before it has stopped.
+    await asyncio.gather(storage_task, return_exceptions=True)
     if db.capability("worker").get("owner") == owner:
         db.capability("worker", {"owner": owner, "heartbeat": 0})
 

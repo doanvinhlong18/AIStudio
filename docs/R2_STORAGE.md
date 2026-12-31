@@ -1,4 +1,20 @@
-# Tự lưu media lên Cloudflare R2
+# Kho video và lưu media lên Cloudflare R2
+
+## Kho video hiện tại
+
+Mở **Thiết lập → Lưu trữ R2** để nhập hoặc đổi cặp khóa. Dashboard và CLI dùng chung cấu hình `.env.r2` của nhánh remote, giữ `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_REGION`, `R2_KEY_PREFIX` và `R2_PUBLIC_BASE_URL`. Không đưa khóa vào Git. Máy mới cần nhập khóa hoặc tự chuẩn bị file cấu hình riêng.
+
+Video mới dùng hàng đợi riêng: chỉ nhận bản đạt QA và đang chờ duyệt video cuối hoặc đã duyệt. Tải đủ MP4/thumbnail/SRT/metadata/timeline, kiểm tra size và SHA-256 metadata, rồi mới công bố manifest. Các file đặt trong `R2_VIDEO_PREFIX/<video-id>/`; mặc định `R2_KEY_PREFIX/videos`. Một số file rỗng không được nhận vào bundle.
+
+Các tùy chọn thêm trong `.env.r2`: `R2_VIDEO_AUTO_UPLOAD=true`, `R2_PRUNE_LOCAL=true`, `R2_VIDEO_PREFIX=ai-studio/videos`. Khi chưa có `R2_VIDEO_AUTO_UPLOAD`, ứng dụng dùng `STUDIO_R2_AUTO_UPLOAD` từ `.env`. Lưu ở giao diện kiểm tra quyền ghi, đọc và xóa trước khi thay cấu hình. `R2_PRUNE_LOCAL` chỉ dọn MP4, thumbnail, SRT sau khi xác minh; giữ metadata/timeline, script, rig, audio/cache và tài nguyên để chỉnh sửa.
+
+**Kho video** có tìm kiếm, xem một video được chọn, tải từng file, đồng bộ từ máy khác, trạng thái upload và xóa. Xem/tải dùng link ký riêng tư có hạn; không yêu cầu public bucket. Xóa cần xác nhận, dọn từng key của bundle và kiểm tra đã mất trên R2 trước khi ẩn khỏi kho. Lỗi giữ trạng thái để thử lại; tombstone ngăn worker tạo lại bản đã xóa. Dừng worker không làm mất hàng đợi.
+
+Phần **Video lưu bằng phiên bản trước** giữ khả năng đọc/phát/tải các manifest `files/<sha>/...` trên remote. Đây là dữ liệu lưu bằng định dạng cũ, chưa chuyển thành bundle mới; không tự xóa hay đổi key của các file cũ dùng chung với thư viện. API `/api/storage/r2/videos` vẫn phục vụ các bản này. API `/api/video-library` quản lý bundle mới.
+
+Đồng bộ ảnh/audio/scene-preview của nhánh remote vẫn theo `STUDIO_R2_AUTO_UPLOAD` như bên dưới. Video xuất cuối dùng duy nhất hàng đợi bundle, tránh upload kép và tránh tạo lại video đã xóa. Duyệt hình/cảnh/video vẫn là thao tác riêng của người dùng.
+
+## Đồng bộ media nguồn từ phiên bản trước
 
 Studio giữ bản local để dựng/xem media, đồng thời tự tải bản mới lên bucket R2 khi bật tính năng. Dùng khóa S3 có quyền **Object Read & Write** với đúng bucket; có thể dùng khóa đã có.
 

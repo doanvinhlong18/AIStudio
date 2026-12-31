@@ -1,219 +1,428 @@
-"""Video catalogue combining local episodes, upload receipts and validated R2 manifests."""
+"""Durable, verified R2 exports; final media and deletion have one owner at a time."""
 
+import asyncio
 import hashlib
 import json
-import math
-import mimetypes
-import re
-import threading
 import time
-from pathlib import PurePosixPath
-from urllib.parse import quote
 
-from .r2 import client, load_config
-from .r2_sync import queue_document
-
-ARTIFACTS = {"video", "thumbnail", "subtitles", "metadata", "timeline"}
-SUFFIXES = {"video": {".mp4"}, "thumbnail": {".png", ".jpg", ".jpeg", ".webp"},
-            "subtitles": {".srt"}, "metadata": {".json"}, "timeline": {".json"}}
+from .db import Conflict
+from .models import Status, VideoFile, VideoLibraryItem, VideoManifest
+from .r2 import FILENAMES, R2Connection, R2Store, sha256_file
 
 
-def identity(episode_id, revision, key):
-    return hashlib.sha256(json.dumps([episode_id, revision, key]).encode()).hexdigest()[:32]
-
-
-def number(value, default=0):
-    return value if type(value) in (int, float) and math.isfinite(value) else default
+class DeleteRequested(Exception):
+    pass
 
 
 class VideoLibrary:
-    def __init__(self, config, db, config_loader=load_config, client_factory=client):
-        self.config, self.db = config, db
-        self.config_loader, self.client_factory = config_loader, client_factory
+    def __init__(self, cfg, db, store_factory=R2Store):
+        self.cfg, self.db, self.store_factory = cfg, db, store_factory
+        self.connection = R2Connection(cfg)
+        self._hashes = {}
         with db.connect() as c:
-            self.cloud = {r["id"]: json.loads(r["body"]) for r in c.execute("SELECT * FROM r2_video_catalog")}
-        self.cloud_error, self.checked_at = None, None
-        self.has_more = False
-        self.lock = threading.Lock()
+            c.executescript("""
+                CREATE TABLE IF NOT EXISTS video_library(
+                    id TEXT PRIMARY KEY,scope TEXT NOT NULL,episode_id TEXT NOT NULL,revision INTEGER NOT NULL,
+                    manifest TEXT NOT NULL,local_files TEXT NOT NULL,state TEXT NOT NULL,action TEXT NOT NULL DEFAULT 'upload',
+                    progress INTEGER NOT NULL DEFAULT 0,error TEXT,remote_ready INTEGER NOT NULL DEFAULT 0,
+                    local_pruned INTEGER NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,
+                    available_at REAL NOT NULL,owner TEXT,lease_until REAL,created_at REAL NOT NULL,updated_at REAL NOT NULL);
+                CREATE INDEX IF NOT EXISTS video_library_pending ON video_library(scope,state,available_at);
+            """)
 
-    def _local(self):
+    def get(self, id):
         with self.db.connect() as c:
-            sources = {r["source"]: dict(r) for r in c.execute(
-                "SELECT s.source,u.* FROM r2_sources s JOIN r2_uploads u ON u.key=s.key")}
-        result = {}
-        root = self.config.data_dir.resolve()
-        for ep in self.db.list("episodes"):
-            artifacts = ep.get("artifacts", {})
-            if not artifacts.get("video"):
-                continue
-            video = sources.get(artifacts["video"], {})
-            token = identity(ep["id"], ep["revision"], video.get("key", artifacts["video"]))
-            files, keys, file_keys = {}, {}, {}
-            for name, relative in artifacts.items():
-                if name not in ARTIFACTS:
-                    continue
-                path = (root / relative).resolve()
-                local = path.is_relative_to(root / "artifacts") and path.is_file()
-                receipt = sources.get(relative, {})
-                # A receipt is authoritative for the version captured by queue_file, including after local removal.
-                ready = receipt.get("state") == "uploaded" and bool(receipt.get("object_key"))
-                state = "uploaded" if ready else "retrying" if receipt.get("error") else "pending" if receipt else "local"
-                files[name] = {"state": state, "bytes": receipt.get("bytes", path.stat().st_size if local else 0),
-                               "local_url": "/api/files/" + quote(relative, safe="/") if local else None,
-                               "r2_url": f"/api/storage/r2/videos/{token}/files/{name}" if ready else None,
-                               "public_url": receipt.get("url") if ready else None,
-                               "error": "Tải lên chưa thành công; hệ thống sẽ tự thử lại." if receipt.get("error") else None}
-                if ready:
-                    keys[name] = receipt["object_key"]
-                if receipt:
-                    file_keys[name] = receipt["key"]
-            result[token] = {"id": token, "episode_id": ep["id"], "revision": ep["revision"],
-                             "title": (ep.get("script") or {}).get("title") or ep["idea"],
-                             "status": ep["status"], "duration": ep.get("duration", 0),
-                             "created_at": ep["created_at"], "on_machine": True, "artifacts": files,
-                             "_keys": keys, "_file_keys": file_keys}
-        return result
+            row = c.execute(
+                "SELECT * FROM video_library WHERE id=? AND scope=?", (id, self.connection.scope())
+            ).fetchone()
+        if not row:
+            raise KeyError(id)
+        return dict(row)
 
-    def _parse(self, manifest, modified, prefix):
-        if not isinstance(manifest, dict) or manifest.get("schema_version") != 1 or manifest.get("kind") not in {"video", "episodes"}:
-            return None
-        body, refs = manifest.get("body"), manifest.get("files")
-        if not isinstance(body, dict) or not isinstance(refs, list) or len(refs) > 32:
-            return None
-        episode_id = body.get("episode_id") if manifest["kind"] == "video" else body.get("id")
-        revision, artifacts = body.get("revision"), body.get("artifacts")
-        if not isinstance(episode_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", episode_id):
-            return None
-        if type(revision) is not int or revision < 1 or not isinstance(artifacts, dict):
-            return None
-        sources = {}
-        for ref in refs:
-            if not isinstance(ref, dict):
-                continue
-            source, key, sha = ref.get("source"), ref.get("key"), ref.get("sha256")
-            if not all(isinstance(v, str) for v in (source, key, sha)) or not re.fullmatch(r"[a-f0-9]{64}", sha):
-                continue
-            logical = PurePosixPath(source)
-            if not source.startswith("artifacts/") or ".." in logical.parts or "\\" in source:
-                continue
-            if key == f"files/{sha}/{logical.name}":
-                sources[source] = ref
-        if not isinstance(artifacts.get("video"), str) or artifacts["video"] not in sources or PurePosixPath(artifacts["video"]).suffix.lower() != ".mp4":
-            return None
-        token = identity(episode_id, revision, sources[artifacts["video"]]["key"])
-        files, keys, file_keys = {}, {}, {}
-        for name, source in artifacts.items():
-            if name not in ARTIFACTS or not isinstance(source, str) or source not in sources or PurePosixPath(source).suffix.lower() not in SUFFIXES[name]:
-                continue
-            ref = sources[source]
-            files[name] = {"state": "uploaded", "bytes": number(ref.get("bytes")), "local_url": None,
-                           "r2_url": f"/api/storage/r2/videos/{token}/files/{name}", "public_url": None, "error": None}
-            keys[name] = prefix + "/" + ref["key"]
-            file_keys[name] = ref["key"]
-        script = body.get("script") if isinstance(body.get("script"), dict) else {}
-        title = script.get("title") or body.get("title") or body.get("idea") or episode_id
-        return {"id": token, "episode_id": episode_id, "revision": revision,
-                "title": str(title)[:500], "status": str(body.get("status", "video_review"))[:30],
-                "duration": number(body.get("duration")), "created_at": number(body.get("created_at"), modified),
-                "on_machine": False, "artifacts": files, "_keys": keys, "_file_keys": file_keys, "_modified": modified}
+    def path(self, relative):
+        path = (self.cfg.data_dir / relative).resolve()
+        if not path.is_relative_to((self.cfg.data_dir / "artifacts").resolve()):
+            raise ValueError("File video phải nằm trong thư mục xuất của studio")
+        return path
 
-    def _refresh(self, limit):
-        if not self.lock.acquire(blocking=False):
-            return
-        try:
-            cfg = self.config_loader().validate(credentials=True)
-            s3 = self.client_factory(cfg)
-            objects = []
-            for kind in ("video", "episodes"):
-                for page in s3.get_paginator("list_objects_v2").paginate(
-                    Bucket=cfg.bucket, Prefix=cfg.key_prefix + f"/manifests/{kind}/"
+    def digest(self, path):
+        stat = path.stat()
+        stamp = (stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        if path not in self._hashes or self._hashes[path][0] != stamp:
+            self._hashes[path] = (stamp, sha256_file(path))
+        return self._hashes[path][1]
+
+    def view(self, row):
+        manifest = VideoManifest.model_validate_json(row["manifest"])
+        paths = json.loads(row["local_files"])
+        return VideoLibraryItem(
+            **{
+                k: getattr(manifest, k)
+                for k in (
+                    "id",
+                    "episode_id",
+                    "revision",
+                    "title",
+                    "duration",
+                    "created_at",
+                    "human_approved",
+                    "files",
+                )
+            },
+            state=row["state"],
+            progress=row["progress"],
+            error=row["error"],
+            local_available=bool(paths.get("video") and self.path(paths["video"]).is_file()),
+            remote_available=bool(row["remote_ready"]),
+            deletion_requested=row["action"] == "delete",
+            local_pruned=bool(row["local_pruned"]),
+        )
+
+    def list(self):
+        with self.db.connect() as c:
+            rows = c.execute(
+                "SELECT * FROM video_library WHERE scope=? AND state!='deleted' ORDER BY created_at DESC",
+                (self.connection.scope(),),
+            ).fetchall()
+        return [self.view(dict(row)) for row in rows]
+
+    def reconcile(self):
+        for value in self.db.list("episodes"):
+            ep = self.db.episode(value["id"])
+            if (
+                ep.status in {Status.VIDEO_REVIEW, Status.APPROVED}
+                and ep.qa
+                and ep.qa.passed
+                and ep.artifacts.get("video")
+            ):
+                self.register(ep)
+
+    def register(self, ep):
+        scope = self.connection.scope()
+        with self.db.connect() as c:
+            previous = c.execute(
+                "SELECT * FROM video_library WHERE scope=? AND episode_id=? AND revision=? ORDER BY created_at DESC LIMIT 1",
+                (scope, ep.id, ep.revision),
+            ).fetchone()
+        video = self.path(ep.artifacts["video"])
+        if previous:
+            old = VideoManifest.model_validate_json(previous["manifest"])
+            matching = not video.is_file() or next(
+                f.sha256 for f in old.files if f.role == "video"
+            ) == self.digest(video)
+            if matching:
+                if (
+                    previous["state"] != "deleted"
+                    and previous["action"] != "delete"
+                    and old.human_approved != (ep.status == Status.APPROVED)
                 ):
-                    objects.extend(v for v in page.get("Contents", []) if v["Key"].endswith(".json") and v["Size"] <= 2_000_000)
-            objects.sort(key=lambda v: v["LastModified"], reverse=True)
-            catalog = {}
-            for obj in objects[:limit]:
-                response = s3.get_object(Bucket=cfg.bucket, Key=obj["Key"])
-                stream = response["Body"]
-                try:
-                    raw = stream.read(2_000_001)
-                finally:
-                    stream.close()
-                if len(raw) > 2_000_000:
-                    continue
-                try:
-                    row = self._parse(json.loads(raw), obj["LastModified"].timestamp(), cfg.key_prefix)
-                except (ValueError, TypeError, KeyError):
-                    continue
-                if row:
-                    catalog.setdefault(row["id"], row)
-            self.cloud, self.cloud_error, self.checked_at = catalog, None, time.time()
-            self.has_more = len(objects) > limit
-            with self.db.connect() as c:
-                c.execute("DELETE FROM r2_video_catalog")
-                c.executemany("INSERT INTO r2_video_catalog VALUES(?,?)",
-                              [(key, json.dumps(value)) for key, value in catalog.items()])
-        except Exception:
-            # Never serialize SDK exceptions or signed headers to the browser.
-            self.cloud_error = "Không đọc được danh sách R2. Kiểm tra kết nối và quyền truy cập bucket."
-        finally:
-            self.lock.release()
-
-    def list(self, refresh=False, limit=100):
-        if refresh:
-            self._refresh(limit)
-        result = dict(self.cloud)
-        for token, local in self._local().items():
-            cloud = result.get(token)
-            if cloud:
-                for name, remote in cloud["artifacts"].items():
-                    current = local["artifacts"].get(name)
-                    if current is None or local["_file_keys"].get(name) == cloud.get("_file_keys", {}).get(name):
-                        local["artifacts"][name] = {**remote, "local_url": current["local_url"] if current else None}
-                        local["_keys"][name] = cloud["_keys"][name]
-                local["_modified"] = cloud["_modified"]
-            result[token] = local
-        rows = sorted(result.values(), key=lambda r: (r["created_at"], r["revision"]), reverse=True)
-        for row in rows:
-            row["uploaded_files"] = sum(f["state"] == "uploaded" for f in row["artifacts"].values())
-            row["total_files"] = len(row["artifacts"])
-        public = [{k: v for k, v in row.items() if not k.startswith("_")} for row in rows]
-        return {"enabled": self.db.r2_auto_upload, "videos": public, "cloud_error": self.cloud_error,
-                "cloud_checked_at": self.checked_at, "has_more": self.has_more}
-
-    def file_url(self, token, name, download=False):
-        if name not in ARTIFACTS:
-            raise KeyError(name)
-        local = self._local().get(token)
-        cloud = self.cloud.get(token)
-        key = local["_keys"].get(name) if local else None
-        if not key and cloud and (not local or name not in local["artifacts"] or
-                                  local["_file_keys"].get(name) == cloud.get("_file_keys", {}).get(name)):
-            key = cloud["_keys"].get(name)
-        if not key:
-            raise KeyError(token)
-        cfg = self.config_loader().validate(credentials=True)
-        # Only issue URLs for file objects referenced by our catalogue, within the configured prefix.
-        if not key.startswith(cfg.key_prefix + "/files/"):
-            raise ValueError("Video không thuộc cấu hình R2 hiện tại")
-        params = {"Bucket": cfg.bucket, "Key": key,
-                  "ResponseContentType": mimetypes.guess_type(key)[0] or "application/octet-stream"}
-        if download:
-            params["ResponseContentDisposition"] = "attachment; filename*=UTF-8''" + quote(PurePosixPath(key).name, safe="")
-        return self.client_factory(cfg).generate_presigned_url("get_object", Params=params, ExpiresIn=900)
-
-    def sync(self, episode_id):
-        if not self.db.r2_auto_upload:
-            raise ValueError("Tự lưu R2 đang tắt; bật cấu hình trước khi tải lên")
-        ep = self.db.episode(episode_id)
-        if not ep.artifacts.get("video"):
-            raise ValueError("Tập phim chưa có video để lưu lên R2")
-        root = self.config.data_dir.resolve()
-        for relative in ep.artifacts.values():
-            path = (root / relative).resolve()
-            if not path.is_relative_to(root / "artifacts") or not path.is_file():
-                raise ValueError("Một số file của video không còn trên máy để tải lên R2")
+                    old.human_approved = ep.status == Status.APPROVED
+                    with self.db.connect() as c:
+                        c.execute(
+                            "UPDATE video_library SET manifest=?,state=CASE WHEN state='ready' THEN 'queued' ELSE state END,updated_at=? WHERE id=? AND action='upload'",
+                            (old.model_dump_json(), time.time(), old.id),
+                        )
+                return old.id
+        if not video.is_file():
+            return None
+        files, paths = [], {}
+        for role, relative in ep.artifacts.items():
+            if role in FILENAMES:
+                path = self.path(relative)
+                if path.is_file():
+                    files.append(VideoFile(role=role, size=path.stat().st_size, sha256=self.digest(path)))
+                    paths[role] = relative
+        sha = next(file.sha256 for file in files if file.role == "video")
+        id = hashlib.sha256(json.dumps([scope, ep.id, ep.revision, sha]).encode()).hexdigest()[:32]
+        now = time.time()
+        manifest = VideoManifest(
+            id=id,
+            episode_id=ep.id,
+            revision=ep.revision,
+            title=ep.script.title if ep.script else ep.idea[:150],
+            duration=ep.duration,
+            created_at=now,
+            human_approved=ep.status == Status.APPROVED,
+            files=files,
+        )
+        state = "queued" if self.connection.status().configured else "waiting_connection"
         with self.db.connect() as c:
-            queue_document(c, self.db, "episodes", ep.model_dump(mode="json"))
-            c.execute("UPDATE r2_uploads SET available_at=0,error=NULL WHERE state='pending' AND key IN "
-                      "(SELECT key FROM r2_sources WHERE source IN (SELECT value FROM json_each(?)))",
-                      (json.dumps(list(ep.artifacts.values())),))
+            changed = c.execute(
+                "INSERT OR IGNORE INTO video_library(id,scope,episode_id,revision,manifest,local_files,state,available_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (
+                    id,
+                    scope,
+                    ep.id,
+                    ep.revision,
+                    manifest.model_dump_json(),
+                    json.dumps(paths),
+                    state,
+                    now,
+                    now,
+                    now,
+                ),
+            ).rowcount
+        if changed:
+            self.db.event("video.queued", {"id": id}, ep.id)
+        return id
+
+    def retry(self, id):
+        self.get(id)
+        with self.db.connect() as c:
+            c.execute(
+                "UPDATE video_library SET state=CASE WHEN action='delete' THEN 'deleting' ELSE 'queued' END,attempts=0,error=NULL,available_at=?,updated_at=? WHERE id=? AND state IN ('error','waiting_connection')",
+                (time.time(), time.time(), id),
+            )
+        return self.view(self.get(id))
+
+    def delete(self, id):
+        row = self.get(id)
+        if row["state"] != "deleted":
+            with self.db.connect() as c:
+                c.execute(
+                    "UPDATE video_library SET state='deleting',action='delete',attempts=0,error=NULL,progress=0,available_at=?,updated_at=? WHERE id=?",
+                    (time.time(), time.time(), id),
+                )
+            self.db.event("video.deleting", {"id": id}, row["episode_id"])
+        return self.view(self.get(id))
+
+    def claim(self, owner, lease=30):
+        status = self.connection.status()
+        if not status.configured:
+            return None
+        now = time.time()
+        with self.db.connect() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row = c.execute(
+                "SELECT * FROM video_library WHERE scope=? AND state IN ('waiting_connection','queued','uploading','deleting') AND available_at<=? AND (owner IS NULL OR lease_until<?) AND (action='delete' OR ?=1) ORDER BY CASE WHEN action='delete' THEN 0 ELSE 1 END,created_at LIMIT 1",
+                (self.connection.scope(), now, now, int(status.enabled)),
+            ).fetchone()
+            if not row:
+                return None
+            state = "deleting" if row["action"] == "delete" else "uploading"
+            c.execute(
+                "UPDATE video_library SET state=?,owner=?,lease_until=?,updated_at=? WHERE id=?",
+                (state, owner, now + lease, now, row["id"]),
+            )
+        return self.get(row["id"])
+
+    def heartbeat(self, id, owner):
+        with self.db.connect() as c:
+            return (
+                c.execute(
+                    "UPDATE video_library SET lease_until=? WHERE id=? AND owner=?",
+                    (time.time() + 30, id, owner),
+                ).rowcount
+                == 1
+            )
+
+    def ensure(self, id, owner, action=None, stopping=None):
+        row = self.get(id)
+        if row["owner"] != owner or (row["lease_until"] or 0) < time.time():
+            raise Conflict("Công việc R2 đã chuyển sang worker khác")
+        if stopping and stopping.is_set():
+            raise InterruptedError("Worker đang dừng")
+        if action and row["action"] != action:
+            raise DeleteRequested()
+        return row
+
+    def prune(self, row, manifest, delete=False):
+        paths = json.loads(row["local_files"])
+        for file in manifest.files:
+            if file.role not in paths or (not delete and file.role in {"metadata", "timeline"}):
+                continue
+            path = self.path(paths[file.role])
+            if path.is_file() and path.stat().st_size == file.size and sha256_file(path) == file.sha256:
+                path.unlink()
+        with self.db.connect() as c:
+            c.execute("UPDATE video_library SET local_pruned=1 WHERE id=?", (row["id"],))
+
+    def process(self, row, owner, stopping=None):
+        connection = self.connection.load()
+        scope = json.dumps([connection[k] for k in ("account_id", "bucket", "prefix")], separators=(",", ":"))
+        if row["scope"] != scope:
+            raise ValueError("Cấu hình R2 đã đổi; giữ lại công việc của bucket cũ")
+        store = self.store_factory(connection)
+        manifest = VideoManifest.model_validate_json(row["manifest"])
+        if row["action"] == "delete":
+            store.delete_video(manifest, lambda: self.ensure(row["id"], owner, "delete", stopping))
+            self.ensure(row["id"], owner, "delete", stopping)
+            self.prune(row, manifest, delete=True)
+            with self.db.connect() as c:
+                changed = c.execute(
+                    "UPDATE video_library SET state='deleted',remote_ready=0,progress=100,error=NULL,owner=NULL,lease_until=NULL,updated_at=? WHERE id=? AND owner=? AND action='delete'",
+                    (time.time(), row["id"], owner),
+                ).rowcount
+                if not changed:
+                    raise Conflict("Công việc xóa đã chuyển sang worker khác")
+                episode = c.execute(
+                    "SELECT body FROM documents WHERE collection='episodes' AND id=? AND version=1",
+                    (manifest.episode_id,),
+                ).fetchone()
+                if episode:
+                    value = json.loads(episode[0])
+                    paths = json.loads(row["local_files"])
+                    if value["revision"] == manifest.revision and all(
+                        value.get("artifacts", {}).get(k) == v for k, v in paths.items()
+                    ):
+                        value["artifacts"] = {k: v for k, v in value["artifacts"].items() if k not in paths}
+                        c.execute(
+                            "UPDATE documents SET body=? WHERE collection='episodes' AND id=? AND version=1",
+                            (json.dumps(value), manifest.episode_id),
+                        )
+            self.db.event("video.deleted", {"id": row["id"]}, manifest.episode_id)
+            return
+        paths = json.loads(row["local_files"])
+        total = sum(f.size for f in manifest.files)
+        done, last = 0, 0
+
+        def progress(count):
+            nonlocal done, last
+            self.ensure(row["id"], owner, "upload", stopping)
+            done += count
+            if time.time() - last >= 0.5:
+                last = time.time()
+                with self.db.connect() as c:
+                    c.execute(
+                        "UPDATE video_library SET progress=? WHERE id=? AND owner=? AND action='upload'",
+                        (min(99, int(done / max(1, total) * 100)), row["id"], owner),
+                    )
+
+        for file in manifest.files:
+            self.ensure(row["id"], owner, "upload", stopping)
+            path = (
+                self.path(paths[file.role])
+                if file.role in paths
+                else self.cfg.data_dir / "artifacts/missing-export"
+            )
+            store.upload(manifest, file, path, progress)
+        self.ensure(row["id"], owner, "upload", stopping)
+        store.publish(manifest)
+        self.ensure(row["id"], owner, "upload", stopping)
+        with self.db.connect() as c:
+            changed = c.execute(
+                "UPDATE video_library SET state='ready',remote_ready=1,progress=100,error=NULL,updated_at=? WHERE id=? AND owner=? AND action='upload' AND manifest=?",
+                (time.time(), row["id"], owner, row["manifest"]),
+            ).rowcount
+        if not changed:
+            self.ensure(row["id"], owner, "upload", stopping)
+            with self.db.connect() as c:
+                c.execute(
+                    "UPDATE video_library SET state='queued',remote_ready=1,owner=NULL,lease_until=NULL WHERE id=? AND owner=? AND action='upload'",
+                    (row["id"], owner),
+                )
+            return
+        if connection.get("prune_local", True):
+            self.prune(row, manifest)
+        with self.db.connect() as c:
+            c.execute(
+                "UPDATE video_library SET owner=NULL,lease_until=NULL WHERE id=? AND owner=?",
+                (row["id"], owner),
+            )
+        self.db.event("video.ready", {"id": row["id"]}, manifest.episode_id)
+
+    async def run_once(self, owner, stopping):
+        row = self.claim(owner)
+        if not row:
+            return False
+        task = asyncio.create_task(asyncio.to_thread(self.process, row, owner, stopping))
+        try:
+            while not task.done():
+                await asyncio.wait([task], timeout=2)
+                self.heartbeat(row["id"], owner)
+            await task
+        except (DeleteRequested, InterruptedError):
+            with self.db.connect() as c:
+                c.execute(
+                    "UPDATE video_library SET state=CASE WHEN action='delete' THEN 'deleting' ELSE 'queued' END,owner=NULL,lease_until=NULL WHERE id=? AND owner=?",
+                    (row["id"], owner),
+                )
+        except Conflict:
+            pass
+        except Exception as exc:
+            with self.db.connect() as c:
+                current = c.execute(
+                    "SELECT attempts,action FROM video_library WHERE id=? AND owner=?", (row["id"], owner)
+                ).fetchone()
+                if current:
+                    retry = current["attempts"] < 2
+                    state = ("deleting" if current["action"] == "delete" else "queued") if retry else "error"
+                    c.execute(
+                        "UPDATE video_library SET state=?,error=?,attempts=attempts+1,available_at=?,owner=NULL,lease_until=NULL,updated_at=? WHERE id=? AND owner=?",
+                        (
+                            state,
+                            R2Store.safe_error(exc),
+                            time.time() + min(60, 10 * (current["attempts"] + 1)),
+                            time.time(),
+                            row["id"],
+                            owner,
+                        ),
+                    )
+            self.db.event("video.error", {"id": row["id"]}, row["episode_id"])
+        return True
+
+    def sync_remote(self):
+        if not self.connection.status().configured:
+            raise ValueError("Nhập và kiểm tra kết nối R2 trước khi đồng bộ")
+        store = self.store_factory(self.connection.load())
+        scope, now = self.connection.scope(), time.time()
+        seen = set()
+        for manifest in store.manifests():
+            if not all(store.exists(store.key(manifest.id, f.role)) for f in manifest.files):
+                continue
+            seen.add(manifest.id)
+            with self.db.connect() as c:
+                old = c.execute("SELECT state FROM video_library WHERE id=?", (manifest.id,)).fetchone()
+                if old:
+                    continue
+                c.execute(
+                    "INSERT INTO video_library(id,scope,episode_id,revision,manifest,local_files,state,progress,remote_ready,available_at,created_at,updated_at) VALUES(?,?,?,?,?,'{}','ready',100,1,?,?,?)",
+                    (
+                        manifest.id,
+                        scope,
+                        manifest.episode_id,
+                        manifest.revision,
+                        manifest.model_dump_json(),
+                        now,
+                        manifest.created_at,
+                        now,
+                    ),
+                )
+        with self.db.connect() as c:
+            ready = c.execute(
+                "SELECT id FROM video_library WHERE scope=? AND state='ready'", (scope,)
+            ).fetchall()
+        for row in ready:
+            if row["id"] not in seen and not store.exists(store.key(row["id"], "manifest")):
+                with self.db.connect() as c:
+                    c.execute(
+                        "UPDATE video_library SET state='deleted',remote_ready=0,updated_at=? WHERE id=? AND state='ready' AND action='upload'",
+                        (now, row["id"]),
+                    )
+        self.db.event("video.synced", {"count": len(seen)})
+        return {"count": len(seen)}
+
+    def file_url(self, id, role, download=False):
+        row = self.get(id)
+        if row["state"] in {"deleted", "deleting"} or row["action"] == "delete":
+            raise KeyError(id)
+        if not row["remote_ready"]:
+            paths = json.loads(row["local_files"])
+            if role in paths and self.path(paths[role]).is_file():
+                return self.path(paths[role])
+            raise ValueError("Video chưa tải lên xong")
+        return self.store_factory(self.connection.load()).url(
+            VideoManifest.model_validate_json(row["manifest"]), role, download
+        )
+
+    def remote_for_path(self, relative, download=False):
+        with self.db.connect() as c:
+            rows = c.execute(
+                "SELECT * FROM video_library WHERE scope=? AND remote_ready=1 AND action='upload' AND state NOT IN ('deleted','deleting')",
+                (self.connection.scope(),),
+            ).fetchall()
+        for row in rows:
+            for role, path in json.loads(row["local_files"]).items():
+                if path == relative:
+                    return self.file_url(row["id"], role, download)
+        return None

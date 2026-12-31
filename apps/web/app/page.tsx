@@ -12,6 +12,8 @@ import {storyName} from './storyNames';
 import {SceneReviewPanel} from './SceneReviewPanel';
 import {QARecovery} from './QARecovery';
 import {VideoLibrary} from './VideoLibrary';
+import {R2Settings} from './R2Settings';
+import {LegacyVideoLibrary} from './LegacyVideoLibrary';
 
 type Health={worker_online:boolean;router_configured:boolean;runtime:string;model:string;voice_installed:boolean;vision:boolean;cache:{items:number;hits:number}};
 type Preview={id:string;duration:number;artifacts:Record<string,string>;human_approved:boolean};
@@ -56,7 +58,7 @@ export default function Studio(){
   const pending=data?.episodes.filter(e=>e.status.endsWith('review')).length||0;
   const running=data?.episodes.filter(e=>e.status==='running').length||0;
   const done=data?.episodes.filter(e=>e.status==='approved').length||0;
-  const nav=[{id:'studio',name:'Sáng tạo cùng Mầm',icon:MessageSquare},{id:'results',name:'Video của tôi',icon:Film},{id:'overview',name:'Tổng quan',icon:LayoutDashboard},{id:'episodes',name:'Chỉnh sửa tập phim',icon:Clapperboard},{id:'library',name:'Thư viện chi tiết',icon:FolderHeart},{id:'production',name:'Theo dõi công việc',icon:Layers3},{id:'series',name:'Thiết lập series',icon:Settings2}];
+  const nav=[{id:'studio',name:'Sáng tạo cùng Mầm',icon:MessageSquare},{id:'results',name:'Kho video',icon:Film},{id:'overview',name:'Tổng quan',icon:LayoutDashboard},{id:'episodes',name:'Chỉnh sửa tập phim',icon:Clapperboard},{id:'library',name:'Thư viện chi tiết',icon:FolderHeart},{id:'production',name:'Theo dõi công việc',icon:Layers3},{id:'series',name:'Thiết lập',icon:Settings2}];
   const goEpisode=(id:string)=>{setSelected(id);setTab(tab==='episodes'?'episodes':'studio');};
   const action=(id:string,name:string)=>act(`${id}-${name}`,()=>api(`episodes/${id}/actions`,'POST',{action:name,expected_revision:data?.episodes.find(e=>e.id===id)?.revision}));
   function episodeButtons(e:EpisodeSpec){
@@ -114,8 +116,8 @@ export default function Studio(){
           <div className="section-heading"><div><h2>Nhân vật & biểu cảm</h2></div><select value={expression} onChange={e=>setExpression(e.target.value)}>{['neutral','happy','sad','angry','surprised','thinking'].map(e=><option key={e}>{e}</option>)}</select></div><div className="character-grid">{data.characters.map(c=><div className="character-card character-0" key={`${c.id}-${c.version}`}><div className="character-art"><img src={`/api/characters/${c.id}/${c.version}/preview?expression=${expression}`} alt={c.name}/></div><div className="character-info"><strong>{c.name} · v{c.version}</strong>{!c.approved&&<button className="button small" disabled={!!busy} onClick={()=>act(`char-${c.id}`,()=>api(`characters/${c.id}/${c.version}/approve`,'POST'))}>Duyệt nhân vật</button>}</div></div>)}</div>
         </>}
         {tab==='results'&&<>
-          <div className="page-heading"><div className="eyebrow">NHỮNG CÂU CHUYỆN ĐÃ THÀNH HÌNH</div><h1>Góc chiếu phim nhỏ</h1><p>Video trên máy và trên R2, cùng trạng thái lưu trữ của từng bản.</p></div>
-          <VideoLibrary episodes={data.episodes} onOpenEpisode={goEpisode}/>
+          <VideoLibrary onSettings={()=>{setAdvanced(true);setTab('series');setTimeout(()=>document.getElementById('r2-settings')?.scrollIntoView({behavior:'smooth'}),0);}}/>
+          <details className="panel settings-panel"><summary>Video lưu bằng phiên bản trước</summary><LegacyVideoLibrary episodes={data.episodes} onOpenEpisode={goEpisode}/></details>
           {data.previews.length>0&&<><div className="section-heading"><div><h2>Video kiểm thử kỹ thuật</h2><p>Truyện mẫu gốc kiểm tra TTS, hoạt hình và phụ đề. Các mẫu này chưa được người dùng duyệt.</p></div></div><div className="preview-grid">{data.previews.map(p=><section className="panel fixture-card" key={p.id}><video controls preload="metadata" src={fileUrl(p.artifacts.video)} poster={fileUrl(p.artifacts.thumbnail)}/><h3>{p.id}</h3><p>{p.duration.toFixed(2)} giây · 1080×1920 · 30 fps</p><span className="tiny-status">Video kiểm thử · Chưa duyệt</span><div className="download-row">{Object.entries(p.artifacts).map(([name,path])=><a className="button small" key={name} href={fileUrl(path,true)}><ArrowDownToLine size={13}/>{name}</a>)}</div></section>)}</div></>}
         </>}
         {tab==='production'&&<>
@@ -132,6 +134,7 @@ export default function Studio(){
           <section className="panel settings-panel"><h2>Duyệt dàn nhân vật hiện tại</h2><div className="mini-cast">{data.characters.map(c=><img key={c.id} src={`/api/characters/${c.id}/${c.version}/preview?expression=happy`} alt={c.name}/>)}</div><button className="text-button" onClick={()=>setTab('library')}>Xem toàn bộ chi tiết <ArrowRight size={15}/></button>{data.series.artwork_approved?<p className="tiny-status approved">Dàn nhân vật hiện tại đã được duyệt</p>:<><label className="checkbox"><input type="checkbox" checked={viewed} onChange={e=>setViewed(e.target.checked)}/>Tôi đã xem nhân vật và các chi tiết trong thư viện.</label><button className="button primary" disabled={!viewed||!!busy} onClick={()=>act('approve-art',()=>api('library/approve-seed','POST'))}><Check size={15}/>Duyệt dàn nhân vật hiện tại</button></>}</section>
           <section className="panel settings-panel"><h3>Kết nối Codex</h3><p>{data.health.router_configured?'Đã cấu hình 9Router.':data.health.runtime==='native'?'Đang dùng đăng nhập Codex trực tiếp.':'Điền STUDIO_ROUTER_KEY và STUDIO_CODEX_MODEL trong .env.'}</p><p className="hint">Chạy doctor --live để kiểm tra JSON, công cụ và khả năng nhận ảnh. Khóa truy cập được giữ ở backend.</p></section></div></div>
           <CharacterVoices characters={data.characters}/>
+          <R2Settings/>
         </>}
         <footer className="footer"><span><Flower2 size={14}/> Mầm Studio</span><span>Ý tưởng của bạn. Nhân vật của bạn. Câu chuyện của bạn.</span></footer>
         </>}

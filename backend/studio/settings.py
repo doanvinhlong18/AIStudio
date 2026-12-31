@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     router_key: str = ""
     image_model: str = "cx/gpt-image-2"
     image_engine: Literal["9router", "codex-native"] = "9router"
+    r2_account_id: str = ""
+    r2_bucket: str = "ai-studio"
+    r2_prefix: str = "studio/videos"
+    r2_config_path: Path = ROOT / ".env.r2"
     spritegen_python: Path = (
         ROOT / ".runtime/spritegen-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     )
@@ -33,6 +37,7 @@ class Settings(BaseSettings):
 
     def prepare(self):
         self.data_dir = (ROOT / self.data_dir).resolve()
+        self.r2_config_path = (ROOT / self.r2_config_path).resolve()
         self.piper_model = (ROOT / self.piper_model).resolve()
         self.spritegen_python = (ROOT / self.spritegen_python).resolve()
         self.vieneu_python = (ROOT / self.vieneu_python).resolve()

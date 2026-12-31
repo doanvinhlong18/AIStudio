@@ -1475,6 +1475,39 @@ export type Revision3 = number;
 export type Snapshot = string;
 export type Parts1 = AssetPart[];
 export type Characters1 = CharacterDefinition[];
+export type AccountId = string;
+export type Bucket = string;
+export type Prefix = string;
+export type AccessKeyId = string | null;
+export type SecretAccessKey = string | null;
+export type Enabled = boolean;
+export type PruneLocal = boolean;
+export type AccountId1 = string;
+export type Bucket1 = string;
+export type Prefix1 = string;
+export type Endpoint = string;
+export type Configured = boolean;
+export type Enabled1 = boolean;
+export type PruneLocal1 = boolean;
+export type CheckedAt = number | null;
+export type Id16 = string;
+export type EpisodeId4 = string;
+export type Revision4 = number;
+export type Title1 = string;
+export type Duration3 = number;
+export type CreatedAt4 = number;
+export type HumanApproved = boolean;
+export type State3 = "waiting_connection" | "queued" | "uploading" | "ready" | "deleting" | "deleted" | "error";
+export type Progress = number;
+export type Error3 = string | null;
+export type Role1 = "video" | "thumbnail" | "subtitles" | "metadata" | "timeline";
+export type Size1 = number;
+export type Sha2562 = string;
+export type Files = VideoFile[];
+export type LocalAvailable = boolean;
+export type RemoteAvailable = boolean;
+export type DeletionRequested = boolean;
+export type LocalPruned = boolean;
 
 export interface Contracts {
   series: Series;
@@ -1494,6 +1527,9 @@ export interface Contracts {
   studio_message: StudioMessage;
   studio_request: StudioRequest;
   studio_asset_review: StudioAssetReview;
+  r2_connection: R2ConnectionInput;
+  r2_status: R2Status;
+  video_library_item: VideoLibraryItem;
 }
 export interface Series {
   id: Id;
@@ -1888,4 +1924,45 @@ export interface StudioAssetReview {
   snapshot: Snapshot;
   parts: Parts1;
   characters: Characters1;
+}
+export interface R2ConnectionInput {
+  account_id: AccountId;
+  bucket: Bucket;
+  prefix: Prefix;
+  access_key_id: AccessKeyId;
+  secret_access_key: SecretAccessKey;
+  enabled: Enabled;
+  prune_local: PruneLocal;
+}
+export interface R2Status {
+  account_id: AccountId1;
+  bucket: Bucket1;
+  prefix: Prefix1;
+  endpoint: Endpoint;
+  configured: Configured;
+  enabled: Enabled1;
+  prune_local: PruneLocal1;
+  checked_at: CheckedAt;
+}
+export interface VideoLibraryItem {
+  id: Id16;
+  episode_id: EpisodeId4;
+  revision: Revision4;
+  title: Title1;
+  duration: Duration3;
+  created_at: CreatedAt4;
+  human_approved: HumanApproved;
+  state: State3;
+  progress: Progress;
+  error: Error3;
+  files: Files;
+  local_available: LocalAvailable;
+  remote_available: RemoteAvailable;
+  deletion_requested: DeletionRequested;
+  local_pruned: LocalPruned;
+}
+export interface VideoFile {
+  role: Role1;
+  size: Size1;
+  sha256: Sha2562;
 }
