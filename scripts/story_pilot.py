@@ -1,6 +1,7 @@
 """Create an original 24–35s draft using real model assets, without production approvals."""
 
 import asyncio
+import argparse
 import json
 import shutil
 import time
@@ -31,13 +32,27 @@ from studio.settings import ROOT, settings
 from studio.speech_motion import speech_windows
 from studio.story_cast import StoryCastPreparation
 from studio.visual_styles import FLAT_2D
+from studio.r2 import sha256_file
 
 
-def publish_draft_cast(cfg, prod_cfg, source_db, target_db, ep, output):
+def publish_draft_cast(cfg, prod_cfg, source_db, target_db, ep, output, interaction=False):
     """Expose generated drafts in the real review UI without granting any approval."""
-    token = "story-2d-pilot"
+    token = "story-2d-interaction-pilot" if interaction else "story-2d-pilot"
+    fingerprint = sha256_file(output)[:16]
+    preview = prod_cfg.data_dir / f"artifacts/{token}/{fingerprint}/film.mp4"
     try:
-        target_db.episode(token)
+        existing = target_db.episode(token)
+        if interaction and existing.status == Status.ASSET_REVIEW and not existing.cast_approved:
+            relative = preview.relative_to(prod_cfg.data_dir).as_posix()
+            if existing.cast_preview != relative:
+                preview.parent.mkdir(parents=True, exist_ok=True)
+                if not preview.exists():
+                    shutil.copyfile(output, preview)
+                previous_revision = existing.revision
+                existing.revision += 1
+                existing.cast_preview = relative
+                target_db.save_episode(existing, expected_revision=previous_revision)
+                target_db.event("story_cast.preview_ready", {"episode": token}, token)
         return token
     except KeyError:
         pass
@@ -79,12 +94,13 @@ def publish_draft_cast(cfg, prod_cfg, source_db, target_db, ep, output):
             copy(sample.path)
             proof = source_db.capability(f"character_voice_sample:{char.id}:{voice.version}")
             target_db.capability(f"character_voice_sample:{char.id}:{voice.version}", proof)
-    preview = prod_cfg.data_dir / "artifacts/story-cast-preview/1/film.mp4"
     preview.parent.mkdir(parents=True, exist_ok=True)
     if not preview.exists():
         shutil.copyfile(output, preview)
     draft = ep.model_copy(deep=True)
     draft.id = token
+    if interaction:
+        draft.cast_blueprint.title = "Mẫu tương tác 2D: Nhìn và nói với bạn diễn"
     draft.status = Status.ASSET_REVIEW
     draft.checkpoint = "story_cast_ready"
     draft.script = draft.art = draft.production = draft.timeline = draft.qa = None
@@ -99,7 +115,7 @@ def publish_draft_cast(cfg, prod_cfg, source_db, target_db, ep, output):
     return token
 
 
-async def main():
+async def main(interaction=False):
     source = settings()
     cfg = source.model_copy(update={"data_dir": ROOT / ".runtime/story-pilot", "r2_auto_upload": False})
     cfg.prepare()
@@ -261,7 +277,13 @@ async def main():
         def actor(name, x):
             ref = roles[name]
             char = db.get("characters", ref.id, ref.version)
-            return Actor(character=ref, sprite=PartRef.model_validate(char["base_sprite"]), x=x, scale=0.8)
+            return Actor(
+                character=ref,
+                sprite=PartRef.model_validate(char["base_sprite"]),
+                x=x,
+                scale=0.8,
+                view="three_quarter" if interaction else "auto",
+            )
 
         ep.art = ArtPlan(
             scenes=[
@@ -285,6 +307,24 @@ async def main():
             ]
         )
         from studio.models import Script
+
+        if interaction:
+            for scene in ep.art.scenes:
+                for a in scene.actors:
+                    target = next(other for other in scene.actors if other.character.id != a.character.id)
+                    a.look_at = target.character.id
+            first = ep.art.scenes[0].actors[0]
+            from studio.models import ActorPosition, ActorGaze
+
+            first.x = 0.24
+            first.positions = [ActorPosition(at=0, x=0.24), ActorPosition(at=0.3, x=0.36)]
+            king = ep.art.scenes[2].actors[1]
+            ep.art.scenes[2].actors[0].look_at = roles["Nhà vua"].id
+            ep.art.scenes[2].actors[2].look_at = roles["Nhà vua"].id
+            king.gaze = [
+                ActorGaze(at=0, look_at=roles["Thạch Sanh"].id),
+                ActorGaze(at=0.55, look_at=roles["Công chúa"].id),
+            ]
 
         ep.script = Script(
             title="Một giỏ quả, một tấm lòng",
@@ -323,7 +363,7 @@ async def main():
             characters=characters,
             story_cast=ep.prepared_cast,
         )
-        artifacts = await media.render(timeline, "draft-preview", 1)
+        artifacts = await media.render(timeline, "interaction-preview" if interaction else "draft-preview", 1)
         output = cfg.data_dir / artifacts["video"]
         report = await probe(output)
         seconds = sum(s.duration_frames for s in scenes) / 30
@@ -340,7 +380,7 @@ async def main():
         }
         atomic_json(output.parent / "metadata.json", metadata)
         if not issues:
-            publish_draft_cast(cfg, source, db, prod, ep, output)
+            publish_draft_cast(cfg, source, db, prod, ep, output, interaction)
         print(
             json.dumps(
                 {"video": str(output), "duration": seconds, "issues": issues, "human_approved": False},
@@ -355,4 +395,10 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--interaction",
+        action="store_true",
+        help="Prepare real three-quarter views and partner-facing staging",
+    )
+    asyncio.run(main(parser.parse_args().interaction))

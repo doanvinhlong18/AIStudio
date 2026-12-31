@@ -111,6 +111,57 @@
           "minimum": 0.6,
           "title": "Scale",
           "type": "number"
+        },
+        "facing": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "left",
+            "right"
+          ],
+          "title": "Facing",
+          "type": "string"
+        },
+        "look_at": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Look At"
+        },
+        "view": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "front",
+            "three_quarter",
+            "profile",
+            "back"
+          ],
+          "title": "View",
+          "type": "string"
+        },
+        "positions": {
+          "items": {
+            "$ref": "#/$defs/ActorPosition"
+          },
+          "maxItems": 12,
+          "title": "Positions",
+          "type": "array"
+        },
+        "gaze": {
+          "items": {
+            "$ref": "#/$defs/ActorGaze"
+          },
+          "maxItems": 12,
+          "title": "Gaze",
+          "type": "array"
         }
       },
       "required": [
@@ -126,9 +177,78 @@
         "expression",
         "motion",
         "x",
-        "scale"
+        "scale",
+        "facing",
+        "look_at",
+        "view",
+        "positions",
+        "gaze"
       ],
       "title": "Actor",
+      "type": "object"
+    },
+    "ActorGaze": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "At",
+          "type": "number"
+        },
+        "facing": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "left",
+            "right"
+          ],
+          "title": "Facing",
+          "type": "string"
+        },
+        "look_at": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Look At"
+        }
+      },
+      "required": [
+        "at",
+        "facing",
+        "look_at"
+      ],
+      "title": "ActorGaze",
+      "type": "object"
+    },
+    "ActorPosition": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "At",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 0.92,
+          "minimum": 0.08,
+          "title": "X",
+          "type": "number"
+        }
+      },
+      "required": [
+        "at",
+        "x"
+      ],
+      "title": "ActorPosition",
       "type": "object"
     },
     "ArtPlan": {
@@ -2688,13 +2808,45 @@
           ],
           "title": "Mouth",
           "type": "string"
+        },
+        "view": {
+          "default": "unspecified",
+          "enum": [
+            "unspecified",
+            "front",
+            "three_quarter",
+            "profile",
+            "back"
+          ],
+          "title": "View",
+          "type": "string"
+        },
+        "facing": {
+          "default": "unspecified",
+          "enum": [
+            "unspecified",
+            "front",
+            "left",
+            "right",
+            "back"
+          ],
+          "title": "Facing",
+          "type": "string"
+        },
+        "mirror_safe": {
+          "default": true,
+          "title": "Mirror Safe",
+          "type": "boolean"
         }
       },
       "required": [
         "character",
         "expression",
         "motion",
-        "mouth"
+        "mouth",
+        "view",
+        "facing",
+        "mirror_safe"
       ],
       "title": "SpriteBinding",
       "type": "object"

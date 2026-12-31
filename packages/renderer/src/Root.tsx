@@ -5,7 +5,7 @@ import {Character, extract} from './Character';
 import {SpriteArt} from './SpriteArt';
 import {EnvironmentLayers} from './EnvironmentLayers';
 import {visibility,cameraZoom} from './timing';
-import {isSpeaking,mouthOpen,performanceMotion,storyLayout} from './storyMotion';
+import {isSpeaking,mouthOpen,performanceMotion,storyLayout,actorX,activeSpeaker,facingBlend,mirrorFor} from './storyMotion';
 
 export type Props = {timeline:Timeline;assetBase:string;sceneIndex?:number};
 function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;assetBase:string}) {
@@ -19,6 +19,8 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
   const opacity = scene.transition === 'fade' ? interpolate(frame,[0,10],[0,1],{extrapolateRight:'clamp'}) : 1;
   const cue = scene.cues.find(c=>frame/fps>=c.start && frame/fps<c.end);
   const characterLayer=scene.layers?.find(layer=>layer.role==='character');
+  const focusWindows=scene.cues.some(c=>c.speaker_id)?scene.cues:(scene.speech_windows||[]);
+  const speaker=activeSpeaker(focusWindows,frame,fps);
   const characterPlane:React.CSSProperties=characterLayer?{
     left:characterLayer.position[0]-characterLayer.size[0]*characterLayer.anchor[0],
     top:characterLayer.position[1]-characterLayer.size[1]*characterLayer.anchor[1],
@@ -41,18 +43,25 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
         const speaking=limited&&isSpeaking(actor,scene.speech_windows||[],frame,fps);
         const opening=mouthOpen(speaking,frame,fps);
         const actorOpacity=visibility(actor,frame,scene.duration_frames);
+        const stageX=actorX(actor,frame,scene.duration_frames)*width;
+        const direction=facingBlend(actor,scene.actors,focusWindows,frame,fps,scene.duration_frames);
+        const listening=!!speaker&&speaker!==actor.character.id&&scene.actors.some(a=>a.character.id===speaker);
         const spriteRef=(limited?(opening?actor.talking_sprite:actor.rest_sprite):null)||actor.sprite || (c.render_mode==='sprite'?c.base_sprite:null);
         if(spriteRef){
           const sprite=timeline.parts.find(p=>p.id===spriteRef.id&&p.version===spriteRef.version);
           if(!sprite?.image)throw new Error(`Missing sprite ${spriteRef.id}`);
+          const flip=mirrorFor(direction.current,sprite.sprite?.facing,sprite.sprite?.mirror_safe!==false);
+          const oldFlip=mirrorFor(direction.previous,sprite.sprite?.facing,sprite.sprite?.mirror_safe!==false);
+          const turning=flip!==oldFlip&&direction.mix<1;
+          const drawing=(mirrored:boolean,alpha:number,key:string)=><div key={key} style={{position:'absolute',inset:0,opacity:alpha,transform:mirrored?'scaleX(-1)':'none',transformOrigin:`${sprite.anchor[0]/10}% ${sprite.anchor[1]/10}%`}}><SpriteArt part={sprite} assetBase={assetBase} frame={frame} fps={fps}/></div>;
           return <React.Fragment key={i}>
-            <div style={{position:'absolute',zIndex:50,width:size*0.48,height:30,opacity:actorOpacity,left:actor.x*width-size*0.24,top:layout.foot-15,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
-            <div style={{position:'absolute',zIndex:50,width:size,height:size,opacity:actorOpacity,left:actor.x*width-size*sprite.anchor[0]/1000,top:layout.foot-size*sprite.anchor[1]/1000,transform:limited?performanceMotion(actor.motion,frame,fps,speaking):cue?.speaker_id===actor.character.id?'scale(1.025)':'scale(1)',transformOrigin:'bottom center'}}>
-              <SpriteArt part={sprite} assetBase={assetBase} frame={frame} fps={fps}/>
+            <div style={{position:'absolute',zIndex:50,width:size*0.48,height:30,opacity:actorOpacity,left:stageX-size*0.24,top:layout.foot-15,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
+            <div data-character={actor.character.id} data-facing={direction.current} style={{position:'absolute',zIndex:50,width:size,height:size,opacity:actorOpacity,left:stageX-size*sprite.anchor[0]/1000,top:layout.foot-size*sprite.anchor[1]/1000,transform:limited?performanceMotion(actor.motion,frame,fps,speaking,listening):cue?.speaker_id===actor.character.id?'scale(1.025)':'scale(1)',transformOrigin:'bottom center'}}>
+              {turning?drawing(oldFlip,1-direction.mix,'previous'):null}{drawing(flip,turning?direction.mix:1,'current')}
             </div>
           </React.Fragment>;
         }
-        return <div key={i} style={{position:'absolute',zIndex:50,width:size,height:size,opacity:actorOpacity,left:actor.x*width-size/2,top:layout.foot-size*0.975}}>
+        return <div key={i} style={{position:'absolute',zIndex:50,width:size,height:size,opacity:actorOpacity,left:stageX-size/2,top:layout.foot-size*0.975}}>
           <Character character={c} parts={timeline.parts} expression={actor.expression} motion={actor.motion} frame={frame} fps={fps}/>
         </div>;
       })}</AbsoluteFill>

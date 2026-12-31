@@ -44,6 +44,9 @@ export type Version1 = number;
 export type Expression = "neutral" | "happy" | "sad" | "angry" | "surprised" | "thinking";
 export type Motion = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
 export type Mouth = "unspecified" | "closed" | "open";
+export type View = "unspecified" | "front" | "three_quarter" | "profile" | "back";
+export type Facing = "unspecified" | "front" | "left" | "right" | "back";
+export type MirrorSafe = boolean;
 export type Source = string;
 export type Id3 = string;
 export type Version2 = number;
@@ -431,6 +434,128 @@ export type Expression1 = "neutral" | "happy" | "sad" | "angry" | "surprised" | 
 export type Motion1 = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
 export type X = number;
 export type Scale1 = number;
+export type Facing1 = "auto" | "left" | "right";
+export type LookAt = string | null;
+export type View1 = "auto" | "front" | "three_quarter" | "profile" | "back";
+/**
+ * @maxItems 12
+ */
+export type Positions =
+  | []
+  | [ActorPosition]
+  | [ActorPosition, ActorPosition]
+  | [ActorPosition, ActorPosition, ActorPosition]
+  | [ActorPosition, ActorPosition, ActorPosition, ActorPosition]
+  | [ActorPosition, ActorPosition, ActorPosition, ActorPosition, ActorPosition]
+  | [ActorPosition, ActorPosition, ActorPosition, ActorPosition, ActorPosition, ActorPosition]
+  | [ActorPosition, ActorPosition, ActorPosition, ActorPosition, ActorPosition, ActorPosition, ActorPosition]
+  | [
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition
+    ]
+  | [
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition
+    ]
+  | [
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition
+    ]
+  | [
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition
+    ]
+  | [
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition,
+      ActorPosition
+    ];
+export type At = number;
+export type X1 = number;
+/**
+ * @maxItems 12
+ */
+export type Gaze =
+  | []
+  | [ActorGaze]
+  | [ActorGaze, ActorGaze]
+  | [ActorGaze, ActorGaze, ActorGaze]
+  | [ActorGaze, ActorGaze, ActorGaze, ActorGaze]
+  | [ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze]
+  | [ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze]
+  | [ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze]
+  | [ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze]
+  | [ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze]
+  | [ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze, ActorGaze]
+  | [
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze
+    ]
+  | [
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze,
+      ActorGaze
+    ];
+export type At1 = number;
+export type Facing2 = "auto" | "left" | "right";
+export type LookAt1 = string | null;
 /**
  * @maxItems 3
  */
@@ -630,7 +755,7 @@ export type VisibleFrom1 = number;
 export type VisibleUntil1 = number;
 export type FadeIn1 = number;
 export type FadeOut1 = number;
-export type X1 = number;
+export type X2 = number;
 export type Y = number;
 export type Scale2 = number;
 export type Id9 = string;
@@ -1632,6 +1757,9 @@ export interface SpriteBinding {
   expression: Expression;
   motion: Motion;
   mouth: Mouth;
+  view: View;
+  facing: Facing;
+  mirror_safe: MirrorSafe;
 }
 export interface PartRef {
   id: Id2;
@@ -1811,6 +1939,20 @@ export interface Actor {
   motion: Motion1;
   x: X;
   scale: Scale1;
+  facing: Facing1;
+  look_at: LookAt;
+  view: View1;
+  positions: Positions;
+  gaze: Gaze;
+}
+export interface ActorPosition {
+  at: At;
+  x: X1;
+}
+export interface ActorGaze {
+  at: At1;
+  facing: Facing2;
+  look_at: LookAt1;
 }
 export interface PropTrack {
   visible_from: VisibleFrom1;
@@ -1818,7 +1960,7 @@ export interface PropTrack {
   fade_in: FadeIn1;
   fade_out: FadeOut1;
   asset: PartRef;
-  x: X1;
+  x: X2;
   y: Y;
   scale: Scale2;
 }

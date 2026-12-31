@@ -26,6 +26,7 @@ from .qa_repair import apply_repair, prepare_retry, repair_schema
 from .visual_styles import direction, dimensions
 from .speech_motion import speech_windows
 from .scene_review import SceneReview
+from .staging import requested_view, matches_view
 
 
 class Pipeline:
@@ -51,11 +52,18 @@ class Pipeline:
             created_at=time.time(),
             speech_mode=series.speech_mode,
             cast_mode=series.cast_mode,
-            visual_style=series.visual_style, video_format=series.video_format, animation_mode=series.animation_mode,
-            style_snapshot=direction(series.visual_style, series.style), show_captions=series.show_captions,
+            visual_style=series.visual_style,
+            video_format=series.video_format,
+            animation_mode=series.animation_mode,
+            style_snapshot=direction(series.visual_style, series.style),
+            show_captions=series.show_captions,
             review_scenes=series.review_scenes,
-            duration_range=(60, 90) if series.target_seconds == 75 else
-                (max(60, round(series.target_seconds * 0.9, 2)), min(1800, round(series.target_seconds * 1.1, 2))),
+            duration_range=(60, 90)
+            if series.target_seconds == 75
+            else (
+                max(60, round(series.target_seconds * 0.9, 2)),
+                min(1800, round(series.target_seconds * 1.1, 2)),
+            ),
             voice_cast=Voices(self.db).cast() if series.speech_mode == "dialogue" else {},
         )
         with self.db.connect() as c:
@@ -75,11 +83,16 @@ class Pipeline:
     def story_cast(self):
         if self._cast_service is None:
             from .story_cast import StoryCastPreparation
+
             self._cast_service = StoryCastPreparation(self.config, self.db, self.runtime, self.media)
         return self._cast_service
 
     def next_stage(self, ep):
-        if ep.checkpoint in {"draft", "story_cast_pending"} and ep.cast_mode == "story" and not ep.cast_approved:
+        if (
+            ep.checkpoint in {"draft", "story_cast_pending"}
+            and ep.cast_mode == "story"
+            and not ep.cast_approved
+        ):
             return "story_cast"
         return {
             "draft": "creative",
@@ -132,7 +145,9 @@ class Pipeline:
             if not self.next_stage(ep):
                 raise ValueError("Bản nháp chưa có bước để tiếp tục; hãy chọn yêu cầu sửa cảnh")
             series = Series.model_validate(self.db.get("series", "main"))
-            if (ep.cast_mode == "library" and not series.artwork_approved) or (ep.speech_mode == "narration" and not series.voice_approved):
+            if (ep.cast_mode == "library" and not series.artwork_approved) or (
+                ep.speech_mode == "narration" and not series.voice_approved
+            ):
                 raise ValueError("Hãy nghe duyệt giọng và duyệt bộ nhân vật mẫu trong phần Series trước")
             if ep.speech_mode == "dialogue" and (ep.cast_mode == "library" or ep.cast_approved):
                 if not ep.voice_cast and not ep.script:
@@ -152,7 +167,9 @@ class Pipeline:
                 or not ep.script
                 or not ep.duration_range[0] <= ep.duration <= ep.duration_range[1]
             ):
-                raise ValueError(f"Kịch bản chưa sẵn sàng hoặc thời lượng chưa đạt {ep.duration_range[0]:g}–{ep.duration_range[1]:g} giây")
+                raise ValueError(
+                    f"Kịch bản chưa sẵn sàng hoặc thời lượng chưa đạt {ep.duration_range[0]:g}–{ep.duration_range[1]:g} giây"
+                )
             ep.script_approved, ep.status = True, Status.RUNNING
             self.validate_speech(ep)
             if ep.cast_mode == "story" and not ep.story_assets_prepared:
@@ -161,7 +178,9 @@ class Pipeline:
             if ep.checkpoint == "story_cast_ready":
                 raise ValueError("Xem và duyệt đúng bộ nhân vật và mẫu giọng trong màn hình sáng tạo trước")
             if ep.checkpoint == "repair_assets_ready":
-                raise ValueError("Xem bộ hình mới và chọn đúng snapshot trong màn hình sáng tạo trước khi dựng tiếp")
+                raise ValueError(
+                    "Xem bộ hình mới và chọn đúng snapshot trong màn hình sáng tạo trước khi dựng tiếp"
+                )
             if ep.status != Status.ASSET_REVIEW:
                 raise ValueError("Tập phim không đang chờ duyệt tài nguyên")
             if not ep.script_approved:
@@ -260,7 +279,9 @@ class Pipeline:
 
     def save_scene_preview(self, ep, preview, job, owner, refresh_scene_ids):
         self.scene_review.accept(ep, preview, refresh=preview.scene_id in refresh_scene_ids)
-        self.db.save_episode(ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner)
+        self.db.save_episode(
+            ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner
+        )
         self.db.event("scene.preview_ready", {"scene": preview.scene_id}, ep.id)
 
     def edit_scene(self, id, scene_id, edit, *, operation_id=None):
@@ -280,6 +301,8 @@ class Pipeline:
         if not scene:
             raise KeyError(scene_id)
         fields = edit.model_dump(exclude_none=True, exclude={"actor_index"})
+        if "look_at" in edit.model_fields_set:
+            fields["look_at"] = edit.look_at
         if "sprite" in edit.model_fields_set:
             fields["sprite"] = edit.sprite.model_dump() if edit.sprite else None
         if "environment" in edit.model_fields_set:
@@ -337,7 +360,7 @@ class Pipeline:
                         for other in art_scene.actors:
                             if other is not actor:
                                 other.narrates = False
-                if any(k in fields for k in ("character", "expression", "motion", "sprite")):
+                if any(k in fields for k in ("character", "expression", "motion", "sprite", "view")):
                     actor.rest_sprite = actor.talking_sprite = None
                 if "character" in fields:
                     actor.character = PartRef.model_validate(fields["character"])
@@ -348,6 +371,17 @@ class Pipeline:
                     actor.motion = fields["motion"]
                 if "sprite" in fields:
                     actor.sprite = PartRef.model_validate(fields["sprite"]) if fields["sprite"] else None
+                for name in ("facing", "look_at", "view"):
+                    if name in fields:
+                        setattr(actor, name, fields[name])
+                if "positions" in fields:
+                    from .models import ActorPosition
+
+                    actor.positions = [ActorPosition.model_validate(v) for v in fields["positions"] or []]
+                if "gaze" in fields:
+                    from .models import ActorGaze
+
+                    actor.gaze = [ActorGaze.model_validate(v) for v in fields["gaze"] or []]
                 if actor.sprite:
                     sprite = AssetPart.model_validate(
                         self.db.get("parts", actor.sprite.id, actor.sprite.version)
@@ -358,9 +392,15 @@ class Pipeline:
                         actor.expression = sprite.sprite.expression
             if ep.production and "camera" in fields:
                 next(s for s in ep.production.scenes if s.id == scene_id).camera = fields["camera"]
+            ArtScene.model_validate(art_scene.model_dump())
             self.resolve_assets(ep, approved=False)
             ep.checkpoint = "production_ready" if ep.production else "art_ready"
-            if ep.animation_mode == "limited_2d" and any(k in fields for k in ("character", "expression", "motion", "sprite", "narrates")):
+            if "view" in fields or (
+                ep.animation_mode == "limited_2d"
+                and any(
+                    k in fields for k in ("character", "expression", "motion", "sprite", "narrates", "view")
+                )
+            ):
                 ep.checkpoint = "performance_pending"
             try:
                 self.resolve_assets(ep, approved=True)
@@ -397,12 +437,15 @@ class Pipeline:
             return model
 
         for scene in ep.art.scenes:
+            ArtScene.model_validate(scene.model_dump())
             speakers = {t.speaker_id for t in next(s for s in ep.script.scenes if s.id == scene.id).dialogue}
             if not speakers.issubset({a.character.id for a in scene.actors}):
                 raise ValueError("Storyboard phải có đúng nhân vật đang nói trong cảnh")
             part(scene.background, "background")
             if ep.video_format == "landscape" and scene.layers:
-                raise ValueError("Bối cảnh nhiều lớp dùng tọa độ dọc. Hãy chọn nền phẳng 16:9 cho tập ngang; giữ nguyên snapshot cũ.")
+                raise ValueError(
+                    "Bối cảnh nhiều lớp dùng tọa độ dọc. Hãy chọn nền phẳng 16:9 cho tập ngang; giữ nguyên snapshot cũ."
+                )
             if scene.environment:
                 from .environments import Environments
 
@@ -435,6 +478,12 @@ class Pipeline:
                 if actor.sprite:
                     sprite = part(actor.sprite, "sprite")
                     binding = sprite.sprite
+                    if approved and not matches_view(
+                        binding, requested_view(actor, scene, ep.cast_mode == "story")
+                    ):
+                        raise ValueError(
+                            "Chưa có bản vẽ đúng góc nhìn của nhân vật; chuẩn bị tư thế rồi duyệt hình mới"
+                        )
                     if (
                         binding.character != actor.character
                         or binding.expression != actor.expression
@@ -448,9 +497,25 @@ class Pipeline:
                         if ref:
                             alternate = part(ref, "sprite")
                             b = alternate.sprite
-                            if not b or b.character != actor.character or b.expression != actor.expression or b.motion != actor.motion or b.mouth != mouth:
-                                raise ValueError("Ảnh diễn xuất không khớp nhân vật, biểu cảm, tư thế hoặc trạng thái miệng")
-                    if approved and ep.animation_mode == "limited_2d" and (actor.character.id in speakers or actor.narrates) and not (actor.rest_sprite and actor.talking_sprite):
+                            if (
+                                not b
+                                or b.character != actor.character
+                                or b.expression != actor.expression
+                                or b.motion != actor.motion
+                                or b.mouth != mouth
+                                or b.view != binding.view
+                                or b.facing != binding.facing
+                            ):
+                                raise ValueError(
+                                    "Ảnh diễn xuất không khớp nhân vật, biểu cảm, tư thế hoặc trạng thái miệng"
+                                )
+                    if (
+                        approved
+                        and ep.animation_mode == "limited_2d"
+                        and binding.view != "back"
+                        and (actor.character.id in speakers or actor.narrates)
+                        and not (actor.rest_sprite and actor.talking_sprite)
+                    ):
                         raise ValueError("Chưa có đủ ảnh miệng nói và miệng nghỉ đã duyệt")
                     continue
                 for kind in ("body", "hair", "outfit"):
@@ -487,14 +552,25 @@ class Pipeline:
         series = Series.model_validate(self.db.get("series", "main"))
         if ep.style_snapshot:
             series.style = ep.style_snapshot
-        series.visual_style, series.video_format, series.animation_mode = ep.visual_style, ep.video_format, ep.animation_mode
+        series.visual_style, series.video_format, series.animation_mode = (
+            ep.visual_style,
+            ep.video_format,
+            ep.animation_mode,
+        )
         series.show_captions = ep.show_captions
         series.review_scenes = ep.review_scenes
         series.target_seconds = round(sum(ep.duration_range) / 2)
-        context = {"series": series.model_dump(), "idea": ep.idea, "library": catalog(self.db),
-                   "duration_range": ep.duration_range, "target_seconds": sum(ep.duration_range) / 2,
-                   "video_format": ep.video_format, "animation_mode": ep.animation_mode, "visual_style": ep.visual_style,
-                   "review_scenes": ep.review_scenes}
+        context = {
+            "series": series.model_dump(),
+            "idea": ep.idea,
+            "library": catalog(self.db),
+            "duration_range": ep.duration_range,
+            "target_seconds": sum(ep.duration_range) / 2,
+            "video_format": ep.video_format,
+            "animation_mode": ep.animation_mode,
+            "visual_style": ep.visual_style,
+            "review_scenes": ep.review_scenes,
+        }
         from .environments import Environments
 
         context["environments"] = Environments(self.config, self.db).catalog()
@@ -516,8 +592,11 @@ class Pipeline:
             ]
         if job.stage == "story_cast":
             from .story_cast import StoryCastBlocked
+
             ep.checkpoint = "story_cast_pending"
-            self.db.save_episode(ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner)
+            self.db.save_episode(
+                ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner
+            )
             try:
                 ep = await self.story_cast().build(ep, context)
             except StoryCastBlocked as exc:
@@ -536,6 +615,7 @@ class Pipeline:
             if ep.checkpoint != "performance_pending":
                 return ep
             from .performance import PerformancePreparation
+
             ep = await PerformancePreparation(self.config, self.db, self.runtime).build(ep)
             self.resolve_assets(ep, approved=False)
             try:
@@ -575,6 +655,7 @@ class Pipeline:
                 self.validate_speech(ep)
         elif job.stage == "creative":
             from .story_cast import locked_script_schema
+
             script_contract = locked_script_schema(ep.prepared_cast) if ep.cast_mode == "story" else Script
             edited = ep.script is not None and not ep.timing_repair_requested
             if not ep.script:
@@ -657,8 +738,9 @@ class Pipeline:
                 ep.art.new_characters += generated.new_characters
             else:
                 ep.art = generated
-            if ep.cast_mode == "story":
+            if ep.cast_mode == "story" or any(a.view != "auto" for s in ep.art.scenes for a in s.actors):
                 from .performance import PerformancePreparation
+
                 await PerformancePreparation(self.config, self.db, self.runtime).prepare_poses(ep)
             try:
                 self.resolve_assets(ep, approved=False)
@@ -727,14 +809,19 @@ class Pipeline:
                         **{**visual.model_dump(), "camera": production.camera},
                         audio=audio,
                         cues=cues,
-                        speech_windows=speech_windows(audio, self.config.data_dir) if ep.animation_mode == "limited_2d" else [],
+                        speech_windows=speech_windows(audio, self.config.data_dir)
+                        if ep.animation_mode == "limited_2d"
+                        else [],
                         duration_frames=frames,
                         transition=production.transition,
                     )
                 )
             width, height = dimensions(ep.video_format)
             ep.timeline = Timeline(
-                width=width, height=height, animation_mode=ep.animation_mode, show_captions=ep.show_captions,
+                width=width,
+                height=height,
+                animation_mode=ep.animation_mode,
+                show_captions=ep.show_captions,
                 series_name=series.name,
                 scenes=scenes,
                 parts=parts,
@@ -744,12 +831,22 @@ class Pipeline:
             )
             refresh = ep.qa_repair.scene_ids if ep.qa_repair and ep.qa_repair.action == "render" else []
             if ep.review_scenes:
-                ep.scene_previews = {scene.id: preview for scene in ep.timeline.scenes
-                                     if (preview := ep.scene_previews.get(scene.id)) and
-                                     preview.source_key == self.media.scene_key(ep.timeline, scene)}
-                self.db.save_episode(ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner)
-                await self.media.render_scenes(ep.timeline, ep.id, ep.revision, refresh_scene_ids=refresh,
-                    on_scene=lambda preview: self.save_scene_preview(ep, preview, job, owner, refresh))
+                ep.scene_previews = {
+                    scene.id: preview
+                    for scene in ep.timeline.scenes
+                    if (preview := ep.scene_previews.get(scene.id))
+                    and preview.source_key == self.media.scene_key(ep.timeline, scene)
+                }
+                self.db.save_episode(
+                    ep, expected_revision=job.revision, job_id=job.id if owner else None, owner=owner
+                )
+                await self.media.render_scenes(
+                    ep.timeline,
+                    ep.id,
+                    ep.revision,
+                    refresh_scene_ids=refresh,
+                    on_scene=lambda preview: self.save_scene_preview(ep, preview, job, owner, refresh),
+                )
                 ep.status, ep.checkpoint = Status.SCENE_REVIEW, "scenes_ready"
             elif ep.qa_repair and ep.qa_repair.action == "render":
                 ep.artifacts = await self.media.render(
@@ -767,9 +864,17 @@ class Pipeline:
                 raise ValueError("Thiếu cảnh hoặc duyệt kịch bản/hình ảnh trước khi dựng")
             self.resolve_assets(ep, approved=True)
             refresh = [ep.pending_scene_id]
-            needed = list(dict.fromkeys(refresh + [s.id for s in ep.timeline.scenes if s.id not in ep.scene_previews]))
-            await self.media.render_scenes(ep.timeline, ep.id, ep.revision, scene_ids=needed, refresh_scene_ids=refresh,
-                on_scene=lambda preview: self.save_scene_preview(ep, preview, job, owner, refresh))
+            needed = list(
+                dict.fromkeys(refresh + [s.id for s in ep.timeline.scenes if s.id not in ep.scene_previews])
+            )
+            await self.media.render_scenes(
+                ep.timeline,
+                ep.id,
+                ep.revision,
+                scene_ids=needed,
+                refresh_scene_ids=refresh,
+                on_scene=lambda preview: self.save_scene_preview(ep, preview, job, owner, refresh),
+            )
             ep.pending_scene_id = None
             ep.status, ep.checkpoint = Status.SCENE_REVIEW, "scenes_ready"
         elif job.stage == "assemble":
@@ -783,8 +888,13 @@ class Pipeline:
             if not ep.timeline:
                 raise ValueError("Thiếu timeline")
             report = await probe(self.config.data_dir / ep.artifacts["video"])
-            issues = validate_media(report, sum(s.duration_frames / 30 for s in ep.timeline.scenes),
-                                    width=ep.timeline.width, height=ep.timeline.height, duration_range=ep.duration_range)
+            issues = validate_media(
+                report,
+                sum(s.duration_frames / 30 for s in ep.timeline.scenes),
+                width=ep.timeline.width,
+                height=ep.timeline.height,
+                duration_range=ep.duration_range,
+            )
             if (
                 not ep.duration_range[0]
                 <= sum(s.duration_frames / 30 for s in ep.timeline.scenes)

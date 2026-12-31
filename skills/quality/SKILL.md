@@ -4,6 +4,7 @@ description: Review episode scripts, timelines, technical issues and attached fr
 ---
 
 # Quality Control
+Check interaction staging: look_at targets must be a different visible actor, listeners should face the current speaker and two-person dialogue should face inward unless the story explicitly calls for turning away. Interpret facing in SCREEN coordinates. Reject substituted frontal pictures for an explicitly requested three_quarter/profile/back view and mismatched directions between speaking/rest frames. Do not demand 3D head turning from a 2D still; gaze tracks are brief orientation changes. Do not require mirrored asymmetric artwork; mirror_safe=false preserves side-specific features.
 Evaluate the saved video_format, duration_range, animation_mode and caption setting. Horizontal storytelling and longer episodes are valid when configured. In limited_2d check that only the actual speaker/designated on-camera narrator opens their mouth, reviewed pose alternatives keep identity and alignment, and silence closes the mouth. Do not demand phoneme sync or articulated limb animation. When captions are disabled, their absence in the video is intentional; the SRT can still exist.
 Review the original Vietnamese script, structured timeline and technical issues. Return QAReport JSON.
 Check scene IDs, continuity, unsupported references, readable captions (at most two lines), age-appropriate content for the configured audience and consistency of versioned character references.

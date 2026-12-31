@@ -242,6 +242,13 @@ class StoryCastPreparation:
                 if char.approved:
                     raise Conflict("Hình mới đã thay trạng thái; xem lại trước khi gắn thiết kế")
                 char.story_design, char.story_style = role.design, ep.style_snapshot
+                part.sprite = part.sprite.model_copy(
+                    update={
+                        k: proof.get(k, getattr(part.sprite, k))
+                        for k in ("view", "facing", "mouth", "mirror_safe")
+                    }
+                )
+                self.db.put("parts", part, part.version)
                 self.db.put("characters", char, char.version)
                 item["character"] = {"id": char.id, "version": char.version}
                 item["accepted"] = True

@@ -16,6 +16,16 @@ Trong truyện cũ, nút **Thiết kế lại dàn vai theo bối cảnh truyệ
 
 Tư thế/biểu cảm thiếu dùng hàng đợi tạo ảnh với đúng ảnh chuẩn làm tham chiếu. Ảnh mới và cặp miệng nói/nghỉ chờ duyệt. Renderer dùng hoạt động tiếng nói thực tế để chuyển miệng; chưa phải khớp âm vị hoặc hoạt hình khớp tay/chân.
 
+## Hướng nhìn và tương tác
+
+Storyboard có `look_at` (ID bạn diễn), `facing=auto/left/right`, `view=auto/front/three_quarter/profile/back`. Hai người mặc định hướng về nhau; trong nhóm, người nghe hướng về người nói theo lượt thoại. Người nói có thể đổi mục tiêu bằng các mốc `gaze`. `positions` chứa các mốc vị trí theo phần trăm thời gian cảnh để tiến lại gần hoặc lùi ra. Renderer giữ chân ở mặt sân, chuyển hướng ngắn và thêm gật đầu nhẹ cho người nghe; không giả lập hoạt hình bước chân hoặc đầu quay 3D từ ảnh tĩnh.
+
+Góc nghiêng 3/4, nhìn ngang và quay lưng là ảnh tư thế riêng, dùng ảnh chuẩn làm tham chiếu và QA ảnh thật để kiểm tra hướng theo tọa độ màn hình. Miệng đóng/mở phải cùng góc, cùng hướng. Bản vẽ có chi tiết cố định một bên được gắn `mirror_safe=false`; renderer không tự lật các hình đó. Mỗi góc mới có tối đa hai lượt sửa QA, giữ nguyên ảnh gốc và hình đã đạt. Góc `auto` của các cảnh cũ giữ ảnh hiện có; storyboard mới chủ động chọn góc phù hợp.
+
+Trong **Chỉnh sửa tập phim → từng cảnh**, chọn diễn viên rồi chỉnh **Hướng nhìn**, **Nhìn ai** và **Góc nhân vật**. Đổi góc sẽ chuẩn bị hình mới và yêu cầu duyệt; đổi hướng hoặc mục tiêu dùng lại ảnh hiện có. Thay đổi chỉ làm mất hiệu lực bản dựng/duyệt của cảnh liên quan; giữ lời thoại và giọng.
+
+`python scripts/story_pilot.py --interaction` dùng lại ba vai/nền/giọng mẫu, tạo góc nghiêng 3/4 và xuất bản mẫu tương tác riêng. Không ghi đè mẫu cũ hoặc tự duyệt tư thế mới.
+
 ## Kiểm tra
 
 `pytest tests/test_story_preparation.py` kiểm tra hồ sơ, ảnh mới, chọn lại vai cũ, giới hạn tự sửa, chạy tiếp, snapshot giọng và duyệt nguyên bộ bằng tài nguyên giả trong thư mục tạm. Không dùng kết quả kiểm thử làm chứng cứ chất lượng hình thật.

@@ -334,6 +334,8 @@ class Artwork:
             char = self.db.get("characters", request.sprite.character.id, request.sprite.character.version)
             char = CharacterNames(self.db).display([char])[0]
             common += f"Character {char['name']}. Draw one full-body still pose: {request.sprite.motion}; expression: {request.sprite.expression}. Preserve the reference's face, outfit, hair and proportions when supplied. No sprite grid, no multiple figures.\n"
+            if request.sprite.view != "unspecified":
+                common += f"Camera/body view: {request.sprite.view}. Face and chest orientation: SCREEN {request.sprite.facing.upper()} (viewer's direction). Preserve the character's identity and side-specific details.\n"
         if request.new_character and request.reference_upload and request.reference_mode == "identity":
             common += "Create a new illustrated full-body character based on the uploaded subject. Preserve the visible face, hair, clothing and distinctive appearance, except for changes explicitly requested in the brief. Adapt to the series illustration style. Do not identify the person or invent a name, biography or role. No lettering.\n"
         elif request.new_character:

@@ -388,3 +388,100 @@ def test_locked_script_contract_rejects_renaming_or_recasting():
     payload["cast"][0]["character"]["id"] = "modern-boy"
     with pytest.raises(ValidationError):
         schema.model_validate(payload)
+
+
+@pytest.mark.asyncio
+async def test_requested_camera_angle_gets_own_bound_pose_and_scoped_qa_repair(cast, db, config):
+    from studio.models import ArtPlan, PoseVisualQA
+    from studio.performance import PerformancePreparation
+
+    ep, service = cast
+    ep = await service.build(ep, {})
+    ref = ep.prepared_cast[0].character
+    base = PartRef.model_validate(db.get("characters", ref.id)["base_sprite"])
+    ep.art = ArtPlan(
+        scenes=[
+            ArtScene(
+                id="s1",
+                background=PartRef(id="bg-park"),
+                actors=[Actor(character=ref, sprite=base, view="three_quarter")],
+            )
+        ]
+    )
+    ep.status = Status.RUNNING
+    db.save_episode(ep)
+
+    class Inspect:
+        calls = 0
+
+        async def run(self, role, context, schema, *args, **kwargs):
+            self.calls += 1
+            assert len(kwargs["images"]) == 2
+            return PoseVisualQA(
+                passed=self.calls > 1,
+                issues=["Face is frontal, turn it screen-right"] if self.calls == 1 else [],
+                view=context["requested"]["view"] if self.calls > 1 else "front",
+                facing="right",
+            )
+
+    runtime = Inspect()
+    preparation = PerformancePreparation(config, db, runtime, service.artwork)
+    await preparation.prepare_poses(ep)
+    posed = ep.art.scenes[0].actors[0].sprite
+    part = AssetPart.model_validate(db.get("parts", posed.id, posed.version))
+    assert part.sprite.view == "three_quarter" and part.sprite.facing == "right"
+    assert part.sprite.character == ref and not part.approved
+    assert runtime.calls == 2
+    count = len(service.artwork.requests)
+    await preparation.prepare_poses(ep)
+    assert len(service.artwork.requests) == count and runtime.calls == 2
+    assert db.get("characters", ref.id)["base_sprite"] == base.model_dump()
+    ep.art.scenes[0].actors[0].view = "profile"
+    await preparation.prepare_poses(ep)
+    assert ep.art.scenes[0].actors[0].sprite != posed
+
+
+def test_gaze_and_movement_reject_invalid_targets_and_duplicate_keys():
+    from studio.models import SceneEdit
+
+    for extra in [{"look_at": "missing"}, {"look_at": "a"}, {"gaze": [{"at": 0.5, "look_at": "missing"}]}]:
+        with pytest.raises(ValidationError):
+            ArtScene(id="s1", background=PartRef(id="bg"), actors=[Actor(character=PartRef(id="a"), **extra)])
+    for track in [
+        [{"at": 0.8, "x": 0.4}, {"at": 0.2, "x": 0.5}],
+        [{"at": 0.2, "x": 0.4}, {"at": 0.2, "x": 0.5}],
+    ]:
+        with pytest.raises(ValidationError):
+            Actor(character=PartRef(id="a"), positions=track)
+    assert SceneEdit(actor_index=3, facing="left").actor_index == 3
+    assert SceneEdit(look_at=None).model_fields_set == {"look_at"}
+
+
+@pytest.mark.asyncio
+async def test_view_edit_queues_pose_preparation_even_for_still_animation(cast, db, config):
+    from studio.models import ArtPlan, SceneEdit
+
+    ep, service = cast
+    ep = await service.build(ep, {})
+    db.save_episode(ep)
+    ep = service.approve(ep, StudioReviewApproval(revision=ep.revision, snapshot=service.review(ep).snapshot))
+    ref = ep.prepared_cast[0].character
+    base = PartRef.model_validate(db.get("characters", ref.id)["base_sprite"])
+    ep.script = Script(
+        title="Fixture",
+        description="",
+        hashtags=[],
+        cast=ep.prepared_cast,
+        scenes=[ScriptScene(id="s1", narration="Lời kể.", visual="Sân làng")],
+    )
+    ep.art = ArtPlan(
+        scenes=[
+            ArtScene(id="s1", background=PartRef(id="bg-park"), actors=[Actor(character=ref, sprite=base)])
+        ]
+    )
+    ep.status, ep.script_approved, ep.animation_mode = Status.PAUSED, True, "still"
+    db.save_episode(ep)
+    edited = Pipeline(config, db, None, None).edit_scene(ep.id, "s1", SceneEdit(view="profile"))
+    assert edited.checkpoint == "performance_pending" and edited.status == Status.DRAFT
+    assert not edited.assets_approved
+    assert edited.art.scenes[0].actors[0].view == "profile"

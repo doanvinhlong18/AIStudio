@@ -101,6 +101,17 @@ class CastVisualQA(Model):
     issues: list[str] = Field(default_factory=list, max_length=12)
     checked_requirements: list[str]
     notes: list[str] = Field(default_factory=list, max_length=8)
+    view: Literal["unspecified", "front", "three_quarter", "profile", "back"] = "unspecified"
+    facing: Literal["unspecified", "front", "left", "right", "back"] = "unspecified"
+    mouth: Literal["unspecified", "closed", "open"] = "unspecified"
+    mirror_safe: bool = True
+
+
+class PoseVisualQA(Model):
+    passed: bool
+    issues: list[str] = Field(default_factory=list, max_length=8)
+    view: Literal["unspecified", "front", "three_quarter", "profile", "back"]
+    facing: Literal["unspecified", "front", "left", "right", "back"]
 
 
 class EnvironmentLayer(Model):
@@ -156,6 +167,9 @@ class SpriteBinding(Model):
     expression: Expression = "neutral"
     motion: Motion = "idle"
     mouth: Literal["unspecified", "closed", "open"] = "unspecified"
+    view: Literal["unspecified", "front", "three_quarter", "profile", "back"] = "unspecified"
+    facing: Literal["unspecified", "front", "left", "right", "back"] = "unspecified"
+    mirror_safe: bool = True
 
 
 class AssetPart(Model):
@@ -307,6 +321,17 @@ class Visibility(Model):
         return self
 
 
+class ActorPosition(Model):
+    at: float = Field(ge=0, le=1)
+    x: float = Field(ge=0.08, le=0.92)
+
+
+class ActorGaze(Model):
+    at: float = Field(ge=0, le=1)
+    facing: Literal["auto", "left", "right"] = "auto"
+    look_at: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+
+
 class Actor(Visibility):
     character: PartRef
     sprite: PartRef | None = None
@@ -317,6 +342,19 @@ class Actor(Visibility):
     motion: Motion = "idle"
     x: float = Field(default=0.5, ge=0.18, le=0.82)
     scale: float = Field(default=1, ge=0.6, le=1.2)
+    facing: Literal["auto", "left", "right"] = "auto"
+    look_at: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    view: Literal["auto", "front", "three_quarter", "profile", "back"] = "auto"
+    positions: list[ActorPosition] = Field(default_factory=list, max_length=12)
+    gaze: list[ActorGaze] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def ordered_blocking(self):
+        for track in (self.positions, self.gaze):
+            times = [p.at for p in track]
+            if times != sorted(times) or len(set(times)) != len(times):
+                raise ValueError("Mốc di chuyển và hướng nhìn phải tăng dần, không trùng thời điểm")
+        return self
 
 
 class PropTrack(Visibility):
@@ -338,6 +376,13 @@ class ArtScene(Model):
 
     @model_validator(mode="after")
     def layer_order(self):
+        cast = {a.character.id for a in self.actors}
+        if len(cast) != len(self.actors):
+            raise ValueError("Không đặt cùng một nhân vật hai lần trong một cảnh")
+        for actor in self.actors:
+            targets = [actor.look_at, *(p.look_at for p in actor.gaze)]
+            if any(target and (target not in cast or target == actor.character.id) for target in targets):
+                raise ValueError("Mục tiêu nhìn phải là bạn diễn khác có mặt trong cảnh")
         if sum(a.narrates for a in self.actors) > 1:
             raise ValueError("Một cảnh chỉ có tối đa một nhân vật dẫn chuyện")
         if len({v.id for v in self.layers}) != len(self.layers):
@@ -592,7 +637,12 @@ class SceneEdit(Model):
     background: PartRef | None = None
     sprite: PartRef | None = None
     character: PartRef | None = None
-    actor_index: int = Field(default=0, ge=0, le=1)
+    actor_index: int = Field(default=0, ge=0, le=3)
+    facing: Literal["auto", "left", "right"] | None = None
+    look_at: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    view: Literal["auto", "front", "three_quarter", "profile", "back"] | None = None
+    positions: list[ActorPosition] | None = Field(default=None, max_length=12)
+    gaze: list[ActorGaze] | None = Field(default=None, max_length=12)
     environment: PartRef | None = None
     layers: list[EnvironmentLayer] | None = Field(default=None, max_length=32)
 

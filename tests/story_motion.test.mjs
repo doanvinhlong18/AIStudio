@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {isSpeaking,mouthOpen,performanceMotion,storyLayout} from '../packages/renderer/src/storyMotion.ts';
+import {isSpeaking,mouthOpen,performanceMotion,storyLayout,actorX,actorFacing,activeSpeaker,facingBlend,mirrorFor} from '../packages/renderer/src/storyMotion.ts';
 
 test('only the actual speaker or designated narrator moves their mouth',()=>{
   const actor={character:{id:'an'},motion:'nod',narrates:false};
@@ -13,6 +13,50 @@ test('only the actual speaker or designated narrator moves their mouth',()=>{
   assert.equal(mouthOpen(false,0,30),false);
   assert.equal(mouthOpen(true,0,30),true);
   assert.equal(mouthOpen(true,3,30),false);
+});
+
+const person=(id,x,extra={})=>({character:{id},x,motion:'idle',...extra});
+
+test('partners face one another and listeners track the actual speaker',()=>{
+  const left=person('left',0.2),middle=person('middle',0.5),right=person('right',0.8);
+  const actors=[left,middle,right],windows=[{start:0,end:1,speaker_id:'left'},{start:2,end:3,speaker_id:'right'}];
+  assert.equal(actorFacing(left,[left,right],[],0,30,120),'right');
+  assert.equal(actorFacing(right,[left,right],[],0,30,120),'left');
+  assert.equal(actorFacing(middle,actors,windows,15,30,120),'left');
+  assert.equal(actorFacing(middle,actors,windows,75,30,120),'right');
+  assert.equal(activeSpeaker(windows,45,30),'left'); // pause between turns
+  assert.equal(actorFacing({...middle,look_at:'left'},actors,windows,75,30,120),'left');
+  assert.equal(actorFacing({...middle,facing:'left'},actors,windows,75,30,120),'left');
+});
+
+test('orientation respects native drawings and never mirrors protected side details',()=>{
+  assert.equal(mirrorFor('left','right'),true);
+  assert.equal(mirrorFor('right','left'),true);
+  assert.equal(mirrorFor('left','left'),false);
+  assert.equal(mirrorFor('left','front'),false);
+  assert.equal(mirrorFor('left','back'),false);
+  assert.equal(mirrorFor('left','right',false),false);
+});
+
+test('movement and gaze changes are deterministic when rendering frames out of order',()=>{
+  const walker=person('walker',0.2,{positions:[{at:0,x:0.2},{at:0.5,x:0.4}],gaze:[{at:0.5,facing:'auto',look_at:'right'}]});
+  const actors=[person('left',0.1),walker,person('right',0.8)];
+  assert.equal(actorX(walker,0,120),0.2);
+  assert.ok(Math.abs(actorX(walker,30,120)-0.3)<1e-6);
+  assert.equal(actorX(walker,110,120),0.4);
+  assert.equal(actorFacing(walker,actors,[],30,30,120),'left');
+  assert.equal(actorFacing(walker,actors,[],70,30,120),'right');
+  const changed=facingBlend(walker,actors,[],62,30,120);
+  assert.equal(changed.previous,'left');assert.equal(changed.current,'right');assert.ok(changed.mix>0&&changed.mix<1);
+  facingBlend(walker,actors,[],100,30,120);
+  assert.deepEqual(facingBlend(walker,actors,[],62,30,120),changed);
+});
+
+test('hidden actors are not selected as dialogue partners and listening affects only motion',()=>{
+  const a=person('a',0.5),hidden=person('hidden',0.2,{visible_until:0.3}),visible=person('visible',0.8);
+  assert.equal(actorFacing(a,[a,hidden,visible],[],80,30,120),'right');
+  assert.notEqual(performanceMotion('idle',11,30,false,true),performanceMotion('idle',11,30,false,false));
+  assert.equal(mouthOpen(false,11,30),false);
 });
 
 test('landscape staging fits its canvas and preserves portrait layout',()=>{
