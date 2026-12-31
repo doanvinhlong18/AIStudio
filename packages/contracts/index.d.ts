@@ -47,6 +47,10 @@ export type Mouth = "unspecified" | "closed" | "open";
 export type View = "unspecified" | "front" | "three_quarter" | "profile" | "back";
 export type Facing = "unspecified" | "front" | "left" | "right" | "back";
 export type MirrorSafe = boolean;
+export type X = number;
+export type Y = number;
+export type Width1 = number;
+export type Height1 = number;
 export type Source = string;
 export type Id3 = string;
 export type Version2 = number;
@@ -432,7 +436,7 @@ export type FadeOut = number;
 export type Narrates = boolean;
 export type Expression1 = "neutral" | "happy" | "sad" | "angry" | "surprised" | "thinking";
 export type Motion1 = "idle" | "nod" | "wave" | "point" | "walk" | "sit";
-export type X = number;
+export type X1 = number;
 export type Scale1 = number;
 export type Facing1 = "auto" | "left" | "right";
 export type LookAt = string | null;
@@ -510,7 +514,7 @@ export type Positions =
       ActorPosition
     ];
 export type At = number;
-export type X1 = number;
+export type X2 = number;
 /**
  * @maxItems 12
  */
@@ -755,8 +759,8 @@ export type VisibleFrom1 = number;
 export type VisibleUntil1 = number;
 export type FadeIn1 = number;
 export type FadeOut1 = number;
-export type X2 = number;
-export type Y = number;
+export type X3 = number;
+export type Y1 = number;
 export type Scale2 = number;
 export type Id9 = string;
 export type Role =
@@ -799,8 +803,8 @@ export type Transition = "cut" | "fade";
 export type AnimationMode1 = "still" | "limited_2d";
 export type ShowCaptions1 = boolean;
 export type SeriesName = string;
-export type Width1 = number;
-export type Height1 = number;
+export type Width2 = number;
+export type Height2 = number;
 export type Fps = number;
 export type Id11 = string;
 /**
@@ -1744,6 +1748,7 @@ export interface AssetPart {
   svg: Svg;
   image: RasterImage | null;
   sprite: SpriteBinding | null;
+  mouth_patch: MouthRect | null;
   source: Source;
 }
 export interface RasterImage {
@@ -1764,6 +1769,12 @@ export interface SpriteBinding {
 export interface PartRef {
   id: Id2;
   version: Version1;
+}
+export interface MouthRect {
+  x: X;
+  y: Y;
+  width: Width1;
+  height: Height1;
 }
 export interface CharacterDefinition {
   id: Id3;
@@ -1937,7 +1948,7 @@ export interface Actor {
   narrates: Narrates;
   expression: Expression1;
   motion: Motion1;
-  x: X;
+  x: X1;
   scale: Scale1;
   facing: Facing1;
   look_at: LookAt;
@@ -1947,7 +1958,7 @@ export interface Actor {
 }
 export interface ActorPosition {
   at: At;
-  x: X1;
+  x: X2;
 }
 export interface ActorGaze {
   at: At1;
@@ -1960,8 +1971,8 @@ export interface PropTrack {
   fade_in: FadeIn1;
   fade_out: FadeOut1;
   asset: PartRef;
-  x: X2;
-  y: Y;
+  x: X3;
+  y: Y1;
   scale: Scale2;
 }
 export interface EnvironmentLayer {
@@ -1994,8 +2005,8 @@ export interface Timeline {
   animation_mode: AnimationMode1;
   show_captions: ShowCaptions1;
   series_name: SeriesName;
-  width: Width1;
-  height: Height1;
+  width: Width2;
+  height: Height2;
   fps: Fps;
   scenes: Scenes3;
   characters: Characters;

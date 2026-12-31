@@ -36,7 +36,7 @@ def speech_windows(audio, root, fps=30):
             start, end = offset / fps + start, min(offset / fps + segment.duration, offset / fps + end)
             if end <= start:
                 continue
-            if windows and windows[-1].speaker_id == segment.speaker_id and start - windows[-1].end < 0.035:
+            if windows and windows[-1].speaker_id == segment.speaker_id and start - windows[-1].end < 0.10:
                 windows[-1].end = end
             else:
                 windows.append(SpeechWindow(start=start, end=end, speaker_id=segment.speaker_id))

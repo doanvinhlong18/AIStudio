@@ -114,6 +114,26 @@ class PoseVisualQA(Model):
     facing: Literal["unspecified", "front", "left", "right", "back"]
 
 
+class MouthRect(Model):
+    x: float = Field(ge=0, lt=1)
+    y: float = Field(ge=0, lt=1)
+    width: float = Field(gt=0, le=0.22)
+    height: float = Field(gt=0, le=0.20)
+
+    @model_validator(mode="after")
+    def within_canvas(self):
+        if self.x + self.width > 1 or self.y + self.height > 1:
+            raise ValueError("Vùng miệng phải nằm trong khung nhân vật")
+        return self
+
+
+class MouthPatchPlan(Model):
+    usable: bool
+    target: MouthRect
+    source: MouthRect
+    issues: list[str] = Field(default_factory=list, max_length=6)
+
+
 class EnvironmentLayer(Model):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     role: Literal[
@@ -185,6 +205,7 @@ class AssetPart(Model):
     svg: str = ""
     image: RasterImage | None = None
     sprite: SpriteBinding | None = None
+    mouth_patch: MouthRect | None = None
     source: str = "Original SVG created for AI Animation Studio"
 
     @model_validator(mode="after")

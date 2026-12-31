@@ -708,6 +708,17 @@
           ],
           "default": null
         },
+        "mouth_patch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MouthRect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "source": {
           "default": "Original SVG created for AI Animation Studio",
           "title": "Source",
@@ -727,6 +738,7 @@
         "svg",
         "image",
         "sprite",
+        "mouth_patch",
         "source"
       ],
       "title": "AssetPart",
@@ -1858,6 +1870,43 @@
         "updated_at"
       ],
       "title": "Job",
+      "type": "object"
+    },
+    "MouthRect": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 0.22,
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 0.2,
+          "title": "Height",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "title": "MouthRect",
       "type": "object"
     },
     "NewCharacter": {

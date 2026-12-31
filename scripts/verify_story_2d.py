@@ -53,6 +53,7 @@ async def verify(data_dir):
         parts.append(AssetPart(id=id, name="Technical fixture " + id, kind="background" if id == "background" else "sprite",
                               image=RasterImage(path=f"library/images/{sha}.png", sha256=sha, width=image.width, height=image.height),
                               sprite=None if id == "background" else SpriteBinding(character=PartRef(id="an"), mouth=id),
+                              mouth_patch={"x": 0.44, "y": 0.35, "width": 0.12, "height": 0.09} if id == "open" else None,
                               anchor=(500, 950), approved=False, source="Original geometric technical fixture; not production art"))
     rng = random.Random(7)
     values = array.array("h", (rng.randint(-1200, 1200) if 0.6 <= i / 48000 < 2.4 else 0 for i in range(4 * 48000)))
@@ -71,7 +72,7 @@ async def verify(data_dir):
     report = await probe(output)
     issues = validate_media(report, 4, width=1920, height=1080, duration_range=(4, 4))
     counts = {}
-    for name, frame in (("silent", 9), ("open", 24), ("closed", 27)):
+    for name, frame in (("silent", 9), ("open", 24), ("closed", 90)):
         target = cfg.data_dir / f"{name}.png"
         await run_process(["ffmpeg", "-y", "-v", "error", "-i", output, "-vf", f"select=eq(n\\,{frame})", "-frames:v", "1", target])
         with Image.open(target) as image:

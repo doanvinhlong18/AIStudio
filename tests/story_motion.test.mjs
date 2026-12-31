@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {isSpeaking,mouthOpen,performanceMotion,storyLayout,actorX,actorFacing,activeSpeaker,facingBlend,mirrorFor} from '../packages/renderer/src/storyMotion.ts';
+import {isSpeaking,mouthOpen,mouthAmount,performanceMotion,storyLayout,actorX,actorFacing,activeSpeaker,facingBlend,mirrorFor} from '../packages/renderer/src/storyMotion.ts';
 
 test('only the actual speaker or designated narrator moves their mouth',()=>{
   const actor={character:{id:'an'},motion:'nod',narrates:false};
@@ -12,7 +12,19 @@ test('only the actual speaker or designated narrator moves their mouth',()=>{
   assert.equal(isSpeaking({...actor,narrates:true},windows,100,30),true);
   assert.equal(mouthOpen(false,0,30),false);
   assert.equal(mouthOpen(true,0,30),true);
-  assert.equal(mouthOpen(true,3,30),false);
+  assert.equal(mouthOpen(true,3,30),true);
+});
+
+test('mouth follows speech without a periodic full-body strobe',()=>{
+  const actor={character:{id:'an'},motion:'idle'};
+  const windows=[{start:0.3,end:2.0,speaker_id:'an'}];
+  assert.equal(mouthAmount(actor,windows,0,30),0);
+  assert.ok(mouthAmount(actor,windows,10,30)>0&&mouthAmount(actor,windows,10,30)<1);
+  for(let frame=12;frame<60;frame++)assert.equal(mouthAmount(actor,windows,frame,30),1);
+  assert.ok(mouthAmount(actor,windows,61,30)>0&&mouthAmount(actor,windows,61,30)<1);
+  assert.equal(mouthAmount(actor,windows,64,30),0);
+  assert.equal(mouthAmount({...actor,character:{id:'binh'}},windows,30,30),0);
+  assert.equal(performanceMotion('idle',30,30,true),performanceMotion('idle',30,30,false));
 });
 
 const person=(id,x,extra={})=>({character:{id},x,motion:'idle',...extra});

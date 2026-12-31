@@ -5,7 +5,7 @@ import {Character, extract} from './Character';
 import {SpriteArt} from './SpriteArt';
 import {EnvironmentLayers} from './EnvironmentLayers';
 import {visibility,cameraZoom} from './timing';
-import {isSpeaking,mouthOpen,performanceMotion,storyLayout,actorX,activeSpeaker,facingBlend,mirrorFor} from './storyMotion';
+import {isSpeaking,mouthAmount,performanceMotion,storyLayout,actorX,activeSpeaker,facingBlend,mirrorFor} from './storyMotion';
 
 export type Props = {timeline:Timeline;assetBase:string;sceneIndex?:number};
 function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;assetBase:string}) {
@@ -41,19 +41,25 @@ function Scene({scene,timeline,assetBase}:{scene:ScenePlan;timeline:Timeline;ass
         if (!c) throw new Error(`Missing character ${actor.character.id}`);
         const size=layout.actorSize*actor.scale*c.scale;
         const speaking=limited&&isSpeaking(actor,scene.speech_windows||[],frame,fps);
-        const opening=mouthOpen(speaking,frame,fps);
+        const opening=limited?mouthAmount(actor,scene.speech_windows||[],frame,fps):0;
         const actorOpacity=visibility(actor,frame,scene.duration_frames);
         const stageX=actorX(actor,frame,scene.duration_frames)*width;
         const direction=facingBlend(actor,scene.actors,focusWindows,frame,fps,scene.duration_frames);
         const listening=!!speaker&&speaker!==actor.character.id&&scene.actors.some(a=>a.character.id===speaker);
-        const spriteRef=(limited?(opening?actor.talking_sprite:actor.rest_sprite):null)||actor.sprite || (c.render_mode==='sprite'?c.base_sprite:null);
+        // Mount the resting body and the mouth composite for the entire scene.
+        // Only mouth opacity changes; no swapping image URLs or body outlines per frame.
+        const spriteRef=(limited?actor.rest_sprite:null)||actor.sprite || (c.render_mode==='sprite'?c.base_sprite:null);
         if(spriteRef){
           const sprite=timeline.parts.find(p=>p.id===spriteRef.id&&p.version===spriteRef.version);
           if(!sprite?.image)throw new Error(`Missing sprite ${spriteRef.id}`);
+          const talking=limited&&actor.talking_sprite?timeline.parts.find(p=>p.id===actor.talking_sprite!.id&&p.version===actor.talking_sprite!.version):undefined;
+          if(limited&&actor.talking_sprite&&!talking?.image)throw new Error(`Missing mouth sprite ${actor.talking_sprite.id}`);
+          const patch=talking?.mouth_patch;
+          const mouthClip=patch?`inset(${patch.y*100}% ${(1-patch.x-patch.width)*100}% ${(1-patch.y-patch.height)*100}% ${patch.x*100}%)`:undefined;
           const flip=mirrorFor(direction.current,sprite.sprite?.facing,sprite.sprite?.mirror_safe!==false);
           const oldFlip=mirrorFor(direction.previous,sprite.sprite?.facing,sprite.sprite?.mirror_safe!==false);
           const turning=flip!==oldFlip&&direction.mix<1;
-          const drawing=(mirrored:boolean,alpha:number,key:string)=><div key={key} style={{position:'absolute',inset:0,opacity:alpha,transform:mirrored?'scaleX(-1)':'none',transformOrigin:`${sprite.anchor[0]/10}% ${sprite.anchor[1]/10}%`}}><SpriteArt part={sprite} assetBase={assetBase} frame={frame} fps={fps}/></div>;
+          const drawing=(mirrored:boolean,alpha:number,key:string)=><div key={key} style={{position:'absolute',inset:0,opacity:alpha,transform:mirrored?'scaleX(-1)':'none',transformOrigin:`${sprite.anchor[0]/10}% ${sprite.anchor[1]/10}%`}}><SpriteArt part={sprite} assetBase={assetBase} frame={frame} fps={fps}/>{talking&&<div style={{position:'absolute',inset:0,opacity:opening,clipPath:mouthClip}}><SpriteArt part={talking} assetBase={assetBase} frame={frame} fps={fps}/></div>}</div>;
           return <React.Fragment key={i}>
             <div style={{position:'absolute',zIndex:50,width:size*0.48,height:30,opacity:actorOpacity,left:stageX-size*0.24,top:layout.foot-15,borderRadius:'50%',background:'#2e201c30',filter:'blur(12px)'}}/>
             <div data-character={actor.character.id} data-facing={direction.current} style={{position:'absolute',zIndex:50,width:size,height:size,opacity:actorOpacity,left:stageX-size*sprite.anchor[0]/1000,top:layout.foot-size*sprite.anchor[1]/1000,transform:limited?performanceMotion(actor.motion,frame,fps,speaking,listening):cue?.speaker_id===actor.character.id?'scale(1.025)':'scale(1)',transformOrigin:'bottom center'}}>

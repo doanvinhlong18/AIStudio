@@ -1,4 +1,4 @@
-"""Create an original 24–35s draft using real model assets, without production approvals."""
+"""Create a short original draft using real model assets, without production approvals."""
 
 import asyncio
 import argparse
@@ -33,6 +33,12 @@ from studio.speech_motion import speech_windows
 from studio.story_cast import StoryCastPreparation
 from studio.visual_styles import FLAT_2D
 from studio.r2 import sha256_file
+
+
+def preview_timing(audio, fps=30):
+    cues, frames = scene_timing(audio, fps)
+    # Two frames of settling time; never stretch a short reply to a fixed scene length.
+    return cues, frames + max(1, round(fps / 15))
 
 
 def publish_draft_cast(cfg, prod_cfg, source_db, target_db, ep, output, interaction=False):
@@ -343,13 +349,13 @@ async def main(interaction=False):
         ]
         scenes = []
         for visual in ep.art.scenes:
-            cues, frames = scene_timing(audio[visual.id])
+            cues, frames = preview_timing(audio[visual.id])
             scenes.append(
                 ScenePlan(
                     **visual.model_dump(),
                     audio=audio[visual.id],
                     cues=cues,
-                    duration_frames=max(240, frames),
+                    duration_frames=frames,
                     speech_windows=speech_windows(audio[visual.id], cfg.data_dir),
                 )
             )
@@ -363,11 +369,13 @@ async def main(interaction=False):
             characters=characters,
             story_cast=ep.prepared_cast,
         )
-        artifacts = await media.render(timeline, "interaction-preview" if interaction else "draft-preview", 1)
+        artifacts = await media.render(
+            timeline, "interaction-preview" if interaction else "draft-preview", 2 if interaction else 1
+        )
         output = cfg.data_dir / artifacts["video"]
         report = await probe(output)
         seconds = sum(s.duration_frames for s in scenes) / 30
-        issues = validate_media(report, seconds, width=1920, height=1080, duration_range=(20, 40))
+        issues = validate_media(report, seconds, width=1920, height=1080, duration_range=(10, 40))
         metadata = {
             "human_approved": False,
             "draft_preview": True,

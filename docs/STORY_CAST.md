@@ -26,6 +26,14 @@ Trong **Chỉnh sửa tập phim → từng cảnh**, chọn diễn viên rồi 
 
 `python scripts/story_pilot.py --interaction` dùng lại ba vai/nền/giọng mẫu, tạo góc nghiêng 3/4 và xuất bản mẫu tương tác riêng. Không ghi đè mẫu cũ hoặc tự duyệt tư thế mới.
 
+## Nhịp thoại và khung miệng
+
+Thời lượng cảnh mẫu lấy từ WAV thật và chỉ thêm hai frame chuyển nhịp ở 30 fps. Không ép câu thoại ngắn thành cảnh 8 giây; không tăng tốc hay cắt bớt lời nói. Mẫu ba câu hiện khoảng 15 giây thay vì 24 giây.
+
+Khi tạo bộ miệng nói, Quality xác định vùng miệng trên ảnh nghỉ và ảnh mở miệng bằng skill `mouth-patch`. Backend ghép riêng vùng này lên ảnh nghỉ, giữ nguyên mọi pixel thân/tóc/trang phục và alpha bên ngoài vùng ghép. Tài nguyên ghép có ID mới, chưa duyệt, có nguồn ảnh và vùng ghép để kiểm tra lại; không sửa hình đã duyệt. Nếu chưa đọc được ảnh hoặc không xác định được vùng miệng thì dừng bước này thay vì tự đoán.
+
+Renderer giữ cả hai ảnh trong suốt cảnh và chỉ điều chỉnh độ mở vùng miệng theo tiếng nói với chuyển tiếp ngắn. Không đổi URL ảnh toàn thân liên tục, không nhấp nháy theo chu kỳ cố định và không bật/tắt độ phóng toàn nhân vật theo từng khối âm thanh. Đây là diễn xuất theo hoạt động tiếng nói, chưa phải khớp âm vị.
+
 ## Kiểm tra
 
 `pytest tests/test_story_preparation.py` kiểm tra hồ sơ, ảnh mới, chọn lại vai cũ, giới hạn tự sửa, chạy tiếp, snapshot giọng và duyệt nguyên bộ bằng tài nguyên giả trong thư mục tạm. Không dùng kết quả kiểm thử làm chứng cứ chất lượng hình thật.

@@ -9,16 +9,25 @@ export function isSpeaking(actor:Actor,windows:Window[],frame:number,fps:number)
 }
 
 export function mouthOpen(speaking:boolean,frame:number,fps:number){
-  // Two reviewed drawings driven by real speech activity. This is not phoneme alignment.
-  return speaking&&Math.floor(frame/Math.max(1,Math.round(fps/10)))%2===0;
+  // Compatibility helper: speech activity controls the mouth, never a fixed strobe.
+  return speaking;
 }
 
-export function performanceMotion(motion:string,frame:number,fps:number,speaking:boolean,listening=false){
+export function mouthAmount(actor:Actor,windows:Window[],frame:number,fps:number){
+  const t=frame/fps,smooth=(x:number)=>{const p=Math.max(0,Math.min(1,x));return p*p*(3-2*p);};
+  return windows.reduce((amount,w)=>{
+    if(w.speaker_id!==actor.character.id&&!(w.speaker_id===null&&actor.narrates))return amount;
+    const attack=smooth((t-w.start)/0.055),release=1-smooth((t-w.end)/0.09);
+    return Math.max(amount,Math.min(attack,release));
+  },0);
+}
+
+export function performanceMotion(motion:string,frame:number,fps:number,_speaking:boolean,listening=false){
   const t=frame/fps;
   const nod=motion==='nod'?Math.sin(t*5)*1.8:listening?Math.sin(t*3)*0.55:0;
   const sway=motion==='wave'||motion==='point'?Math.sin(t*2.4)*1.2:Math.sin(t*1.7)*0.35;
   const shift=motion==='walk'?Math.sin(t*1.3)*12:0;
-  return `translate(${shift}px,${Math.sin(t*2)*2}px) rotate(${nod+sway}deg) scale(${speaking?1.012:1})`;
+  return `translate(${shift}px,${Math.sin(t*2)*2}px) rotate(${nod+sway}deg)`;
 }
 
 function fraction(frame:number,duration:number){return Math.max(0,Math.min(1,frame/Math.max(1,duration)));}

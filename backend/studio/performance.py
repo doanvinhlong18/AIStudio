@@ -293,5 +293,20 @@ class PerformancePreparation:
             await asyncio.sleep(1)
         for actor, field, id, ref in plans:
             setattr(actor, field, jobs[id].result if id else ref)
+        if self.runtime:
+            from .mouth_composite import stabilize_mouth
+
+            for scene in ep.art.scenes:
+                for actor in scene.actors:
+                    if actor.rest_sprite and actor.talking_sprite:
+                        actor.talking_sprite = await stabilize_mouth(
+                            self.cfg,
+                            self.db,
+                            self.runtime,
+                            ep,
+                            actor.rest_sprite,
+                            actor.talking_sprite,
+                            lambda: self.check(ep),
+                        )
         ep.performance_retry = False
         return ep
